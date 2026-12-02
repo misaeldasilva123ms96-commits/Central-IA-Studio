@@ -113,6 +113,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Navegador de teste indisponivel' }
           python -m PyInstaller --noconfirm --clean --onefile --console --noupx --name mcp-fixture --distpath work/smoke-tools --workpath work/mcp-fixture-build --specpath work/mcp-fixture-spec examples/extensions/central-demo/server.py
           if ($LASTEXITCODE -ne 0) { throw 'Fixture MCP independente falhou' }
+      - name: Validar inferência pelo Studio nas distribuições reais
+        if: steps.package_request.outputs.enabled == 'true'
+        run: python scripts/test_frozen_media_generation.py
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.package_request.outputs.enabled == 'true'
+        with:
+          name: Evidencia-Studio-Multimidia
+          retention-days: 7
+          path: work/frozen-media-evidence/
       - name: Habilitar firewall para isolar os aplicativos de teste
         shell: pwsh
         run: |
