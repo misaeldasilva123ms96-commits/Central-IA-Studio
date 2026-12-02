@@ -83,7 +83,7 @@ jobs:
 
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
-      - run: python -m pytest -q
+      - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: python scripts/python_notices.py
       - run: python scripts/package_source.py
       - shell: pwsh
@@ -144,6 +144,7 @@ jobs:
           name: Diagnostico-dos-testes-Windows
           retention-days: 3
           path: |
+            work/backend-tests.xml
             work/test-*.json
             work/optimization-measurements.json
             work/smoke */**/*.log

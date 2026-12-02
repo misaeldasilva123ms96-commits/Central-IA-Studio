@@ -100,16 +100,17 @@ def probe_engine(executable, *, help_args=None):
     path=Path(executable).resolve()
     if not path.is_file():raise ValueError('Executável do Central Media Engine não encontrado')
     if os.name=='nt' and path.suffix.lower()!='.exe':raise ValueError('Selecione um executável .exe, não um script')
-    result=subprocess.run([str(path),*(help_args if help_args is not None else ['--help'])],
-                          stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                          text=True,encoding='utf-8',errors='replace',timeout=30,shell=False,
-                          creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
-    if result.returncode:raise ValueError('O diagnóstico --help do motor falhou: '+result.stdout[-2000:])
+    lines=[]
+    result=run_owned([str(path),*(help_args if help_args is not None else ['--help'])],
+                     path.parent,lines.append,timeout=30)
+    help_text='\n'.join(lines)
+    if result.get('timed_out'):raise ValueError('O diagnóstico --help excedeu o tempo limite')
+    if result['returncode']:raise ValueError('O diagnóstico --help do motor falhou: '+help_text[-2000:])
     sha=hashlib.sha256()
     with path.open('rb') as stream:
         for block in iter(lambda:stream.read(1024*1024),b''):sha.update(block)
-    return dict(executable=str(path),sha256=sha.hexdigest(),help=result.stdout,
-                capabilities=cli_capabilities(result.stdout),inference_validated=False,
+    return dict(executable=str(path),sha256=sha.hexdigest(),help=help_text,
+                capabilities=cli_capabilities(help_text),inference_validated=False,
                 expected_revision=ENGINE_REVISION,revision_verified=False)
 
 def _stop_tree(process, job=None):
@@ -123,10 +124,11 @@ def _stop_tree(process, job=None):
     except psutil.NoSuchProcess:parent=None;children=[]
     try:os.killpg(process.pid,signal.SIGTERM)
     except ProcessLookupError:return
-    if children or parent:
-        psutil.wait_procs(children+([parent] if parent else []),timeout=1)
-    else:
-        threading.Event().wait(.15)
+    if parent is not None:
+        try:process.wait(timeout=1)
+        except subprocess.TimeoutExpired:pass
+    if children:psutil.wait_procs(children,timeout=1)
+    elif parent is None:threading.Event().wait(.15)
     try:os.killpg(process.pid,signal.SIGKILL)
     except ProcessLookupError:pass
 

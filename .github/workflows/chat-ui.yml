@@ -26,31 +26,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: python -m pip install -r requirements-dev.txt
-      - name: Auditar metadados multimidia sem baixar pesos
-        if: github.head_ref == 'feat/central-ia-studio-0.7-multimedia' && github.event.action == 'opened'
-        continue-on-error: true
-        run: |
-          python - <<'PY'
-          import json,urllib.request
-          selected={
-            'off-grid-ai/Wan2.1-T2V-1.3B-GGUF':['Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf'],
-            'off-grid-ai/Video-Companions-GGUF':['umt5-xxl-encoder-Q4_K_M.gguf','wan_2.1_vae.safetensors'],
-            'leejet/stable-diffusion-v1-5-ggml':[],
-          }
-          opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-          for repo,names in selected.items():
-              try:
-                  url='https://huggingface.co/api/models/'+repo+'?blobs=true'
-                  request=urllib.request.Request(url,headers={'User-Agent':'CentralIAStudio-source-audit/0.7'})
-                  with opener.open(request,timeout=40) as response:
-                      data=json.load(response)
-                  siblings=data.get('siblings',[])
-                  files=[f for f in siblings if f.get('rfilename') in names or (not names and f.get('rfilename','').endswith('.gguf'))]
-                  print('MEDIA_SOURCE_AUDIT '+json.dumps({'repo':repo,'revision':data.get('sha'),'license':data.get('cardData',{}).get('license'),'files':files}),flush=True)
-              except Exception as error:
-                  print('MEDIA_SOURCE_AUDIT_ERROR '+json.dumps({'repo':repo,'error':str(error)}),flush=True)
-          PY
-      - run: python -m pytest -q
+      - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
       - run: python -m playwright install --with-deps chromium
@@ -77,6 +53,7 @@ jobs:
           name: Chat-layout-regressions
           retention-days: 3
           path: |
+            work/backend-tests.xml
             work/qa/
             ${{ runner.temp }}/central-work-panel-qa/
             ${{ runner.temp }}/central-presets-context-qa/

@@ -20,7 +20,9 @@ com um lançamento da 0.7 funcional.
   Ainda não existe instalador integrado à interface.
 - backend/media_native.py: argumentos separados sem shell, rejeição de flags ausentes,
   encoder/VAE em CPU por escolha explícita, auto-fit desligado, processo independente
-  com stdout/stderr, cancelamento e amostragem de RAM. A seleção de GPU exige um
+  com stdout/stderr, cancelamento e amostragem de RAM. No Windows, um Job Object
+  por execução é associado antes de retomar a thread suspensa; no POSIX, um grupo
+  próprio permite encerrar os filhos mesmo depois da saída do processo principal. A seleção de GPU exige um
   dispositivo observado; fallback para CPU exige configuração explícita.
 - backend/media_diagnostics.py e run.py: pré-diagnóstico offline, sem abrir a base,
   sem baixar modelos e sem ligar o servidor HTTP.

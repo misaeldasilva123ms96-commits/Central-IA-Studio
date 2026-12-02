@@ -2,10 +2,9 @@
 from pathlib import Path
 from copy import deepcopy
 import re
-import subprocess
 from .media_catalog import builtin_models
 from .media_domain import VIDEO_PRESETS
-from .media_native import detect_hardware, probe_engine
+from .media_native import detect_hardware, probe_engine, run_owned
 
 def preflight(directory, *, executable=None, allow_execution=False):
     hardware=detect_hardware(directory)
@@ -24,13 +23,14 @@ def preflight(directory, *, executable=None, allow_execution=False):
         observed=probe_engine(executable)
         report['engine']=observed
         if observed['capabilities']['list_devices']:
-            result=subprocess.run([observed['executable'],'--list-devices'],stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,
-                                  encoding='utf-8',errors='replace',timeout=30,shell=False)
-            observed['devices_output']=result.stdout
-            observed['devices_returncode']=result.returncode
-            if result.returncode==0:
-                for line in result.stdout.splitlines():
+            lines=[]
+            result=run_owned([observed['executable'],'--list-devices'],
+                             Path(observed['executable']).parent,lines.append,timeout=30)
+            observed['devices_output']='\n'.join(lines)
+            observed['devices_returncode']=result['returncode']
+            if result.get('timed_out'):raise ValueError('A detecção de dispositivos excedeu o tempo limite')
+            if result['returncode']==0:
+                for line in lines:
                     match=re.fullmatch(r'((vulkan|cuda)([0-9]+))\t(.+)',line.strip(),re.I)
                     if match:
                         hardware['devices'].append(dict(id=match[1],backend=match[2].lower(),
