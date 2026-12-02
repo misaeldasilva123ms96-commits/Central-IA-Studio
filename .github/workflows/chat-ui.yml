@@ -1,12 +1,12 @@
 name: Regressao de chat e layout
 on:
   push:
-    branches: [main]
+    branches: [main, feat/central-ia-studio-0.7-multimedia]
   pull_request:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 permissions:
   contents: read

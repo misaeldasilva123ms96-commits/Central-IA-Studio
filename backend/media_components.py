@@ -27,7 +27,7 @@ RUNTIME_SPECS={
     "sha256": "ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e",
     "size": 81589449,
     "release": "autobuild-2026-11-30-12-45",
-    "license": "LGPL build; consult bundled LICENSE.txt and ffmpeg -L",
+    "license": "LGPL-3.0-or-later (ffmpeg -L)",
     "revision": "945159fc5ba05803b630b64bfe62ace6d50b85ad",
     "filename": "ffmpeg.exe"
   }

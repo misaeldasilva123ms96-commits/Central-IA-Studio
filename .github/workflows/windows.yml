@@ -1,10 +1,13 @@
 name: Validar e empacotar Windows x64
 on:
   push:
-    branches: [main]
+    branches: [main, feat/central-ia-studio-0.7-multimedia]
   workflow_dispatch:
   pull_request:
     branches: [main]
+concurrency:
+  group: windows-build-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   windows:
     needs: media-vulkan
@@ -112,6 +115,26 @@ jobs:
         run: python scripts/prepare_media_runtime.py
       - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: python scripts/python_notices.py
+      - name: Obter fontes correspondentes do FFmpeg
+        uses: actions/checkout@v4
+        with:
+          repository: FFmpeg/FFmpeg
+          ref: 945159fc5ba05803b630b64bfe62ace6d50b85ad
+          path: work/media-ffmpeg-src
+      - name: Obter receitas da compilação LGPL distribuída
+        uses: actions/checkout@v4
+        with:
+          repository: FFmpeg-Builds/FFmpeg-Builds
+          ref: c749f2e6531ef8ff4b83c5babe7af739d5243aa6
+          path: work/media-ffmpeg-recipes
+      - name: Arquivar fontes para distribuição com o aplicativo
+        shell: pwsh
+        run: |
+          New-Item -Force -ItemType Directory work/media-sources | Out-Null
+          git -C work/media-ffmpeg-src archive --format=zip --output=../media-sources/FFmpeg-945159f.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Fontes FFmpeg incompletas' }
+          git -C work/media-ffmpeg-recipes archive --format=zip --output=../media-sources/FFmpeg-Builds-c749f2e.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Receitas FFmpeg incompletas' }
       - run: python scripts/package_source.py
       - shell: pwsh
         run: ./scripts/build_windows.ps1

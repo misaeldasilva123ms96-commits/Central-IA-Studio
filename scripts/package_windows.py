@@ -88,6 +88,8 @@ Esse ZIP técnico é opcional para executar o aplicativo.
         sources = extras/'Fontes'
         sources.mkdir(parents=True)
         shutil.copy2(root/'central-ia-studio-source.zip', sources/'central-ia-studio-source.zip')
+        if (root/'work/media-sources').is_dir():
+            shutil.copytree(root/'work/media-sources',sources/'Multimidia')
         motor_sources = sources/'Motor'
         motor_sources.mkdir()
         for file in sorted(engine.iterdir()):
