@@ -89,6 +89,11 @@ jobs:
 
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
+      - name: Preparar CPU Vulkan e FFmpeg para os dois formatos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python scripts/prepare_media_runtime.py
       - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: python scripts/python_notices.py
       - run: python scripts/package_source.py
@@ -156,6 +161,7 @@ jobs:
           name: Diagnostico-dos-testes-Windows
           retention-days: 3
           path: |
+            work/media-runtime-report.json
             work/backend-tests.xml
             work/test-*.json
             work/optimization-measurements.json
