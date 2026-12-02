@@ -17,7 +17,7 @@ def preflight(directory, *, executable=None, allow_execution=False):
                 notes=['Este relatório não executa inferência e não baixa arquivos.',
                        'Instalações de modelos não foram verificadas neste diagnóstico.',
                        'A RX 550 requer validação física; detecção de dispositivos não certifica compatibilidade.',
-                       'Fila, interface multimídia, exportação e validação de inferência permanecem pendentes.'])
+                       'O teste real de vídeo e a exportação são executados no Studio Multimídia.'])
     if executable:
         if allow_execution is not True:raise ValueError('É necessária autorização para executar o motor selecionado')
         observed=probe_engine(executable)

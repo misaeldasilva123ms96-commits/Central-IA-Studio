@@ -63,7 +63,12 @@ def main():
                 page.get_by_role('button',name='Gerar vídeo' if video else 'Gerar imagem',exact=True).click()
                 page.get_by_role('button',name='Iniciar geração',exact=True).click()
                 page.get_by_role('button',name='Detalhes',exact=True).first.wait_for()
-                job=next(j for j in app.api('/api/media/jobs') if j['model_id']==(WAN if video else SD))
+                deadline=time.monotonic()+20
+                while True:
+                    job=next((j for j in app.api('/api/media/jobs') if j['model_id']==(WAN if video else SD)),None)
+                    if job:break
+                    if time.monotonic()>=deadline:raise AssertionError('O formulário não criou a tarefa')
+                    time.sleep(.2)
                 result=wait_job(app,job['id'])
                 aid=result['outputs'][0]
                 response=app.http.get('/api/media/assets/'+aid+'/file')

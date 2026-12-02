@@ -40,7 +40,7 @@ class MediaService:
         if self.probing:tasks.append(self.probing)
         if tasks:await asyncio.gather(*tasks,return_exceptions=True)
     def save_config(self,value):
-        if any(j['status'] in (*ACTIVE,'waiting') for j in self.db.jobs(200)) or self.installations:
+        if self.db.has_pending() or self.installations:
             raise ValueError('Conclua ou cancele as tarefas antes de alterar as pastas e o motor')
         values=value.model_dump()
         defaults=load_config(type('Defaults',(),{'directory':self.store.directory,'get':lambda self,key,default:default})()).model_dump()
@@ -128,6 +128,16 @@ class MediaService:
             if not package:raise ValueError('Modelo não instalado')
         with httpx.Client(timeout=httpx.Timeout(25,connect=15),trust_env=False) as client:
             if not directory and not verify_only:
+                root.mkdir(parents=True,exist_ok=True)
+                needed=0
+                for component in model['components']:
+                    target=component_target(root,component)
+                    if target.is_file() and target.stat().st_size==component['size']:continue
+                    partial=target.with_name(target.name+'.part')
+                    reusable=min(partial.stat().st_size,component['size']) if partial.is_file() else 0
+                    needed+=component['size']-reusable
+                if shutil.disk_usage(root).free<needed:
+                    raise ValueError('Sem espaço suficiente para instalar o pacote completo na pasta de modelos')
                 self.db.set_install(model_id,'preparing',dict(component='Motor multimídia',progress=None,total_bytes=total))
                 self.components.ensure(config,'cpu',client,authorized=True,cancelled=stopped)
                 if config.backend=='vulkan':self.components.ensure(config,'vulkan',client,authorized=True,cancelled=stopped)
@@ -166,7 +176,7 @@ class MediaService:
         return dict(requested=True)
     def uninstall(self,model_id,delete_files=True):
         model=get_model(model_id);package=self.db.package(model_id)
-        if model_id in self.installations or any(j['model_id']==model_id and j['status'] in (*ACTIVE,'waiting') for j in self.db.jobs(200)):
+        if model_id in self.installations or self.db.has_pending(model_id):
             raise ValueError('Cancele as tarefas deste modelo antes de desinstalar')
         if not package:raise ValueError('Modelo não instalado')
         others=[p for key,p in self.db.packages().items() if key!=model_id]
@@ -255,10 +265,21 @@ class MediaService:
         handler=RotatingFileHandler(folder/'engine.log',maxBytes=2*1024*1024,backupCount=2,encoding='utf-8')
         logger=logging.getLogger('central.media.'+job['id']);logger.setLevel(logging.INFO);logger.addHandler(handler);logger.propagate=False
         last=[0.];phase=['loading'];tail=[]
+        timings={}
+        stage_names={'loading tensors':'load_seconds','computing condition graph':'text_encoding_seconds',
+                     'sampling':'sampling_seconds','computing vae decode graph':'decoding_seconds'}
         def line(text):
             logger.info(text);tail.append(text)
             if len(tail)>100:del tail[:-100]
-            now=time.monotonic();lower=text.lower();progress=read_progress(text,p.steps)
+            now=time.monotonic();lower=text.lower()
+            timing=re.search(r'(loading tensors|computing condition graph|sampling|computing vae decode graph) completed, taking ([0-9]+(?:\.[0-9]+)?)\s*(ms|s)\b',lower)
+            if timing:
+                key=stage_names[timing[1]]
+                timings[key]=timings.get(key,0)+float(timing[2])/(1000 if timing[3]=='ms' else 1)
+            if 'sampling started:' in lower:
+                phase[0]='generating'
+                self.db.change_job(job['id'],status='generating',phase='Gerando',progress=None)
+            progress=read_progress(text,p.steps) if phase[0]=='generating' else None
             if progress and phase[0] in ('loading','generating'):
                 phase[0]='generating';self.db.change_job(job['id'],status='generating',phase='Gerando quadros' if p.task!='text-to-image' else 'Gerando imagem',progress=progress)
             elif re.search(r'\bdecoding\b|\bvae decode\b',lower) and 'load' not in lower and 'tensor' not in lower and phase[0]!='exporting':
@@ -310,7 +331,7 @@ class MediaService:
                 finally:
                     self.native_pid=None
                     self.live_sample=None
-                native_result['peak_vram_bytes']=peak_vram[0]
+                native_result.update(timings,peak_vram_bytes=peak_vram[0])
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
@@ -410,7 +431,8 @@ class MediaService:
                              height=params.get('height'),frames=params.get('frames'),fps=params.get('fps'),
                              steps=params.get('steps'),seed=job.get('seed',params.get('seed')),elapsed=job.get('elapsed'),
                              generation_seconds=native.get('elapsed'),export_seconds=export.get('elapsed'),
-                             load_seconds=None,text_encoding_seconds=None,decoding_seconds=None,
+                             load_seconds=native.get('load_seconds'),text_encoding_seconds=native.get('text_encoding_seconds'),
+                             sampling_seconds=native.get('sampling_seconds'),decoding_seconds=native.get('decoding_seconds'),
                              peak_ram_sampled_bytes=native.get('peak_ram_bytes'),peak_vram_bytes=native.get('peak_vram_bytes'),
                              ram_measurement='Maximum sampled sum of owned-process RSS (50 ms)',
                              status=job['status'],error=job.get('error'),prompt=params.get('prompt'),

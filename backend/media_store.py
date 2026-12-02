@@ -72,6 +72,13 @@ class MediaStore:
         with self.store.db() as db:
             return [self._job(r) for r in db.execute("SELECT id,status,created,updated,json_remove(value,'$.logs','$.command') AS value FROM media_jobs ORDER BY created DESC LIMIT ?",(max(1,min(limit,200)),))]
 
+    def has_pending(self,model_id=None):
+        with self.store.db() as db:
+            return db.execute("""SELECT 1 FROM media_jobs WHERE status IN
+                ('waiting','preparing','loading','generating','decoding','exporting')
+                AND (? IS NULL OR json_extract(value,'$.model_id')=?) LIMIT 1""",
+                (model_id,model_id)).fetchone() is not None
+
     def next_waiting(self):
         with self.store.db() as db:row=db.execute("SELECT * FROM media_jobs WHERE status='waiting' ORDER BY created LIMIT 1").fetchone()
         return self._job(row) if row else None
