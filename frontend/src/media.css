@@ -1,0 +1,13 @@
+.media-studio {max-width: 960px; margin-inline: auto}
+.media-studio .panel {padding: clamp(14px,3vw,26px); margin-block: 16px}
+.media-studio .actions {margin-block: 12px; align-items:center}
+.media-tabs button[aria-pressed=true] {background:var(--panel); border-color:var(--accent)}
+.media-studio details {margin-block:16px}
+.media-studio summary {cursor:pointer; margin-bottom:12px}
+.media-studio textarea {width:100%; resize:vertical}
+.media-gallery {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:12px}
+.media-gallery button {display:grid;gap:8px;text-align:left;overflow-wrap:anywhere}
+.media-gallery img {width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.media-job {padding-block:10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+dialog video,dialog img {max-width:100%;max-height:58vh;object-fit:contain}
+dialog pre {white-space:pre-wrap;overflow-wrap:anywhere}

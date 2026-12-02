@@ -1,15 +1,17 @@
 import React,{useEffect,useState,useRef,useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MessageSquare,Bot,SlidersHorizontal,Puzzle,PanelLeft,ChevronDown,X} from 'lucide-react';
+import {MessageSquare,Bot,SlidersHorizontal,Puzzle,Clapperboard,PanelLeft,ChevronDown,X} from 'lucide-react';
 import {api,bootstrap,bytes} from './api';
 import {Parameters} from './Parameters';
 import Chat from './Chat';
 import SidebarFooter from './SidebarFooter';
 import Extensions from './Extensions';
+import MediaStudio from './MediaStudio';
+import './media.css';
 import Dialog from './Dialog';
 import {Settings,Models,Monitor,Benchmarks} from './Modules';
 import './style.css';
-const tabs=[['Conversas',MessageSquare],['Agente',Bot],['Plugins e Habilidades',Puzzle]];
+const tabs=[['Conversas',MessageSquare],['Agente',Bot],['Studio Multimídia',Clapperboard],['Plugins e Habilidades',Puzzle]];
 function App(){
  const [closed,setClosed]=useState(false),[buildRuntime,setBuildRuntime]=useState({}),[ready,setReady]=useState(false),[tab,setTab]=useState('Conversas'),[settings,setSettings]=useState({}),[profile,setProfile]=useState({}),[restart,setRestart]=useState([]),[engine,setEngine]=useState({}),[metrics,setMetrics]=useState(null),[selected,setSelected]=useState(''),[notice,setNotice]=useState(null),[light,setLight]=useState(localStorage.getItem('central-theme')==='light'),[menu,setMenu]=useState(window.innerWidth>=800),[benchmark,setBenchmark]=useState(false),[stats,setStats]=useState(null),[defaultSystemPrompt,setDefaultSystemPrompt]=useState(''),[historyHost,setHistoryHost]=useState(null),[adjustments,setAdjustments]=useState(false),[historyKind,setHistoryKind]=useState('chat'),[busyKind,setBusyKind]=useState(null),[toolsHost,setToolsHost]=useState(null);
  const [extensions,setExtensions]=useState([]),[modePresets,setModePresets]=useState({}),[catalogKind,setCatalogKind]=useState('plugin'),[automation,setAutomation]=useState(true);
@@ -32,6 +34,7 @@ function App(){
  {busyKind&&tab!==(busyKind==='agent'?'Agente':'Conversas')&&<div className="task-status" role="status"><span>{busyKind==='agent'?'Agente':'Conversa'} em andamento</span><button onClick={()=>changeTab(busyKind==='agent'?'Agente':'Conversas')}>Voltar à tarefa</button></div>}
  {notice&&<div role="alert" className={'notice '+(notice.error?'error':'')}><span>{notice.text}</span><button aria-label="Fechar aviso" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
  <div className="workspace"><div className="main-content" ref={contentArea}>{[['chat','Conversas'],['agent','Agente']].map(([kind,name])=><div className="chat-host" key={kind} hidden={tab!==name}><Chat automation={automation} extensions={extensions} onExtensions={()=>{setCatalogKind('skill');changeTab('Plugins e Habilidades');}} kind={kind} active={tab===name} historyHost={historyKind===kind?historyHost:null} toolsHost={historyKind===kind?toolsHost:null} onNavigate={()=>changeTab(name)} defaultSystemPrompt={defaultSystemPrompt} engine={engine} profile={profile} notify={notify} onConfigure={()=>changeTab('Configurações')} onModels={()=>changeTab('Modelos')} benchmark={benchmark} onStats={setStats} onBusy={setBusyKind} otherBusy={Boolean(busyKind&&busyKind!==kind)}/></div>)}
+ {tab==='Studio Multimídia'&&<MediaStudio notify={notify}/>}
  {tab==='Plugins e Habilidades'&&<Extensions automation={automation} onAutomation={setAutomation} initialKind={catalogKind} items={extensions} onChange={setExtensions} notify={notify} busy={Boolean(busyKind)}/>}
  {tab==='Modelos'&&<Models {...{settings,setSettings,profile,setProfile,selected,setSelected,engine,notify,refreshEngine}}/>}
  {tab==='Parâmetros'&&<section className="page"><h2>Controle de geração</h2><p>Perfil: {selected||'Padrão'} · ↻ exige reinício do motor gerenciado.</p>{engine.connected&&!engine.owned&&<p className="warning">Motor externo: configurações de inicialização precisam ser aplicadas no próprio motor.</p>}<Parameters presets={modePresets} {...{profile,setProfile,restart,notify}} model={selected}/></section>}
