@@ -1,5 +1,6 @@
 """Exercise the actual Studio UI without authorizing a model download."""
 from pathlib import Path
+import re
 import socket
 import sys
 import tempfile
@@ -31,6 +32,11 @@ with tempfile.TemporaryDirectory() as directory, socket.socket() as sock:
             page.get_by_label('Perfil de geração').select_option('economico')
             page.get_by_text('Ajustes avançados', exact=True).click()
             expect(page.get_by_label('Quadros', exact=True)).to_have_value('17')
+            backend = page.get_by_role('combobox', name=re.compile(r'^Backend'))
+            backend.select_option('cpu')
+            expect(backend).to_have_value('cpu')
+            backend.select_option('auto')
+            expect(backend).to_have_value('auto')
             page.get_by_role('button', name='Texto para imagem', exact=True).click()
             expect(page.get_by_role('button', name='Instalar gerador de imagens')).to_be_visible()
             page.get_by_role('button', name='Galeria', exact=True).click()

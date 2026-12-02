@@ -1,6 +1,8 @@
 """Authorized, opt-in proof using only the two real Windows distributions."""
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import tempfile
 import time
@@ -48,6 +50,7 @@ def main():
             app = App(ROOT/relative, os.environ.copy(), root/mode, ['--data-dir',str(root/'dados compartilhados')])
             page = browser.new_page()
             try:
+                print(f'Validando geração multimídia no {mode.upper()}', flush=True)
                 page.goto(f'http://127.0.0.1:{app.port}')
                 page.get_by_role('button',name='Studio Multimídia',exact=True).click()
                 if mode=='onefile':
@@ -61,7 +64,9 @@ def main():
                 video = mode=='onedir'
                 install(page,app,WAN if video else SD)
                 page.get_by_text('Ajustes avançados',exact=True).click()
-                page.get_by_label('Backend',exact=True).select_option('cpu')
+                backend = page.get_by_role('combobox', name=re.compile(r'^Backend'))
+                backend.select_option('cpu')
+                expect(backend).to_have_value('cpu')
                 for label,value in [('Largura',128),('Altura',128),('Steps',2),('Seed (−1 para aleatória)',42)]+([('Quadros',5)] if video else []):
                     page.get_by_label(label,exact=True).fill(str(value))
                 page.get_by_label('Descreva o vídeo' if video else 'Descreva a imagem').fill('A small sailboat moving across a sunlit blue lake')
@@ -97,6 +102,16 @@ def main():
                 page.screenshot(path=str(EVIDENCE/(mode+'.png')))
                 record={'distribution':mode,'commit':app.bootstrap['commit'],'job':result,'benchmark':app.api('/api/media/benchmarks')}
                 (EVIDENCE/(mode+'.json')).write_text(json.dumps(record,indent=2),encoding='utf-8')
+            except Exception:
+                try:
+                    page.screenshot(path=str(EVIDENCE/(mode+'-failure.png')), timeout=5000)
+                except Exception as diagnostic:
+                    print(f'Captura de falha indisponível: {diagnostic}', flush=True)
+                try:
+                    shutil.copyfile(app.directory/'app.log', EVIDENCE/(mode+'-app.log'))
+                except OSError as diagnostic:
+                    print(f'Log do aplicativo indisponível: {diagnostic}', flush=True)
+                raise
             finally:
                 page.close()
                 app.close()
