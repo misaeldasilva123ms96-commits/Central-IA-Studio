@@ -13,6 +13,7 @@ import subprocess
 import threading
 import time
 import psutil
+from .media_process import start_owned
 from .media_domain import cli_capabilities, validate_for_model
 
 ENGINE_REVISION='f93d45bb33bccf15ccfd8df63202b63431c7dc83'
@@ -111,23 +112,23 @@ def probe_engine(executable, *, help_args=None):
                 capabilities=cli_capabilities(result.stdout),inference_validated=False,
                 expected_revision=ENGINE_REVISION,revision_verified=False)
 
-def _stop_tree(process):
-    if process.poll() is not None:return
+def _stop_tree(process, job=None):
+    if job is not None:
+        job.terminate()
+        try:process.wait(timeout=3)
+        except subprocess.TimeoutExpired:process.kill();process.wait(timeout=3)
+        return
+    # The process group remains ours even after its leader exits.
     try:parent=psutil.Process(process.pid);children=parent.children(recursive=True)
-    except psutil.NoSuchProcess:return
-    if os.name!='nt':
-        try:os.killpg(process.pid,signal.SIGTERM)
-        except ProcessLookupError:pass
+    except psutil.NoSuchProcess:parent=None;children=[]
+    try:os.killpg(process.pid,signal.SIGTERM)
+    except ProcessLookupError:return
+    if children or parent:
+        psutil.wait_procs(children+([parent] if parent else []),timeout=1)
     else:
-        for child in reversed(children):
-            try:child.terminate()
-            except psutil.NoSuchProcess:pass
-        try:parent.terminate()
-        except psutil.NoSuchProcess:pass
-    _,alive=psutil.wait_procs(children+[parent],timeout=2)
-    for child in alive:
-        try:child.kill()
-        except psutil.NoSuchProcess:pass
+        threading.Event().wait(.15)
+    try:os.killpg(process.pid,signal.SIGKILL)
+    except ProcessLookupError:pass
 
 def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None):
     if not isinstance(argv,list) or not argv or not all(isinstance(x,str) for x in argv):
@@ -135,7 +136,7 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None)
     started=time.monotonic()
     if cancelled():return dict(returncode=None,cancelled=True,elapsed=0,peak_ram_bytes=0)
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
-    process=subprocess.Popen(argv,cwd=directory,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+    process,job=start_owned(argv,cwd=directory,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',
                              shell=False,start_new_session=os.name!='nt',
                              creationflags=(subprocess.CREATE_NO_WINDOW|subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=='nt' else 0)
@@ -154,15 +155,19 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None)
             expired=timeout is not None and time.monotonic()-started>timeout
             if cancelled() or expired:
                 state['cancelled']=bool(cancelled());state['timed_out']=expired
-                _stop_tree(process);return
+                _stop_tree(process,job);return
+            if process.poll() is not None:
+                _stop_tree(process,job);return
     watcher=threading.Thread(target=watch,name='central-media-owned-process',daemon=True);watcher.start()
     try:
         for line in iter(lambda:process.stdout.readline(65536),''):on_line(line.rstrip('\r\n'))
         code=process.wait()
     except BaseException:
-        _stop_tree(process);raise
+        _stop_tree(process,job);raise
     finally:
         finished.set();watcher.join(timeout=4)
         process.stdout.close()
-        if process.poll() is None:_stop_tree(process)
+        try:_stop_tree(process,job)
+        finally:
+            if job is not None:job.close()
     return dict(returncode=code,elapsed=time.monotonic()-started,**state)
