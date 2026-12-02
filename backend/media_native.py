@@ -132,7 +132,7 @@ def _stop_tree(process, job=None):
     try:os.killpg(process.pid,signal.SIGKILL)
     except ProcessLookupError:pass
 
-def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None):
+def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None, on_metrics=None):
     if not isinstance(argv,list) or not argv or not all(isinstance(x,str) for x in argv):
         raise ValueError('Argumentos do motor inválidos')
     started=time.monotonic()
@@ -144,6 +144,7 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None)
                              creationflags=(subprocess.CREATE_NO_WINDOW|subprocess.CREATE_NEW_PROCESS_GROUP) if os.name=='nt' else 0)
     finished=threading.Event();state=dict(cancelled=False,timed_out=False,peak_ram_bytes=0)
     def watch():
+        last_sample = None
         while not finished.wait(.05):
             try:
                 parent=psutil.Process(process.pid)
@@ -153,7 +154,11 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None)
                     try:rss+=child.memory_info().rss
                     except psutil.NoSuchProcess:pass
                 state['peak_ram_bytes']=max(state['peak_ram_bytes'],rss)
-            except psutil.NoSuchProcess:pass
+                elapsed = time.monotonic() - started
+                if on_metrics and (last_sample is None or elapsed - last_sample >= .5):
+                    on_metrics(dict(pid=process.pid, rss=rss, peak_rss=state['peak_ram_bytes'], elapsed=elapsed))
+                    last_sample = elapsed
+            except (psutil.NoSuchProcess, psutil.AccessDenied):pass
             expired=timeout is not None and time.monotonic()-started>timeout
             if cancelled() or expired:
                 state['cancelled']=bool(cancelled());state['timed_out']=expired

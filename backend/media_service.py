@@ -18,7 +18,7 @@ class MediaService:
     def __init__(self,store,text_engine):
         self.store=store;self.text_engine=text_engine;self.db=MediaStore(store);self.components=RuntimeComponents(store)
         self.wake=asyncio.Event();self.closing=threading.Event();self.worker=None;self.probing=None
-        self.installations={};self.cancellations={};self.active=None;self.native_pid=None
+        self.installations={};self.cancellations={};self.active=None;self.native_pid=None;self.live_sample=None
         self.hardware=detect_hardware(store.directory);self.hardware['gpus']=[]
         self.probes={};self.ffmpeg_probe=None;self.encoder=None;self.runtime_error=None
     def config(self):
@@ -93,7 +93,7 @@ class MediaService:
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
                     ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,summary=self.summary())
     def summary(self):
-        return dict(active_job=self.active,native_pid=self.native_pid,installing=list(self.installations),queued=sum(j['status']=='waiting' for j in self.db.jobs(200)),experimental=True)
+        return dict(active_job=self.active,native_pid=self.native_pid,memory=self.live_sample,installing=list(self.installations),queued=sum(j['status']=='waiting' for j in self.db.jobs(200)),experimental=True)
     def excluded_paths(self):
         return {str(Path(path).resolve()) for package in self.db.packages().values() for path in package.get('paths',{}).values()}
     def begin_install(self,model_id,*,directory=None,verify_only=False):
@@ -292,7 +292,14 @@ class MediaService:
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
                                    seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),hardware=self.hardware,engine_sha256=observed['sha256']))
-                native_result=run_owned(command,folder,line,cancelled=stopped)
+                def sample_memory(sample):
+                    self.native_pid=sample['pid']
+                    self.live_sample=sample
+                try:
+                    native_result=run_owned(command,folder,line,cancelled=stopped,on_metrics=sample_memory)
+                finally:
+                    self.native_pid=None
+                    self.live_sample=None
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:

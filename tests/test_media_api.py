@@ -60,7 +60,7 @@ def test_model_directory_cannot_use_onefile_extraction(tmp_path,monkeypatch):
         monkeypatch.setattr(sys,'_MEIPASS',str(extraction),raising=False)
         settings['models_directory']=str(extraction/'models')
         response=c.put('/api/media/settings',headers=token,json={'config':settings,'confirmed':True})
-        assert response.status_code==400 and 'extra' in response.json()['detail'].lower()
+        assert response.status_code==422 and 'extra' in response.json()['detail'][0]['msg'].lower()
 
 def test_unknown_asset_has_no_arbitrary_path_access(tmp_path):
     with client(tmp_path) as c:
