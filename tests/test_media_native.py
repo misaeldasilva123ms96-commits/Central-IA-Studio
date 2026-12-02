@@ -76,3 +76,17 @@ def test_cli_probe_is_read_only_and_reports_observed_flags(tmp_path):
     result=probe_engine(sys.executable,help_args=['-c','print("--backend --video-frames --list-devices")'])
     assert result['capabilities']['backend'] is True
     assert result['inference_validated'] is False
+
+def test_parent_exit_does_not_leave_owned_child_holding_output_open(tmp_path):
+    import psutil
+    lines=[]
+    script=('import subprocess,sys; '
+            'child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(6)"],'
+            'stdout=sys.stdout,stderr=sys.stderr); '
+            'print("child:"+str(child.pid),flush=True)')
+    started=time.monotonic()
+    result=run_owned([sys.executable,'-u','-c',script],tmp_path,lines.append,timeout=10)
+    assert result['returncode']==0
+    assert time.monotonic()-started<4
+    child_id=int(next(line.split(':')[1] for line in lines if line.startswith('child:')))
+    assert not psutil.pid_exists(child_id) or psutil.Process(child_id).status()==psutil.STATUS_ZOMBIE
