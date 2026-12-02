@@ -22,7 +22,9 @@ A execução foi iniciada nos workflows existentes, sem modificar código da mai
 - Windows: https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/44001989135
 - Interface: https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/44001989172
 
-O backend Windows passou; o empacotamento ainda estava em execução no registro inicial desta auditoria. O resultado completo deve ser registrado ao concluir.
+Windows concluído com sucesso: 135 testes aprovados e um skip preexistente específico de plataforma; os dois formatos foram compilados/testados separadamente, com intercâmbio bidirecional da base, mesma versão/commit/esquema/payload e inferência textual real com fixture de pesos aleatórios. Não se trata de inferência multimídia.
+Após fixar Ubuntu 24.04, o workflow inicial da branch (run 46905725658) aprovou 136 testes de backend e as cinco suítes de navegador existentes.
+
 O build React da main passou. A suíte Linux não chegou ao navegador: ubuntu-latest passou para Ubuntu 26.04 e o Playwright 1.58.0 fixado rejeitou esse sistema. A correção é fixar ubuntu-24.04, sem alterar dependências de produção. Não apresentar essa falha de infraestrutura como regressão funcional da 0.7.
 
 O ambiente Codex desta conversa falhou no provisionamento (environment_startup_failed), sem terminal utilizável. Os testes acessíveis são executados pelo GitHub Actions. Não há evidência de uma RX 550 disponível; a certificação física dessa GPU permanece pendente.

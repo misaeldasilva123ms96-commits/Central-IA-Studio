@@ -5,6 +5,15 @@ Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
 
+## Multimídia 0.7 em desenvolvimento
+
+A branch desta atualização contém contratos, manifesto Wan com fontes fixadas,
+downloads por componente e pré-diagnóstico offline. A interface multimídia e a
+inferência real ainda não estão entregues. A versão permanece 0.6.0; os novos
+perfis são experimentais, sem certificação da RX 550. Consulte o
+[estado da implementação e pré-diagnóstico](docs/MULTIMIDIA_0_7.md) e a
+[auditoria inicial](docs/AUDITORIA_MULTIMIDIA_0_7.md).
+
 ## Duas distribuições Windows sincronizadas
 
 | Formato | Download | Uso |
