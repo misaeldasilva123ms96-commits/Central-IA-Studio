@@ -5,14 +5,12 @@ Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
 
-## Multimídia 0.7 em desenvolvimento
+## Studio Multimídia experimental
 
-A branch desta atualização contém contratos, manifesto Wan com fontes fixadas,
-downloads por componente e pré-diagnóstico offline. A interface multimídia e a
-inferência real ainda não estão entregues. A versão permanece 0.6.0; os novos
-perfis são experimentais, sem certificação da RX 550. Consulte o
-[estado da implementação e pré-diagnóstico](docs/MULTIMIDIA_0_7.md) e a
-[auditoria inicial](docs/AUDITORIA_MULTIMIDIA_0_7.md).
+A PR da 0.7 integra instalação assistida, fila local e galeria de imagens e vídeos.
+O Wan 2.1 Q4 já produziu MP4 e GIF em CPU no Windows. A validação da Radeon RX 550
+depende de um teste na placa. Consulte o [guia de instalação e primeiro vídeo](docs/MULTIMIDIA_0_7.md)
+e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
 ## Duas distribuições Windows sincronizadas
 
