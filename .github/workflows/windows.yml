@@ -94,6 +94,17 @@ jobs:
         with:
           name: Central-Media-Engine-Vulkan-f93d45b
           path: work/media-runtime/vulkan
+      - name: Compilar diagnóstico DXGI e contadores de memória do Windows
+        shell: pwsh
+        run: |
+          cmake -S media_engine/hardware -B work/hardware-build -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'Configuração do diagnóstico falhou' }
+          cmake --build work/hardware-build --config Release
+          if ($LASTEXITCODE -ne 0) { throw 'Compilação do diagnóstico falhou' }
+          Copy-Item work/hardware-build/Release/central-media-hardware.exe work/media-runtime/
+          $json = & work/media-runtime/central-media-hardware.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Enumeração DXGI falhou' }
+          $null = ConvertFrom-Json -InputObject $json
       - name: Preparar CPU Vulkan e FFmpeg para os dois formatos
         env:
           GH_TOKEN: ${{ github.token }}

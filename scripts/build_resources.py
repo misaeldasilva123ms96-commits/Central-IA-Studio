@@ -24,6 +24,7 @@ def prepare(root=ROOT):
         if not (media/kind/exe).is_file() or not (media/kind/'component.json').is_file():
             raise ValueError('Motor multimídia incompleto: '+kind)
         shutil.copytree(media/kind,common/'media'/kind)
+    shutil.copy2(media/'central-media-hardware.exe',common/'media/central-media-hardware.exe')
     (common/'engine').mkdir()
     for path in engine.iterdir():
         if path.name in required or path.suffix.lower()=='.dll':shutil.copy2(path,common/'engine'/path.name)

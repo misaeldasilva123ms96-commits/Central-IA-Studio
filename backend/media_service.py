@@ -11,6 +11,7 @@ from .media_domain import MediaParameters,VIDEO_PRESETS,validate_for_model
 from .media_downloads import download_component,verify_file,DownloadCancelled
 from .media_exports import validate_frames,export_image,export_gif,export_video,probe_ffmpeg,choose_encoder,read_progress
 from .media_native import probe_engine,run_owned,detect_hardware,select_backend
+from .media_windows_hardware import measure
 from .media_store import MediaStore,safe_output,ACTIVE,TERMINAL
 from .runtime import resource_root
 
@@ -53,6 +54,7 @@ class MediaService:
         return checked.model_dump()
     def probe_available(self):
         config=self.config();errors={}
+        self.hardware['gpus']=measure() or []
         for backend in ('cpu','vulkan','cuda'):
             if self.closing.is_set():return
             path=self.components.locate(config,backend)
@@ -292,14 +294,23 @@ class MediaService:
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
                                    seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),hardware=self.hardware,engine_sha256=observed['sha256']))
+                peak_vram=[None]
+                last_vram=[-4.]
+                current_vram=[None]
                 def sample_memory(sample):
                     self.native_pid=sample['pid']
-                    self.live_sample=sample
+                    if selected!='cpu' and sample['elapsed']-last_vram[0]>=3:
+                        current_vram[0]=measure(sample['pid'])
+                        if current_vram[0] is not None:
+                            peak_vram[0]=max(peak_vram[0] or 0,current_vram[0])
+                        last_vram[0]=sample['elapsed']
+                    self.live_sample=dict(sample,vram_bytes=current_vram[0])
                 try:
                     native_result=run_owned(command,folder,line,cancelled=stopped,on_metrics=sample_memory)
                 finally:
                     self.native_pid=None
                     self.live_sample=None
+                native_result['peak_vram_bytes']=peak_vram[0]
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
@@ -400,7 +411,7 @@ class MediaService:
                              steps=params.get('steps'),seed=job.get('seed',params.get('seed')),elapsed=job.get('elapsed'),
                              generation_seconds=native.get('elapsed'),export_seconds=export.get('elapsed'),
                              load_seconds=None,text_encoding_seconds=None,decoding_seconds=None,
-                             peak_ram_sampled_bytes=native.get('peak_ram_bytes'),peak_vram_bytes=None,
+                             peak_ram_sampled_bytes=native.get('peak_ram_bytes'),peak_vram_bytes=native.get('peak_vram_bytes'),
                              ram_measurement='Maximum sampled sum of owned-process RSS (50 ms)',
                              status=job['status'],error=job.get('error'),prompt=params.get('prompt'),
                              hardware=job['runtime'].get('hardware'),inference_validated=job['status']=='completed' and job['runtime'].get('purpose')!='export'))
