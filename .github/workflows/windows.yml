@@ -1,4 +1,7 @@
 name: Validar e empacotar Windows x64
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main]
@@ -118,23 +121,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Central-IA-Studio-Windows-x64
+          retention-days: 14
           path: work/artifacts/onedir/
       - uses: actions/upload-artifact@v4
         with:
           name: Central-IA-Studio-ONEFILE-Windows-x64
+          retention-days: 14
           path: work/artifacts/onefile/
       - uses: actions/upload-artifact@v4
         with:
           name: Central-IA-Studio-Fontes-e-Documentacao
+          retention-days: 14
           path: work/artifacts/sources/
       - uses: actions/upload-artifact@v4
         with:
           name: Central-Engine-Windows-x64-CPU
+          retention-days: 90
           path: work/engine-package/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Diagnostico-dos-testes-Windows
+          retention-days: 3
           path: |
             work/test-*.json
             work/optimization-measurements.json
