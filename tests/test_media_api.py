@@ -123,6 +123,21 @@ def test_installed_package_runs_the_real_service_command_builder(
         assert not cancelled()
         target = Path(args('output'))
         assert target.parent == folder
+        # Engine setup can mention VAE decode before sampling; after a true
+        # decode begins, a duplicate/late sample message must not rewind the job.
+        jid = folder.name
+        line('[I] computing condition graph completed, taking 25 ms --- conditioner.hpp:1492')
+        line('[I] VAE decode backend initialized')
+        line('1/2')
+        before_sampling = svc.db.job(jid)['status']
+        line('[I] sampling started: 2 steps')
+        assert before_sampling == 'loading'
+        line('1/2')
+        assert svc.db.job(jid)['status'] == 'generating'
+        assert svc.db.job(jid)['progress'] == {'completed_steps': 1, 'total_steps': 2}
+        line('[I] computing vae decode graph completed, taking 15 ms')
+        line('[I] sampling started: delayed diagnostic')
+        assert svc.db.job(jid)['status'] == 'decoding'
         for frame in range(frames):
             name = target.name % frame if frames > 1 else target.name
             with Image.new('RGB', (32, 32), (40 * frame, 10, 10)) as image:

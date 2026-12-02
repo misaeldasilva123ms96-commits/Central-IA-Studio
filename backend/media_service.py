@@ -276,14 +276,20 @@ class MediaService:
             if timing:
                 key=stage_names[timing[1]]
                 timings[key]=timings.get(key,0)+float(timing[2])/(1000 if timing[3]=='ms' else 1)
-            if 'sampling started:' in lower:
-                phase[0]='generating'
+            # Native diagnostics can mention the VAE during setup or repeat
+            # sampling messages. Only advance on phase markers, never rewind.
+            if phase[0]=='loading' and 'sampling started:' in lower:
                 self.db.change_job(job['id'],status='generating',phase='Gerando',progress=None)
-            progress=read_progress(text,p.steps) if phase[0]=='generating' else None
-            if progress and phase[0] in ('loading','generating'):
-                phase[0]='generating';self.db.change_job(job['id'],status='generating',phase='Gerando quadros' if p.task!='text-to-image' else 'Gerando imagem',progress=progress)
-            elif re.search(r'\bdecoding\b|\bvae decode\b',lower) and 'load' not in lower and 'tensor' not in lower and phase[0]!='exporting':
-                phase[0]='decoding';self.db.change_job(job['id'],status='decoding',phase='Decodificando VAE',progress=None)
+                phase[0]='generating'
+            progress=None
+            if phase[0]=='generating':
+                if re.search(r'\bcomputing vae decode graph (?:started|completed)\b',lower):
+                    self.db.change_job(job['id'],status='decoding',phase='Decodificando VAE',progress=None)
+                    phase[0]='decoding'
+                else:
+                    progress=read_progress(text,p.steps)
+                    if progress:
+                        self.db.change_job(job['id'],status='generating',phase='Gerando quadros' if p.task!='text-to-image' else 'Gerando imagem',progress=progress)
             if now-last[0]>.5 or progress or 'error' in lower or 'failed' in lower:
                 self.db.log(job['id'],text);last[0]=now
         try:
