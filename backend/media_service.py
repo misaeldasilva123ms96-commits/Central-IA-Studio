@@ -10,7 +10,7 @@ from .media_components import RuntimeComponents,file_sha
 from .media_domain import MediaParameters,VIDEO_PRESETS,validate_for_model
 from .media_downloads import download_component,verify_file,DownloadCancelled
 from .media_exports import validate_frames,export_image,export_gif,export_video,probe_ffmpeg,choose_encoder,read_progress
-from .media_native import probe_engine,run_owned,detect_hardware,select_backend
+from .media_native import build_command,probe_engine,run_owned,detect_hardware,select_backend
 from .media_windows_hardware import measure
 from .media_store import MediaStore,safe_output,ACTIVE,TERMINAL
 from .runtime import resource_root

@@ -83,3 +83,88 @@ def test_sd15_manifest_has_pinned_source_and_separate_image_capability():
     assert component['revision']=='f41080936c76af537542aedf67f0dab94e1f337f'
     assert component['sha256']=='b8944e9fe0b69b36ae1b5bb0185b3a7b8ef14347fe0fa9af6c64c4829022261f'
     assert component['license']=='CreativeML-OpenRAIL-M'
+
+
+@pytest.mark.parametrize('model_id,task,mode,frames,fmt,kind', [
+    ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video'),
+    ('sd15-q4', 'text-to-image', 'img_gen', 1, 'png', 'image'),
+])
+def test_installed_package_runs_the_real_service_command_builder(
+        tmp_path, monkeypatch, model_id, task, mode, frames, fmt, kind):
+    from hashlib import sha256
+    from time import monotonic, sleep
+    from PIL import Image
+    from backend import media_service
+    from backend.media_catalog import get_model
+    from backend.media_domain import cli_capabilities
+
+    model = get_model(model_id)
+    blob = b'test-only data, not model weights'
+    paths = {}
+    for component in model['components']:
+        path = tmp_path / component['filename']
+        path.write_bytes(blob)
+        component.update(size=len(blob), sha256=sha256(blob).hexdigest())
+        paths[component['role']] = str(path)
+    engine = tmp_path / 'sd-cli-fixture'
+    engine.touch()
+    options = ('mode diffusion-model t5xxl vae model prompt negative-prompt output '
+               'output-begin-idx width height steps seed threads sampling-method cfg-scale '
+               'flow-shift video-frames backend auto-fit offload-to-cpu vae-tiling')
+    capabilities = cli_capabilities(' '.join('--'+option for option in options.split()))
+    run_commands = []
+
+    def native_fixture(command, folder, line, *, cancelled, on_metrics):
+        run_commands.append(command)
+        args = lambda name: command[command.index('--'+name)+1]
+        assert args('mode') == mode
+        assert args('backend') == 'te=cpu,vae=cpu,diffusion=cpu'
+        assert args('prompt') == 'Uma bola vermelha'
+        assert not cancelled()
+        target = Path(args('output'))
+        assert target.parent == folder
+        for frame in range(frames):
+            name = target.name % frame if frames > 1 else target.name
+            with Image.new('RGB', (32, 32), (40 * frame, 10, 10)) as image:
+                image.save(folder / name)
+        return {'returncode': 0, 'elapsed': 0.02}
+
+    async def offline_text():
+        return {'owned': False, 'connected': False}
+
+    app = create_app(tmp_path / 'data')
+    svc = app.state.media
+    monkeypatch.setattr(media_service, 'get_model',
+                        lambda key: model if key == model_id else get_model(key))
+    monkeypatch.setattr(media_service, 'run_owned', native_fixture)
+    monkeypatch.setattr(svc, 'probe_available', lambda: None)
+    monkeypatch.setattr(svc.components, 'locate', lambda config, backend: engine)
+    monkeypatch.setattr(svc.components, 'verify', lambda path: None)
+    monkeypatch.setattr(svc.text_engine, 'status', offline_text)
+    svc.probes['cpu'] = {'executable': str(engine), 'sha256': 'a'*64,
+                         'capabilities': capabilities}
+    svc.db.register_package(model_id, {'paths': paths})
+
+    with TestClient(app) as c:
+        request = {'model_id': model_id, 'experimental': True, 'confirmed': True,
+                   'parameters': {'task': task, 'prompt': 'Uma bola vermelha', 'backend': 'cpu',
+                                  'width': 32, 'height': 32, 'frames': frames, 'steps': 2,
+                                  'output_format': fmt}}
+        response = c.post('/api/media/jobs', headers=headers(c), json=request)
+        assert response.is_success, response.text
+        jid = response.json()['id']
+        deadline = monotonic() + 12
+        while True:
+            job = c.get('/api/media/jobs/'+jid).json()
+            if job['status'] in {'completed', 'failed', 'cancelled'}:
+                break
+            if monotonic() >= deadline:
+                pytest.fail(f"Multimedia job did not finish: {job}")
+            sleep(0.05)
+        assert job['status'] == 'completed', job.get('error')
+        assert len(run_commands) == 1
+        asset, = c.get('/api/media/gallery').json()
+        assert asset['id'] == job['outputs'][0]
+        assert asset['kind'] == kind
+        assert asset['metadata']['model_id'] == model_id
+        assert asset['path'].endswith('.' + fmt)
