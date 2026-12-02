@@ -1,5 +1,5 @@
 """App-owned, serialized local multimedia jobs and assisted installations."""
-import asyncio,json,logging,os,re,shutil,sys,threading,time,uuid
+import asyncio,json,logging,os,re,secrets,shutil,sys,threading,time,uuid
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import httpx,psutil
@@ -277,7 +277,8 @@ class MediaService:
                     path=Path(package['paths'][component['role']])
                     if not verify_file(path,component):raise ValueError('Integridade do modelo inválida: '+component['filename'])
                 if not self.probes:self.probe_available()
-                selected=select_backend(p.backend,self.hardware,allow_cpu_fallback=p.allow_cpu_fallback or config.allow_cpu_fallback)
+                requested=p.backend if p.backend!='auto' else config.backend
+                selected=select_backend(requested,self.hardware,allow_cpu_fallback=p.allow_cpu_fallback or config.allow_cpu_fallback)
                 p.backend=selected
                 if selected=='cpu':p.max_vram_gib=None
                 engine=self.components.locate(config,selected)
@@ -285,6 +286,8 @@ class MediaService:
                 self.components.verify(engine)
                 observed=self.probes.get(selected)
                 if not observed or observed['executable']!=str(engine):observed=probe_engine(engine)
+                if p.seed==-1:p.seed=secrets.randbelow(2**31)
+                ram=psutil.virtual_memory();self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
                 command=build_command(str(engine),model,package['paths'],p,folder,observed['capabilities'])
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',

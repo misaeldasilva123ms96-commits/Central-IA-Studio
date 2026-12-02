@@ -37,7 +37,7 @@ class MediaParameters(BaseModel):
     @field_validator('sampler')
     @classmethod
     def sampler_identifier(cls, value):
-        if not re.fullmatch(r'[a-z][a-z0-9_]{0,47}', value):
+        if not re.fullmatch(r'[a-z][a-z0-9_+.-]{0,47}', value):
             raise ValueError('Selecione um sampler informado pelo motor instalado.')
         return value
 

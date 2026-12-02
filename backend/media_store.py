@@ -63,14 +63,14 @@ class MediaStore:
 
     def _job(self,row):
         if not row:raise ValueError('Tarefa multimídia não encontrada')
-        return dict(json.loads(row['value']),id=row['id'],status=row['status'],created=row['created'],updated=row['updated'])
+        return dict({'logs':[]},**json.loads(row['value']))|dict(id=row['id'],status=row['status'],created=row['created'],updated=row['updated'])
 
     def job(self,jid):
         with self.store.db() as db:return self._job(db.execute('SELECT * FROM media_jobs WHERE id=?',(jid,)).fetchone())
 
     def jobs(self,limit=60):
         with self.store.db() as db:
-            return [self._job(r) for r in db.execute('SELECT * FROM media_jobs ORDER BY created DESC LIMIT ?',(max(1,min(limit,200)),))]
+            return [self._job(r) for r in db.execute("SELECT id,status,created,updated,json_remove(value,'$.logs','$.command') AS value FROM media_jobs ORDER BY created DESC LIMIT ?",(max(1,min(limit,200)),))]
 
     def next_waiting(self):
         with self.store.db() as db:row=db.execute("SELECT * FROM media_jobs WHERE status='waiting' ORDER BY created LIMIT 1").fetchone()

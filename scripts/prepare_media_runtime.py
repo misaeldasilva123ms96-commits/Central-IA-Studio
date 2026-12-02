@@ -24,10 +24,11 @@ def main():
             git_artifact(46922716187,'Central-Media-Engine-Vulkan-f93d45b',vk)
         data=manager.verify(vk/'sd-cli.exe')
         if data.get('revision')!='f93d45bb33bccf15ccfd8df63202b63431c7dc83':raise ValueError('Unexpected Vulkan revision')
-        licenses=['LICENSE','ggml/LICENSE','thirdparty/LICENSE.darts_clone.txt',
-                  'thirdparty/oniguruma/COPYING','thirdparty/utf8proc/LICENSE.md',
-                  'thirdparty/libwebp/COPYING','thirdparty/libwebm/LICENSE.TXT',
-                  'thirdparty/zip.c','thirdparty/miniz.h']
+        for candidate in (vk/'licenses').rglob('*'):
+            if candidate.is_file():
+                target=cpu.parent/'licenses/upstream'/candidate.relative_to(vk/'licenses')
+                target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(candidate,target)
+        licenses=['thirdparty/zip.c','thirdparty/miniz.h']
         for name in licenses:
             url='https://raw.githubusercontent.com/leejet/stable-diffusion.cpp/f93d45bb33bccf15ccfd8df63202b63431c7dc83/'+name
             response=client.get(url);response.raise_for_status()
