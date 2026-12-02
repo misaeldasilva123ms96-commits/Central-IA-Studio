@@ -89,4 +89,8 @@ def test_parent_exit_does_not_leave_owned_child_holding_output_open(tmp_path):
     assert result['returncode']==0
     assert time.monotonic()-started<4
     child_id=int(next(line.split(':')[1] for line in lines if line.startswith('child:')))
-    assert not psutil.pid_exists(child_id) or psutil.Process(child_id).status()==psutil.STATUS_ZOMBIE
+    try:
+        child=psutil.Process(child_id)
+        assert not child.is_running() or child.status()==psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        pass  # Termination between observations is the expected successful result.
