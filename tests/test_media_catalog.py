@@ -1,6 +1,8 @@
 """Pinned model package contracts: metadata checks do not prove inference."""
 from copy import deepcopy
 from pathlib import Path
+import os
+import subprocess
 import pytest
 from backend.media_catalog import builtin_models, get_model, validate_manifest, component_target
 
@@ -57,8 +59,10 @@ def test_shared_component_storage_uses_hash_identity_without_model_duplication(t
 def test_symlink_component_directory_cannot_escape_model_root(tmp_path):
     root=tmp_path/'models';root.mkdir()
     outside=tmp_path/'outside';outside.mkdir()
-    try:(root/'components').symlink_to(outside,target_is_directory=True)
-    except OSError:pytest.skip('Host does not allow creating test symlinks')
+    if os.name=='nt':
+        subprocess.run(['cmd','/c','mklink','/J',str(root/'components'),str(outside)],check=True,capture_output=True)
+    else:
+        (root/'components').symlink_to(outside,target_is_directory=True)
     with pytest.raises(ValueError,match='pasta'):
         component_target(root,get_model('wan21-t2v-1.3b-q4')['components'][0])
 
