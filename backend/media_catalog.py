@@ -14,6 +14,9 @@ def _component(role, repository, revision, filename, size, sha256):
                 hash_source='Hugging Face LFS metadata', source_verified=True)
 
 _WAN = dict(
+    validated_runs=[dict(backend='cpu',system='Windows x64',width=256,height=256,frames=9,steps=8,
+                         native_elapsed_seconds=244.125,peak_sampled_rss_bytes=4047355904,
+                         evidence='https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/46919271948')],
     id='wan21-t2v-1.3b-q4', name='Wan 2.1 T2V 1.3B — Q4',
     description='Geração local de vídeo a partir de texto. Candidato experimental para pouca memória.',
     family='wan21', architecture='Wan2.1-T2V-1.3B', quantization='Q4_K_S',

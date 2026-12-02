@@ -1,7 +1,7 @@
 {
   "enabled": false,
   "vulkan_build": false,
-  "build_packages": false,
+  "build_packages": true,
   "request": "wan-cpu-f93-v1",
   "authorized_by_user": true
 }
