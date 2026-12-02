@@ -1,6 +1,6 @@
 # Central IA Studio
 
-Central IA Studio 0.6.0 em validação: aplicativo de IA local em português brasileiro.
+Central IA Studio 0.7.0 experimental, em validação: aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.

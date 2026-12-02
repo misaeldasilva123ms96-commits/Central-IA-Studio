@@ -51,7 +51,12 @@ def main():
                 page.goto(f'http://127.0.0.1:{app.port}')
                 page.get_by_role('button',name='Studio Multimídia',exact=True).click()
                 if mode=='onefile':
-                    assert any(a['metadata']['model_id']==WAN for a in app.api('/api/media/gallery'))
+                    installed = {m['id'] for m in app.api('/api/media')['models'] if m['installed']}
+                    assert WAN in installed, 'ONEFILE não reconheceu o Wan instalado pelo ONEDIR'
+                    shared_video = app.http.get('/api/media/assets/'+video_asset+'/file')
+                    shared_video.raise_for_status()
+                    assert shared_video.content == (EVIDENCE/'wan.mp4').read_bytes()
+                    assert any(a['id']==video_asset for a in app.api('/api/media/gallery'))
                     page.get_by_role('button',name='Texto para imagem',exact=True).click()
                 video = mode=='onedir'
                 install(page,app,WAN if video else SD)
@@ -76,6 +81,7 @@ def main():
                 output=EVIDENCE/('wan.mp4' if video else 'sd15.png')
                 output.write_bytes(response.content)
                 if video:
+                    video_asset = aid
                     page.get_by_role('button',name='Visualizar resultado').first.click()
                     player=page.locator('dialog video')
                     expect(player).to_be_visible()
@@ -95,5 +101,17 @@ def main():
                 page.close()
                 app.close()
         browser.close()
+        app = App(ROOT/'dist/CentralIAStudio/CentralIAStudio.exe', os.environ.copy(),
+                  root/'onedir-reopen', ['--data-dir',str(root/'dados compartilhados')])
+        try:
+            installed = {m['id'] for m in app.api('/api/media')['models'] if m['installed']}
+            assert {WAN, SD} <= installed, 'ONEDIR não reconheceu os dois modelos após a troca'
+            assets = {a['id'] for a in app.api('/api/media/gallery')}
+            assert {video_asset, aid} <= assets, 'A galeria não preservou o vídeo e a imagem'
+            shared_image = app.http.get('/api/media/assets/'+aid+'/file')
+            shared_image.raise_for_status()
+            assert shared_image.content == (EVIDENCE/'sd15.png').read_bytes()
+        finally:
+            app.close()
 
 if __name__=='__main__':main()

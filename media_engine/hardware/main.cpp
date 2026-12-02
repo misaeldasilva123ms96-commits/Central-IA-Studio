@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <dxgi1_4.h>
 #include <pdh.h>
+#include <pdhmsg.h>
 #include <wrl/client.h>
 #include <cstdint>
 #include <cstdlib>

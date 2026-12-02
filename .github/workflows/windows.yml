@@ -28,6 +28,7 @@ jobs:
         run: |
           $request = Get-Content ci/media-validation.json -Raw | ConvertFrom-Json
           "enabled=$([bool]$request.build_packages)".ToLower() >> $env:GITHUB_OUTPUT
+          "model_proof=$($request.frozen_model_proof -eq $true -and $request.authorized_by_user -eq $true)".ToLower() >> $env:GITHUB_OUTPUT
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -148,10 +149,10 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onefile --console --noupx --name mcp-fixture --distpath work/smoke-tools --workpath work/mcp-fixture-build --specpath work/mcp-fixture-spec examples/extensions/central-demo/server.py
           if ($LASTEXITCODE -ne 0) { throw 'Fixture MCP independente falhou' }
       - name: Validar inferência pelo Studio nas distribuições reais
-        if: steps.package_request.outputs.enabled == 'true'
+        if: steps.package_request.outputs.model_proof == 'true'
         run: python scripts/test_frozen_media_generation.py
       - uses: actions/upload-artifact@v4
-        if: always() && steps.package_request.outputs.enabled == 'true'
+        if: always() && steps.package_request.outputs.model_proof == 'true'
         with:
           name: Evidencia-Studio-Multimidia
           retention-days: 7
