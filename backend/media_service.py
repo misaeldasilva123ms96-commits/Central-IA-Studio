@@ -128,6 +128,7 @@ class MediaService:
             if not directory and not verify_only:
                 self.db.set_install(model_id,'preparing',dict(component='Motor multimídia',progress=None,total_bytes=total))
                 self.components.ensure(config,'cpu',client,authorized=True,cancelled=stopped)
+                if config.backend=='vulkan':self.components.ensure(config,'vulkan',client,authorized=True,cancelled=stopped)
                 self.components.ensure(config,'ffmpeg',client,authorized=True,cancelled=stopped)
             for component in model['components']:
                 if stopped():raise DownloadCancelled()
@@ -154,7 +155,7 @@ class MediaService:
                     owned[component['role']]=True
                 paths[component['role']]=str(path);done+=component['size']
             if stopped():raise DownloadCancelled()
-            self.db.register_package(model_id,dict(paths=paths,owned=owned,root=str(root.resolve()),verified=time.time(),
+            self.db.register_package(model_id,dict(paths=paths,owned=owned,root=package.get('root',str(root.resolve())) if verify_only else str(root.resolve()),verified=time.time(),
                                                   source_hashes={c['role']:c['sha256'] for c in model['components']}))
             self.db.set_install(model_id,'installed',dict(total_bytes=total,verified_bytes=total,progress=dict(received=total,total=total,remaining=0,verified=True),error=None))
         self.probe_available()
@@ -229,7 +230,7 @@ class MediaService:
                                         raise ValueError('Há um modelo textual gerenciado carregado. Autorize descarregá-lo antes da geração multimídia.')
                                     self.db.log(job['id'],'Descarregando o modelo textual gerenciado com autorização; histórico e perfil preservados.')
                                     await asyncio.to_thread(self.text_engine.stop)
-                                elif status['connected'] and not job['runtime'].get('allow_external_overlap'):
+                                elif status['connected'] and status.get('model') and not job['runtime'].get('allow_external_overlap'):
                                     raise ValueError('Motor textual externo ativo. Pause-o ou autorize a concorrência experimental; o Studio não encerra processos externos.')
                         await asyncio.to_thread(self._execute,job,event)
                     except DownloadCancelled:
@@ -289,6 +290,7 @@ class MediaService:
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
                                    seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),hardware=self.hardware,engine_sha256=observed['sha256']))
                 native_result=run_owned(command,folder,line,cancelled=stopped)
+                self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
                     details='\n'.join(tail)[-3500:]

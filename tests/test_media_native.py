@@ -94,3 +94,11 @@ def test_parent_exit_does_not_leave_owned_child_holding_output_open(tmp_path):
         assert not child.is_running() or child.status()==psutil.STATUS_ZOMBIE
     except psutil.NoSuchProcess:
         pass  # Termination between observations is the expected successful result.
+
+def test_live_metrics_come_from_owned_process_measurements(tmp_path):
+    samples=[]
+    result=run_owned([sys.executable,'-u','-c','import time;print("live");time.sleep(.4)'],tmp_path,lambda line:None,on_metrics=samples.append)
+    assert result['returncode']==0
+    assert samples and any(s['rss']>0 for s in samples)
+    assert max(s['peak_rss'] for s in samples)<=result['peak_ram_bytes']
+    assert all(s['pid']>0 for s in samples)
