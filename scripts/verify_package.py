@@ -17,6 +17,17 @@ def verify(path, required):
                 raise ValueError('Entrada indevida: '+name)
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def verify_onefile_media(toc):
+    # PyInstaller writes Windows CArchive destinations with single backslashes.
+    archive_names = {name.replace('\\', '/') for name in toc}
+    if any(name.lower().endswith('.gguf') for name in archive_names):
+        raise ValueError('GGUF indevido no ONEFILE.')
+    for relative in ('cpu/sd-cli.exe', 'vulkan/sd-cli.exe', 'ffmpeg/ffmpeg.exe',
+                     'ffmpeg/ffprobe.exe', 'central-media-hardware.exe'):
+        if 'media/' + relative not in archive_names:
+            raise ValueError('Componente ausente no ONEFILE: ' + relative)
+
+
 if __name__ == '__main__':
     packages = [
         ('Central-IA-Studio-Windows-x64.zip', {
@@ -47,10 +58,7 @@ if __name__ == '__main__':
     if not exe.is_file() or exe.read_bytes()[:2]!=b'MZ':raise ValueError('ONEFILE Windows ausente ou inválido.')
     from PyInstaller.archive.readers import CArchiveReader
     reader=CArchiveReader(str(exe))
-    if any(name.lower().endswith('.gguf') for name in reader.toc):raise ValueError('GGUF indevido no ONEFILE.')
-    archive_names={name.replace('\\\\','/') for name in reader.toc}
-    for relative in ['cpu/sd-cli.exe','vulkan/sd-cli.exe','ffmpeg/ffmpeg.exe','ffmpeg/ffprobe.exe','central-media-hardware.exe']:
-        if 'media/'+relative not in archive_names:raise ValueError('Componente ausente no ONEFILE: '+relative)
+    verify_onefile_media(reader.toc)
     embedded=json.loads(reader.extract('build-info.json'))
     expected=json.loads((ROOT/'work/freeze-resources/onefile/build-info.json').read_text())
     if embedded!=expected:raise ValueError('A identificação embutida do ONEFILE diverge dos recursos atuais.')
