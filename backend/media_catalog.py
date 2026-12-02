@@ -63,8 +63,23 @@ def validate_manifest(model):
     for c in components: validate_component(c)
     return model
 
+
+_SD15_COMPONENT=_component('checkpoint','second-state/stable-diffusion-v1-5-GGUF',
+                          'f41080936c76af537542aedf67f0dab94e1f337f',
+                          'stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf',1566768416,
+                          'b8944e9fe0b69b36ae1b5bb0185b3a7b8ef14347fe0fa9af6c64c4829022261f')
+_SD15_COMPONENT['license']='CreativeML-OpenRAIL-M'
+_SD15=dict(id='sd15-q4',name='Stable Diffusion 1.5 — Q4',
+           description='Modelo leve para geração local de imagens. Requer diagnóstico do motor instalado.',
+           family='sd15',architecture='Stable Diffusion 1.5',quantization='Q4_0',
+           categories=['Geração de imagens'],capabilities=['text-to-image'],
+           experimental=True,inference_validated=False,hardware_certified=False,
+           minimum_ram_bytes=None,minimum_vram_bytes=None,backends=['cpu','vulkan','cuda'],
+           optional_components=[],requirements=['Central Media Engine','Licença CreativeML OpenRAIL-M'],
+           components=[_SD15_COMPONENT])
+
 def builtin_models():
-    return [deepcopy(validate_manifest(_WAN))]
+    return [deepcopy(validate_manifest(model)) for model in (_WAN,_SD15)]
 
 def get_model(model_id):
     for model in builtin_models():

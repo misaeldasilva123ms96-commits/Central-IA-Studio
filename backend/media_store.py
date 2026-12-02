@@ -96,8 +96,9 @@ class MediaStore:
             return self.change_job(jid,logs=logs)
 
     def recover(self):
-        for job in self.jobs(200):
-            if job['status'] in ACTIVE:self.change_job(job['id'],status='failed',error='Execução interrompida pelo encerramento do aplicativo; originais preservados.')
+        with self.store.db() as db:
+            interrupted=[self._job(r) for r in db.execute("SELECT * FROM media_jobs WHERE status IN ('preparing','loading','generating','decoding','exporting')")]
+        for job in interrupted:self.change_job(job['id'],status='failed',error='Execução interrompida pelo encerramento do aplicativo; originais preservados.')
         with self.store.db() as db:
             rows=list(db.execute("SELECT * FROM media_installs WHERE status IN ('preparing','downloading','verifying')"))
         for row in rows:self.set_install(row['id'],'paused',dict(json.loads(row['value']),notice='Download interrompido; utilize Continuar.'))
