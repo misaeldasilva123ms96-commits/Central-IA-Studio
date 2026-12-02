@@ -17,11 +17,8 @@ def main():
     with httpx.Client(timeout=httpx.Timeout(90,connect=30),trust_env=False) as client:
         cpu=manager.ensure(config,'cpu',client,authorized=True)
         ffmpeg=manager.ensure(config,'ffmpeg',client,authorized=True)
-        # Reuse our successful source build; never treat unrelated failing RED
-        # tests in that development run as a Vulkan compilation failure.
         vk=root/'vulkan'
-        if not (vk/'sd-cli.exe').is_file():
-            git_artifact(46922716187,'Central-Media-Engine-Vulkan-f93d45b',vk)
+        if not (vk/'sd-cli.exe').is_file():raise ValueError('Build Vulkan da mesma execução ausente')
         data=manager.verify(vk/'sd-cli.exe')
         if data.get('revision')!='f93d45bb33bccf15ccfd8df63202b63431c7dc83':raise ValueError('Unexpected Vulkan revision')
         for candidate in (vk/'licenses').rglob('*'):
@@ -63,12 +60,5 @@ def main():
     (ROOT/'work/media-runtime-report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     print('MEDIA_RUNTIME_READY '+json.dumps(dict(cpu_sha256=observed['sha256'],cpu_options=observed['capabilities']['options'],
           ffmpeg_encoders=ff['encoders'],ffmpeg_license=ff['license'],vulkan_revision=data['revision'])),flush=True)
-    # Collect an existing small evidence artifact, never model weights.
-    proof=ROOT/'work/wan-proof'
-    git_artifact(46919271948,'Evidencia-Wan-CPU-real',proof)
-    record=json.loads((proof/'report.json').read_text(encoding='utf-8'))
-    print('WAN_REAL_REPORT '+json.dumps(record,ensure_ascii=True),flush=True)
-    picture=proof/'quick/frame_000000.png'
-    if picture.is_file():print('WAN_REAL_FRAME_BASE64 '+base64.b64encode(picture.read_bytes()).decode('ascii'),flush=True)
 
 if __name__=='__main__':main()

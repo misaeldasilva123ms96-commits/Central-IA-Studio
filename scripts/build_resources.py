@@ -19,6 +19,11 @@ def prepare(root=ROOT):
     for name in required:
         if not (engine/name).is_file():raise ValueError('Motor aprovado incompleto: '+name)
     shutil.copytree(root/'frontend/dist',common/'frontend/dist')
+    media = root/'work/media-runtime'
+    for kind, exe in [('cpu','sd-cli.exe'),('vulkan','sd-cli.exe'),('ffmpeg','ffmpeg.exe')]:
+        if not (media/kind/exe).is_file() or not (media/kind/'component.json').is_file():
+            raise ValueError('Motor multimídia incompleto: '+kind)
+        shutil.copytree(media/kind,common/'media'/kind)
     (common/'engine').mkdir()
     for path in engine.iterdir():
         if path.name in required or path.suffix.lower()=='.dll':shutil.copy2(path,common/'engine'/path.name)
