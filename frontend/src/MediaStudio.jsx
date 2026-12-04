@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {api, bytes} from './api';
 import Dialog from './Dialog';
 import FolderPicker from './FolderPicker';
@@ -10,7 +10,7 @@ const labels={waiting:'Aguardando',preparing:'Preparando',loading:'Carregando mo
 const numeric=[['width','Largura'],['height','Altura'],['frames','Quadros'],['fps','FPS de exportação'],['steps','Steps'],['threads','Threads CPU'],['cfg_scale','CFG'],['seed','Seed (−1 para aleatória)']];
 const confirmBody={confirmed:true};
 
-export default function MediaStudio({notify}){
+export default function MediaStudio({notify,active,choice,onModels}){
  const [data,setData]=useState(null),[jobs,setJobs]=useState([]),[assets,setAssets]=useState([]);
  const [tab,setTab]=useState(VIDEO),[profile,setProfile]=useState('teste_rapido'),[options,setOptions]=useState({});
  const [prompt,setPrompt]=useState(''),[negative,setNegative]=useState(''),[fallback,setFallback]=useState(false),[unload,setUnload]=useState(false);
@@ -18,24 +18,34 @@ export default function MediaStudio({notify}){
  const [filter,setFilter]=useState(''),[favorites,setFavorites]=useState(false),[detail,setDetail]=useState(null),[view,setView]=useState(null);
  const [assisting,setAssisting]=useState(false),[operation,setOperation]=useState('expand'),[suggestion,setSuggestion]=useState('');
  const [backend,setBackend]=useState('auto'),[format,setFormat]=useState('mp4');
+ const [modelIds,setModelIds]=useState({});
+ const appliedChoice=useRef(null);
  useEffect(()=>{
-   let active=true,timer;
+   if(!choice||choice===appliedChoice.current)return;
+   appliedChoice.current=choice;
+   setModelIds(ids=>({...ids,[choice.task]:choice.id}));
+   if(choice.task!==tab)select(choice.task);
+ },[choice,tab]);
+ useEffect(()=>{
+   if(!active)return;
+   let polling=true,timer;
    async function poll(){
      try{
        const [studio,queue,gallery]=await Promise.all([api('/media'),api('/media/jobs'),api('/media/gallery')]);
-       if(active){setData(studio);setJobs(queue);setAssets(gallery);}
-     }catch(e){if(active)notify(e.message,true);}
-     if(active)timer=setTimeout(poll,2400);
+       if(polling){setData(studio);setJobs(queue);setAssets(gallery);}
+     }catch(e){if(polling)notify(e.message,true);}
+     if(polling)timer=setTimeout(poll,2400);
    }
-   poll();return()=>{active=false;clearTimeout(timer);};
- },[tick,notify]);
+   poll();return()=>{polling=false;clearTimeout(timer);};
+ },[active,tick,notify]);
  async function act(fn){
    if(busy)return;
    setBusy(true);
    try{await fn();refresh(i=>i+1);}catch(e){notify(e.message,true);}finally{setBusy(false);}
  }
  if(!data)return <section className="page" role="status">Abrindo o Studio Multimídia…</section>;
- const model=data.models.find(m=>m.capabilities.includes(tab));
+ const compatible=data.models.filter(m=>m.capabilities.includes(tab));
+ const model=compatible.find(m=>m.id===modelIds[tab])??compatible[0];
  const video=tab===VIDEO, preset=data.profiles[profile];
  const parameters={...(video?preset.parameters:{width:512,height:512,frames:1,steps:20,threads:4}),cfg_scale:video?6:7,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
  const inst=model?.installation, progress=inst?.progress, installing=data.summary.installing.includes(model?.id);
@@ -45,11 +55,11 @@ export default function MediaStudio({notify}){
  function setOption(k,v){setOptions(o=>({...o,[k]:v}));}
  function install(extra={}){return act(async()=>{await api('/media/install',{...confirmBody,model_id:model.id,accept_license:true,...extra});setDialog('');});}
  function useAsset(asset){
-   const p=asset.metadata.parameters;select(p.task);setOptions(p);setPrompt(p.prompt);setNegative(p.negative_prompt||'');setBackend(p.backend);setFormat(p.output_format);setView(null);
+   const p=asset.metadata.parameters;select(p.task);if(asset.metadata.model_id)setModelIds(ids=>({...ids,[p.task]:asset.metadata.model_id}));setOptions(p);setPrompt(p.prompt);setNegative(p.negative_prompt||'');setBackend(p.backend);setFormat(p.output_format);setView(null);
  }
  return <section className="page media-studio">
- {!data.config.welcome_completed&&<details className="panel"><summary>Primeiros passos no Studio</summary><p>{data.hardware.cpu} · {bytes(data.hardware.ram_total)} de RAM · {bytes(data.hardware.disk_free)} livres no disco dos modelos.</p><p>Escolha a pasta de modelos, instale o Wan 2.1 e comece pelo perfil Teste rápido. Em computadores com pouca memória, o encoder e o VAE podem usar a CPU. A geração experimental pode demorar.</p><div className="actions"><button onClick={()=>setPicker('models_directory')}>Escolher pasta dos modelos</button><button onClick={()=>act(()=>api('/media/settings',{...confirmBody,config:{...data.config,welcome_completed:true}},'PUT'))}>Concluir introdução</button></div></details>}
- <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>select(key)}>{name}</button>)}</div>
+ {!data.config.welcome_completed&&<details className="panel"><summary>Primeiros passos no Studio</summary><p>{data.hardware.cpu} · {bytes(data.hardware.ram_total)} de RAM · {bytes(data.hardware.disk_free)} livres no disco dos modelos.</p><p>Escolha o modelo na biblioteca e, para vídeo, comece pelo perfil Teste rápido. Em computadores com pouca memória, o encoder e o VAE podem usar a CPU. A geração experimental pode demorar.</p><div className="actions"><button onClick={()=>setPicker('models_directory')}>Escolher pasta dos modelos</button><button onClick={()=>act(()=>api('/media/settings',{...confirmBody,config:{...data.config,welcome_completed:true}},'PUT'))}>Concluir introdução</button></div></details>}
+ <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>select(key)}>{name}</button>)}<button className="model-switch" onClick={onModels}>Escolher modelo na biblioteca</button></div>
  {tab==='image-to-video'&&<p>O Wan 2.1 instalado gera vídeo a partir de texto. A animação de imagens aguarda validação com um modelo condicionado por imagem.</p>}
  {model&&<>
  <section className="panel"><h2>{model.name}</h2><p>{model.description}</p><small>{bytes(model.total_bytes)} · {model.quantization} · {model.installed?'Instalado':'Disponível para instalação'}</small>
@@ -63,7 +73,7 @@ export default function MediaStudio({notify}){
  <section className="panel"><label className="field">Descreva {video?'o vídeo':'a imagem'}<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={3}/></label>
  <div className="parameter-grid">{video&&<label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});}}>{Object.entries(data.profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>}
  <label className="field">Formato<select value={format} onChange={e=>setFormat(e.target.value)}>{(video?['mp4','gif','webm','frames']:['png','jpg']).map(x=><option key={x}>{x}</option>)}</select></label></div>
- {video&&<p>{parameters.width} × {parameters.height} · {parameters.frames} quadros · {(parameters.frames/parameters.fps).toLocaleString('pt-BR',{maximumFractionDigits:2})} s de reprodução</p>}
+ {video&&<p>{parameters.width} × {parameters.height} · {parameters.frames} quadros · {(parameters.frames/parameters.fps).toLocaleString('pt-BR',{maximumFractionDigits:2})} s de reprodução. Para alterar a duração, ajuste Quadros e FPS nos ajustes avançados.</p>}
  <details><summary>Aprimorar descrição com o modelo de conversa</summary><select aria-label="Tipo de sugestão" value={operation} onChange={e=>setOperation(e.target.value)}>{[['expand','Expandir descrição'],['translate','Traduzir para inglês'],['camera','Sugerir movimento de câmera'],['negative','Sugerir prompt negativo']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><button disabled={assisting||!prompt.trim()} onClick={async()=>{setAssisting(true);try{setSuggestion((await api('/media/enhance',{operation,prompt})).result);}catch(e){notify(e.message,true);}finally{setAssisting(false);}}}>Solicitar sugestão local</button>{suggestion&&<p>{suggestion} <button onClick={()=>{(operation==='negative'?setNegative:setPrompt)(suggestion);setSuggestion('');}}>Usar sugestão</button></p>}</details>
  <details><summary>Ajustes avançados</summary><div className="parameter-grid">{numeric.filter(([k])=>video||!['fps','frames'].includes(k)).map(([k,name])=><label className="field" key={k}>{name}<input type="number" value={parameters[k]??''} onChange={e=>setOption(k,e.target.value===''?'':Number(e.target.value))}/></label>)}
  <label className="field">Backend<select value={backend} onChange={e=>setBackend(e.target.value)}><option value="auto">Automático</option><option value="cpu">CPU</option>{Array.from(new Set(data.hardware.devices.map(d=>d.backend))).map(b=><option key={b}>{b}</option>)}</select></label>

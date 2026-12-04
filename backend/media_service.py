@@ -15,6 +15,22 @@ from .media_windows_hardware import measure
 from .media_store import MediaStore,safe_output,ACTIVE,TERMINAL
 from .runtime import resource_root
 
+RAM_CAPACITY = re.compile(
+    r'RAM (weight|graph) capacity exceeded\. Requested (\d+) bytes, (\d+) bytes available',
+    re.IGNORECASE,
+)
+
+
+def ram_capacity_message(match):
+    kind, requested, available = match.groups()
+    required_gib = f'{int(requested) / 1024**3:.2f}'.replace('.', ',')
+    available_gib = f'{int(available) / 1024**3:.2f}'.replace('.', ',')
+    stage = 'carregar os pesos do modelo' if kind.lower() == 'weight' else 'executar o modelo'
+    action = ('Libere RAM e tente novamente.' if kind.lower() == 'weight'
+              else 'Libere RAM ou reduza a resolução e a quantidade de quadros.')
+    return f'RAM insuficiente para {stage}. O motor solicitou {required_gib} GiB e podia usar {available_gib} GiB. {action}'
+
+
 class MediaService:
     def __init__(self,store,text_engine):
         self.store=store;self.text_engine=text_engine;self.db=MediaStore(store);self.components=RuntimeComponents(store)
@@ -266,9 +282,13 @@ class MediaService:
         logger=logging.getLogger('central.media.'+job['id']);logger.setLevel(logging.INFO);logger.addHandler(handler);logger.propagate=False
         last=[0.];phase=['loading'];tail=[]
         timings={}
+        capacity_failure=None
         stage_names={'loading tensors':'load_seconds','computing condition graph':'text_encoding_seconds',
                      'sampling':'sampling_seconds','computing vae decode graph':'decoding_seconds'}
         def line(text):
+            nonlocal capacity_failure
+            capacity_match=RAM_CAPACITY.search(text)
+            if capacity_match:capacity_failure=capacity_match
             logger.info(text);tail.append(text)
             if len(tail)>100:del tail[:-100]
             now=time.monotonic();lower=text.lower()
@@ -290,7 +310,7 @@ class MediaService:
                     progress=read_progress(text,p.steps)
                     if progress:
                         self.db.change_job(job['id'],status='generating',phase='Gerando quadros' if p.task!='text-to-image' else 'Gerando imagem',progress=progress)
-            if now-last[0]>.5 or progress or 'error' in lower or 'failed' in lower:
+            if now-last[0]>.5 or progress or capacity_match or 'error' in lower or 'failed' in lower:
                 self.db.log(job['id'],text);last[0]=now
         try:
             native_result=None;source_job=job
@@ -341,6 +361,7 @@ class MediaService:
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
+                    if capacity_failure:raise ValueError(ram_capacity_message(capacity_failure))
                     details='\n'.join(tail)[-3500:]
                     memory=bool(re.search(r'out.of.*memory|bad_alloc|failed.*alloc|VK_ERROR_OUT_OF|insufficient.memory',details,re.I))
                     suggestion=' Reduza resolução e quadros; mantenha encoder e VAE na CPU e use Teste rápido.' if memory else ''

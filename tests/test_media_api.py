@@ -85,12 +85,13 @@ def test_sd15_manifest_has_pinned_source_and_separate_image_capability():
     assert component['license']=='CreativeML-OpenRAIL-M'
 
 
-@pytest.mark.parametrize('model_id,task,mode,frames,fmt,kind', [
-    ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video'),
-    ('sd15-q4', 'text-to-image', 'img_gen', 1, 'png', 'image'),
+@pytest.mark.parametrize('model_id,task,mode,frames,fmt,kind,ram_failure', [
+    ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video', False),
+    ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video', True),
+    ('sd15-q4', 'text-to-image', 'img_gen', 1, 'png', 'image', False),
 ])
 def test_installed_package_runs_the_real_service_command_builder(
-        tmp_path, monkeypatch, model_id, task, mode, frames, fmt, kind):
+        tmp_path, monkeypatch, model_id, task, mode, frames, fmt, kind, ram_failure):
     from hashlib import sha256
     from time import monotonic, sleep
     from PIL import Image
@@ -110,7 +111,7 @@ def test_installed_package_runs_the_real_service_command_builder(
     engine.touch()
     options = ('mode diffusion-model t5xxl vae model prompt negative-prompt output '
                'output-begin-idx width height steps seed threads sampling-method cfg-scale '
-               'flow-shift video-frames backend auto-fit offload-to-cpu vae-tiling')
+               'flow-shift video-frames backend auto-fit offload-to-cpu vae-tiling mmap')
     capabilities = cli_capabilities(' '.join('--'+option for option in options.split()))
     run_commands = []
 
@@ -121,6 +122,12 @@ def test_installed_package_runs_the_real_service_command_builder(
         assert args('backend') == 'te=cpu,vae=cpu,diffusion=cpu'
         assert args('prompt') == 'Uma bola vermelha'
         assert not cancelled()
+        assert ('--mmap' in command) == (mode == 'vid_gen')
+        if ram_failure:
+            line('[I] Conditioner model weights: 3479.75 MiB')
+            line('[E] RAM weight capacity exceeded. Requested 3648778240 bytes, 615014400 bytes available, 0 bytes resident')
+            line('[E] generate failed: prompt encoding failed')
+            return {'returncode': 1, 'elapsed': 0.02}
         target = Path(args('output'))
         assert target.parent == folder
         # Engine setup can mention VAE decode before sampling; after a true
@@ -176,8 +183,15 @@ def test_installed_package_runs_the_real_service_command_builder(
             if monotonic() >= deadline:
                 pytest.fail(f"Multimedia job did not finish: {job}")
             sleep(0.05)
-        assert job['status'] == 'completed', job.get('error')
         assert len(run_commands) == 1
+        if ram_failure:
+            assert job['status'] == 'failed'
+            assert job['error'] == ('RAM insuficiente para carregar os pesos do modelo. '
+                                    'O motor solicitou 3,40 GiB e podia usar 0,57 GiB. Libere RAM e tente novamente.')
+            assert any('RAM weight capacity exceeded' in log['text'] for log in job['logs'])
+            assert c.get('/api/media/gallery').json() == []
+            return
+        assert job['status'] == 'completed', job.get('error')
         asset, = c.get('/api/media/gallery').json()
         assert asset['id'] == job['outputs'][0]
         assert asset['kind'] == kind
