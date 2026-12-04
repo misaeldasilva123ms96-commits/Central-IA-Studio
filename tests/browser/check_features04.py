@@ -95,7 +95,9 @@ async def check(port,project):
         await expect(page.get_by_role('button',name='Histórico de teste 00',exact=True)).to_be_in_viewport()
         assert await page.locator('.sidebar nav').evaluate('el=>el.getBoundingClientRect().bottom<el.parentElement.getBoundingClientRect().top')
         await sidebar.evaluate('el=>el.scrollTop=0')
-        assert await page.locator('.sidebar nav button').all_text_contents()==['Conversas','Agente','Plugins e Habilidades']
+        await expect(page.locator('.sidebar nav button')).to_have_text([
+            'Conversas', 'Agente', 'Studio Multimídia', 'Plugins e Habilidades',
+        ])
         assert await page.locator('.header-actions button[title*=tema]').count()==0
         await page.get_by_role('button',name='Abrir ajustes do Central IA',exact=True).click()
         for name in ['Modelos','Parâmetros','Benchmarks','Monitoramento']:

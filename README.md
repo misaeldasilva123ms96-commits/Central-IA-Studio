@@ -1,9 +1,16 @@
 # Central IA Studio
 
-Central IA Studio 0.6.0 em validação: aplicativo de IA local em português brasileiro.
+Central IA Studio 0.7.0 experimental, em validação: aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
+
+## Studio Multimídia experimental
+
+A PR da 0.7 integra instalação assistida, fila local e galeria de imagens e vídeos.
+O Wan 2.1 Q4 já produziu MP4 e GIF em CPU no Windows. A validação da Radeon RX 550
+depende de um teste na placa. Consulte o [guia de instalação e primeiro vídeo](docs/MULTIMIDIA_0_7.md)
+e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
 ## Duas distribuições Windows sincronizadas
 

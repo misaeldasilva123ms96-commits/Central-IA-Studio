@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.20)
+project(CentralMediaHardware LANGUAGES CXX)
+add_executable(central-media-hardware main.cpp)
+target_compile_features(central-media-hardware PRIVATE cxx_std_17)
+target_link_libraries(central-media-hardware PRIVATE dxgi pdh)
+set_property(TARGET central-media-hardware PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
