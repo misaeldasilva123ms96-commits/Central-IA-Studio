@@ -42,7 +42,7 @@ def check_chat(client, secret, model, started):
         raise RuntimeError('Processo de inferência não pertence ao aplicativo.')
     cid = client.post('/api/conversations', json={}).raise_for_status().json()['id']
     prompt = 'Qual é a capital da França? Responda em português com o nome da cidade.'
-    request = {'conversation': cid, 'content': prompt, 'auto_skills': False,
+    request = {'conversation': cid, 'content': prompt,
                'profile': {'temperature': 0, 'max_output': 64}}
     chunks = []
     stats = None
@@ -65,6 +65,8 @@ def check_chat(client, secret, model, started):
     answer = ''.join(chunks)
     if not stats or stats.get('error') or not stats.get('generated_tokens') or not answer.strip():
         raise RuntimeError('Inferência incompleta.')
+    if not re.search(r'\bParis\b', answer, re.IGNORECASE):
+        raise RuntimeError('Resposta incorreta no teste factual do modelo inicial: ' + answer)
     messages = client.get('/api/conversations/' + cid).raise_for_status().json()
     if messages[-1]['role'] != 'assistant' or messages[-1]['content'] != answer:
         raise RuntimeError('A conversa persistida diverge do streaming.')

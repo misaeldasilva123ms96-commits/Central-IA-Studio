@@ -135,3 +135,20 @@ firewall do runner. Isso não equivale a uma máquina desconectada sem ferrament
 O inventário CycloneDX cobre arquivos e hashes, não todas as dependências
 transitivas de cada binário. Os tempos em performance.json contam até o React,
 com o motor carregando. inference.json mede separadamente até o motor responder.
+
+## Regressão de qualidade no primeiro chat
+
+No build ec0d7a9, o teste de transporte contou oito trechos e persistiu uma
+resposta incorreta sobre a capital da França. O modelo respondeu Bruxelas no
+Windows e Brusque no Linux. A conversa incluía instruções e definições de
+ferramentas mesmo sem necessidade. No Linux, a primeira execução processou
+706 tokens de entrada e levou 5,95 s até o primeiro trecho. No mesmo motor,
+com o mesmo GGUF e parâmetros, o chat simples sem essas definições respondeu
+“A capital da França é Paris.” em oito trechos, com 0,57 s até o primeiro.
+São observações individuais do ambiente de desenvolvimento.
+
+O chat do modelo inicial oferece uma caixa para incluir ferramentas e habilidades
+automáticas. Selecionar uma habilidade, anexar documento ou ativar internet
+também habilita esse fluxo. Outros modelos e o modo Agente mantêm o comportamento
+anterior. O CI exige a presença de Paris na resposta, streaming e persistência.
+Esse caso de regressão isolado não mede a qualidade geral do português.

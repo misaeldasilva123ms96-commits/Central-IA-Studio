@@ -71,6 +71,7 @@ class GenerateInput(BaseModel):
     attachments: list[str] = Field(default_factory=list,max_length=6)
     skills: list[str] = Field(default_factory=list,max_length=3)
     auto_skills: bool = True
+    starter_tools: bool = False
     kind: Literal['chat','agent'] = 'chat'
     agent_mode: Literal['build','plan'] = 'build'
     access: Literal['ask','auto','full'] = 'ask'
@@ -563,9 +564,17 @@ def create_app(data_dir=None):
             document_ids=list(dict.fromkeys(a['id'] for m in history for a in m.get('attachments',[]) if a['kind']=='document'))
             if value.action=='send':document_ids+= [a['id'] for a in selected_attachments if a['kind']=='document' and a['id'] not in document_ids]
             messages=apply_skills(store,messages,value.skills)
-            eligible_skills=automatic_skills(store,value.skills,value.auto_skills)
+            # Small starter models struggle with hundreds of unrelated schema tokens.
+            plain_starter = (
+                getattr(app.state, 'desktop_session', None) and value.kind == 'chat'
+                and not (value.starter_tools or value.internet or value.skills or document_ids)
+                and engine.active_path and Path(engine.active_path) == starter_path()
+            )
+            eligible_skills=[] if plain_starter else automatic_skills(store,value.skills,value.auto_skills)
             messages=automatic_context(messages,eligible_skills)
-            tool_defs=tools_for(store,definitions(value.kind,value.agent_mode,value.workspace,value.internet,bool(document_ids)))+activation_definition(eligible_skills)+resource_definition(store,value.skills+[s['id'] for s in eligible_skills],value.kind,value.agent_mode,value.workspace)+mcp.definitions(value.kind,value.agent_mode,value.internet)
+            tool_defs=[]
+            if not plain_starter:
+                tool_defs=tools_for(store,definitions(value.kind,value.agent_mode,value.workspace,value.internet,bool(document_ids)))+activation_definition(eligible_skills)+resource_definition(store,value.skills+[s['id'] for s in eligible_skills],value.kind,value.agent_mode,value.workspace)+mcp.definitions(value.kind,value.agent_mode,value.internet)
             tool_options=options | {'attachment_ids':document_ids,'mcp':mcp,'eligible_skills':[s['id'] for s in eligible_skills],'loaded_skills':list(value.skills)}
             native_tools=(await engine.status()).get('tools') is True if tool_defs else False
             messages=configure_messages(messages,tool_defs,native_tools,value.agent_mode if value.kind=='agent' else 'conversa')
