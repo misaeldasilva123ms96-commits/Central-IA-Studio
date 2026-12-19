@@ -152,3 +152,28 @@ automáticas. Selecionar uma habilidade, anexar documento ou ativar internet
 também habilita esse fluxo. Outros modelos e o modo Agente mantêm o comportamento
 anterior. O CI exige a presença de Paris na resposta, streaming e persistência.
 Esse caso de regressão isolado não mede a qualidade geral do português.
+
+## Prova de conceito Linux separada da distribuição
+
+scripts/poc_pywebview_linux.py usa PyWebView 6.2.1, QtPy e PyQt6-WebEngine em
+um ambiente de testes separado. Configure QT_API=pyqt6. Passe como argumento
+o caminho absoluto de um lançador executável de run.py que repasse os argumentos.
+A árvore de testes deve conter o Central Engine compilado em engine, o GGUF
+verificado em starter e o frontend compilado. Use uma sessão gráfica isolada
+ou xvfb-run -a. O teste cria um perfil temporário e deve rodar em ambiente
+descartável. A janela usa a sessão privada e o serviço real. A CSP bloqueou
+evaluate_js, por isso os controles do teste usam run_js. Houve um aviso do
+Qt sobre destruição do perfil ao sair. Não distribuímos o Qt nesse instalador.
+A prova não atesta PyWebView no Windows, nem renderização Vulkan ou CUDA.
+Para um futuro pacote Linux, avaliar primeiro .deb com dependências da distro.
+AppImage exige tratar separadamente bibliotecas do sistema e isolamento do
+renderizador. O backend e a interface React continuam compartilhados.
+
+A consulta de versões usa o proxy do ambiente para o endpoint público do GitHub,
+sem enviar a sessão local. As conexões aos motores permanecem sem proxy.
+O levantamento no pacote ec0d7a9 apontou 211.279.414 bytes de conteúdo
+repetido no disco, principalmente DLLs privadas dos motores de mídia e FFmpeg
+também coletadas pelo PyInstaller. Isso não equivale ao tamanho comprimido.
+Mantivemos os caminhos de carga até haver prova de paridade sem essas cópias.
+O Setup passa a usar compressão LZMA2 normal. O ícone da janela e do Setup
+vem da marca já usada pelo frontend.

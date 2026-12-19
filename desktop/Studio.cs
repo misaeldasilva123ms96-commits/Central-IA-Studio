@@ -40,6 +40,7 @@ internal sealed class Studio : Form
     {
         smoke = test;
         Text = "Central IA Studio";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(600, 400);
         Size = new Size(1280, 840);
         StartPosition = FormStartPosition.CenterScreen;
