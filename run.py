@@ -16,6 +16,7 @@ def main():
     from backend.runtime import build_info
     p=argparse.ArgumentParser(description='Central IA Studio — IA local Windows')
     p.add_argument('--port',type=int,default=8765)
+    p.add_argument('--desktop',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--no-browser',action='store_true')
     paths=p.add_mutually_exclusive_group()
     paths.add_argument('--data-dir')
@@ -49,10 +50,11 @@ def main():
         sock=socket.socket()
         if os.name=='nt':sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
         else:sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-        try:sock.bind(('127.0.0.1',args.port))
+        try:sock.bind(('127.0.0.1',0 if args.desktop else args.port))
         except OSError as error:
             sock.close();raise ValueError(f'Porta {args.port} ocupada. Feche a outra instância ou use --port com outra porta.') from error
         try:
+            args.port=sock.getsockname()[1]
             from backend.data_paths import resolve_data,DataLock
             from backend.process_guard import install_process_guard
             data,report=resolve_data(args.data_dir,args.portable,args.migrate_from)
@@ -66,7 +68,18 @@ def main():
                 server=uvicorn.Server(config)
                 app.state.request_shutdown=lambda:setattr(server,'should_exit',True)
                 done=threading.Event()
-                if not args.no_browser:
+                if args.desktop:
+                    def watch_window():
+                        sys.stdin.buffer.read(1)
+                        server.should_exit=True
+                    threading.Thread(target=watch_window,name='central-window',daemon=True).start()
+                    def report_ready():
+                        while not done.wait(.05):
+                            if server.started:
+                                print(args.port,flush=True)
+                                return
+                    threading.Thread(target=report_ready,name='central-ready',daemon=True).start()
+                elif not args.no_browser:
                     def open_ready():
                         import webbrowser
                         for _ in range(1800):
@@ -74,9 +87,10 @@ def main():
                             if server.started:
                                 webbrowser.open(f'http://127.0.0.1:{args.port}');return
                     threading.Thread(target=open_ready,name='central-browser',daemon=True).start()
-                print(f"Central IA Studio {build['version']} · {build['commit'][:12]} · {build['distribution']}")
-                print('Dados persistentes: '+str(data),flush=True)
-                if report.get('notice'):print(report['notice'],flush=True)
+                if not args.desktop:
+                    print(f"Central IA Studio {build['version']} · {build['commit'][:12]} · {build['distribution']}")
+                    print('Dados persistentes: '+str(data),flush=True)
+                    if report.get('notice'):print(report['notice'],flush=True)
                 try:server.run(sockets=[sock])
                 finally:done.set()
         finally:sock.close()

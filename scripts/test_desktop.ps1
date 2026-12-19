@@ -1,0 +1,28 @@
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Teste exclusivo para runner descartável' }
+$setup = 'work/desktop-output/CentralIAStudio-Setup-0.8.0-x64.exe'
+$install = Join-Path $env:RUNNER_TEMP 'Central Desktop Test'
+$data = Join-Path $env:RUNNER_TEMP 'Central Desktop Data'
+if ((Test-Path $install) -or (Test-Path $data)) { throw 'O teste exige diretórios novos' }
+$env:CENTRAL_DATA_DIR = $data
+function Invoke-DesktopTestProcess($File, $Arguments) {
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru
+    if (!$process.WaitForExit(240000)) { throw "Tempo esgotado em $File" }
+    if ($process.ExitCode -ne 0) {
+        Get-Content "$env:TEMP/central-desktop-smoke.log" -ErrorAction SilentlyContinue
+        throw "Falha em $File com código $($process.ExitCode)"
+    }
+}
+foreach ($attempt in 1,2) {
+    Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=work\install-$attempt.log"
+    Invoke-DesktopTestProcess "$install/CentralDesktop.exe" '--smoke'
+    if (Get-Process CentralIAStudio -ErrorAction SilentlyContinue) { throw 'Serviço órfão' }
+    if ($attempt -eq 1) { Set-Content "$data/preserve.txt" 'preservar' }
+}
+Invoke-DesktopTestProcess "$install/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+Start-Sleep -Seconds 4
+if ((Test-Path "$install/CentralDesktop.exe") -or (Get-Content "$data/preserve.txt") -ne 'preservar') { throw 'Falha na desinstalação ou perda de dados' }
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+"$hash  $(Split-Path $setup -Leaf)" | Set-Content work/desktop-output/SHA256SUMS.txt -Encoding ascii
+@{commit=(git rev-parse HEAD); version='0.8.0'; sha256=$hash; installed=$true; reinstalled=$true; uninstalled=$true} |
+    ConvertTo-Json | Set-Content work/desktop-output/desktop-report.json

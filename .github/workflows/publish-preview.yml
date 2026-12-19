@@ -1,4 +1,4 @@
-name: Publicar previa verificada
+name: Anexar instalador verificado ao rascunho
 on:
   workflow_dispatch:
     inputs:
@@ -42,28 +42,13 @@ jobs:
           test "$BUILD_SHA" = "$EXPECTED_COMMIT"
       - name: Baixar artefatos e conferir hashes
         run: |
-          gh run download "$ARTIFACT_RUN" -n Central-IA-Studio-Windows-x64 -D onedir
-          gh run download "$ARTIFACT_RUN" -n Central-IA-Studio-ONEFILE-Windows-x64 -D onefile
-          gh run download "$ARTIFACT_RUN" -n Central-IA-Studio-Fontes-e-Documentacao -D sources
-          (cd onedir && sha256sum --check SHA256SUMS.txt)
-          (cd onefile && sha256sum --check SHA256SUMS.txt)
-          (cd sources && sha256sum --check SHA256SUMS.txt)
-          mkdir assets
-          cp onedir/Central-IA-Studio-Windows-x64.zip onefile/CentralIAStudio.exe sources/Central-IA-Studio-Fontes-e-Documentacao.zip sources/TEST_RESULTS.json sources/BUILD_REPORT.json sources/DISTRIBUTIONS.json assets/
-          cp sources/SHA256SUMS_ALL.txt assets/SHA256SUMS.txt
-          (cd assets && sha256sum --check SHA256SUMS.txt)
-          python - <<'PY'
-          import json,os
-          from pathlib import Path
-          from zipfile import ZipFile
-          root=Path('assets');r=json.loads((root/'TEST_RESULTS.json').read_text())
-          assert r['passed'] and r['bidirectional_shared_data'] and r['commit']==os.environ['EXPECTED_COMMIT']
-          assert len(r['distributions'])==2 and all(d['passed'] for d in r['distributions'])
-          for p in root.glob('*.zip'):
-              with ZipFile(p) as z:assert z.testzip() is None
-          PY
-      - name: Anexar e publicar previa
+          gh run download "$ARTIFACT_RUN" -n CentralIAStudio-Setup-0.8.0-x64 -D assets
+          cd assets
+          test "$RELEASE_TAG" = v0.8.0
+          test "$(jq -r .commit desktop-report.json)" = "$EXPECTED_COMMIT"
+          jq -e '.installed and .reinstalled and .uninstalled' desktop-report.json
+          sha256sum --check SHA256SUMS.txt
+          test "$(sha256sum CentralIAStudio-Setup-0.8.0-x64.exe | cut -d' ' -f1)" = "$(jq -r .sha256 desktop-report.json)"
+      - name: Anexar ao rascunho autorizado
         run: |
-          gh release upload "$RELEASE_TAG" assets/CentralIAStudio.exe assets/Central-IA-Studio-Windows-x64.zip assets/Central-IA-Studio-Fontes-e-Documentacao.zip assets/SHA256SUMS.txt assets/DISTRIBUTIONS.json assets/BUILD_REPORT.json assets/TEST_RESULTS.json --clobber
-          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length')" = 7
-          gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          gh release upload "$RELEASE_TAG" assets/CentralIAStudio-Setup-0.8.0-x64.exe assets/SHA256SUMS.txt assets/desktop-report.json

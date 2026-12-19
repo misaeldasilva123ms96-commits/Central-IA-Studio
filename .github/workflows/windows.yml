@@ -1,7 +1,7 @@
 name: Validar e empacotar Windows x64
 on:
   push:
-    branches: [main, feat/central-ia-studio-0.7-multimedia]
+    branches: [main, feat/desktop-0.8]
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -180,18 +180,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Paridade ou intercambio de dados falhou' }
           python scripts/verify_package.py
           if ($LASTEXITCODE -ne 0) { throw 'Hashes finais falharam' }
+      - name: Compilar instalador Desktop x64
+        shell: pwsh
+        run: |
+          if ('${{ steps.package_request.outputs.model_proof }}' -ne 'true') { throw 'Validação de mídia obrigatória' }
+          ./scripts/build_desktop.ps1
+      - name: Instalar, abrir, reinstalar e desinstalar
+        shell: pwsh
+        run: ./scripts/test_desktop.ps1
       - uses: actions/upload-artifact@v4
-        if: steps.package_request.outputs.enabled == 'true'
         with:
-          name: Central-IA-Studio-Windows-x64
-          retention-days: 14
-          path: work/artifacts/onedir/
-      - uses: actions/upload-artifact@v4
-        if: steps.package_request.outputs.enabled == 'true'
-        with:
-          name: Central-IA-Studio-ONEFILE-Windows-x64
-          retention-days: 14
-          path: work/artifacts/onefile/
+          name: CentralIAStudio-Setup-0.8.0-x64
+          path: work/desktop-output/
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: steps.package_request.outputs.enabled == 'true'
         with:
