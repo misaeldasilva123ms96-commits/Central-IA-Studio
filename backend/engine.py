@@ -107,7 +107,8 @@ class Engine:
         self.log_handle = open(self.store.directory/'engine.log','ab',buffering=0)
         try:
             self.process = subprocess.Popen(cmd,stdout=self.log_handle,stderr=subprocess.STDOUT,
-                                            stdin=subprocess.DEVNULL,shell=False,cwd=str(Path(cmd[0]).parent))
+                                            stdin=subprocess.DEVNULL,shell=False,cwd=str(Path(cmd[0]).parent),
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception:
             self.log_handle.close()
             self.log_handle = None

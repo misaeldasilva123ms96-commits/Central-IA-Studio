@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from .domain import Profile, Settings, RESTART_FIELDS, bundled_engine, MODE_PRESETS
 from .engine import Engine
+from .desktop_starter import start_default, starter_path, verify_starter
 from .context_memory import prepare_context,valid_checkpoint
 from .gguf import discover
 from .storage import Store
@@ -111,6 +112,7 @@ class EditInput(BaseModel):
 
 def create_app(data_dir=None):
     directory=Path(data_dir) if data_dir else resolve_data()[0]
+    fresh_profile = not (directory / "central.sqlite3").exists()
     store = Store(directory)
     build=build_info()
     engine = Engine(store)
@@ -128,6 +130,13 @@ def create_app(data_dir=None):
     @asynccontextmanager
     async def lifespan(app):
         await engine.open_http_pool()
+        if getattr(app.state, 'desktop_session', None):
+            try:
+                await asyncio.to_thread(start_default, engine, fresh_profile)
+            except (ValueError, OSError) as error:
+                logger.warning('Modelo inicial indisponível: %s', type(error).__name__)
+                app.state.starter_warning = (str(error) if isinstance(error, ValueError)
+                                             else 'Falha ao iniciar o chat local. Repare a instalação do Studio.')
         await media.start()
         logger.info('Gerenciador iniciado')
         try:yield
@@ -187,7 +196,7 @@ def create_app(data_dir=None):
         saved = store.get('settings',{})
         try:
             settings = Settings(**saved).model_dump()
-            warning = None
+            warning = getattr(app.state, 'starter_warning', None)
         except ValidationError:
             settings = Settings().model_dump()
             warning = 'Configuração inválida preservada no banco. Salve novamente para recuperar.'
@@ -307,6 +316,8 @@ def create_app(data_dir=None):
         if not matching or not matching.get('metadata'):
             raise ValueError('Escolha um GGUF válido em uma pasta cadastrada')
         async with engine.lifecycle_lock:
+            if getattr(app.state, 'desktop_session', None) and Path(value.path).resolve() == starter_path():
+                await asyncio.to_thread(verify_starter)
             result = engine.start(value.path,value.profile)
         logger.info('Motor iniciado pid=%s',result['pid'])
         return result
