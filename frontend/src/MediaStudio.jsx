@@ -54,7 +54,9 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const compatible=data.models.filter(m=>m.capabilities.includes(tab));
  const model=compatible.find(m=>m.id===modelIds[tab])??compatible[0];
  const video=tab===VIDEO, preset=data.profiles[profile];
- const parameters={...(video?preset.parameters:{width:512,height:512,frames:1,steps:20,threads:4}),cfg_scale:video?6:7,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
+ const parameters={...(video?preset.parameters:{width:512,height:512,frames:1,steps:20,threads:4}),cfg_scale:video?preset.parameters.cfg_scale:7,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
+ const singlePass=video&&parameters.cfg_scale===1;
+ if(singlePass)parameters.negative_prompt='';
  const durationValue=Number(duration);
  const validDuration=duration===null||(durationValue>0&&durationValue<=4097/parameters.fps);
  if(video&&duration!==null&&validDuration){
@@ -103,6 +105,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {video&&backendPicker}
  <label className="field">Formato<select value={format} onChange={e=>setFormat(e.target.value)}>{(video?['mp4','gif','webm','frames']:['png','jpg']).map(x=><option key={x}>{x}</option>)}</select></label></div>
  {video&&<p className="media-generation-summary">{parameters.width} × {parameters.height} · {parameters.frames} quadros · {playback} s de reprodução</p>}
+ {singlePass&&<p className="media-generation-summary">CFG 1 economiza memória e desativa o prompt negativo. A cena pode seguir menos fielmente a descrição.</p>}
  {video&&!validDuration&&<p role="alert">Informe uma duração válida para o FPS selecionado.</p>}
  {video&&duration!==null&&validDuration&&parameters.frames>preset.parameters.frames&&<p className="warning">Mais quadros aumentam o tempo de geração e o uso de memória.</p>}
  <div className="actions media-generate-actions"><button className="primary" disabled={busy||!model.installed||!prompt.trim()||(video&&!validDuration)} onClick={()=>setDialog('generate')}>{video?'Gerar vídeo':'Gerar imagem'}</button>
@@ -117,7 +120,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {['offload_to_cpu','text_encoder_cpu','vae_cpu','vae_tiling'].map((k,i)=><label className="media-check" key={k}><input type="checkbox" checked={parameters[k]??true} onChange={e=>setOption(k,e.target.checked)}/>{['Transferir parâmetros para CPU','Encoder textual na CPU','Decodificar VAE na CPU','VAE em blocos'][i]}</label>)}
  <label className="field">Limite de VRAM (GiB)<input type="number" min="0.1" step="0.1" disabled={backend==='cpu'} value={parameters.max_vram_gib??''} onChange={e=>setOption('max_vram_gib',e.target.value?Number(e.target.value):null)}/></label>
  <label className="field">Flash attention<select value={parameters.flash_attention??'auto'} onChange={e=>setOption('flash_attention',e.target.value)}><option value="auto">Automática pelo motor</option><option value="off">Desativada</option></select></label>
- <label className="field">Prompt negativo<textarea value={negative} onChange={e=>setNegative(e.target.value)}/></label></div>
+ <label className="field">Prompt negativo<textarea disabled={singlePass} value={negative} onChange={e=>setNegative(e.target.value)}/></label></div>
  <label className="media-check"><input type="checkbox" checked={unload} onChange={e=>setUnload(e.target.checked)}/> Descarregar modelo de conversa antes de gerar</label></details>
  </section>
  </>}

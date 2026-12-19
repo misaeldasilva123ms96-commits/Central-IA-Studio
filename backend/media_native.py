@@ -71,6 +71,8 @@ def build_command(executable, model, components, parameters, capabilities):
     add('auto-fit','off')
     # The Wan encoder can map its GGUF weights instead of allocating them all in RAM.
     if video and 'mmap' in options:add('mmap')
+    if video and p.cfg_scale==1 and 'disable-prefetch' in options:
+        add('disable-prefetch')
     if p.offload_to_cpu:add('offload-to-cpu')
     if p.vae_tiling:add('vae-tiling')
     if p.flash_attention!='auto':add('flash-attn',p.flash_attention)

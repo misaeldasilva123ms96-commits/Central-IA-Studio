@@ -85,7 +85,7 @@ def cli_capabilities(help_text):
     }
 
 
-def _preset(name, width, height, frames, fps, steps, threads, quality=False):
+def _preset(name, width, height, frames, fps, steps, threads, quality=False, cfg_scale=6):
     return {
         'name': name,
         'experimental': True,
@@ -95,7 +95,7 @@ def _preset(name, width, height, frames, fps, steps, threads, quality=False):
         'requires_memory_diagnostic': quality,
         'parameters': {
             'task': 'text-to-video', 'width': width, 'height': height,
-            'frames': frames, 'fps': fps, 'steps': steps, 'threads': threads,
+            'frames': frames, 'fps': fps, 'steps': steps, 'threads': threads, 'cfg_scale': cfg_scale,
             'backend': 'vulkan', 'offload_to_cpu': True,
             'vae_tiling': True, 'text_encoder_cpu': True, 'vae_cpu': True,
         },
@@ -103,7 +103,7 @@ def _preset(name, width, height, frames, fps, steps, threads, quality=False):
 
 
 VIDEO_PRESETS = {
-    'leve': _preset('Leve', 192, 192, 5, 8, 6, 4),
+    'leve': _preset('Leve', 192, 192, 5, 8, 6, 4, cfg_scale=1),
     'teste_rapido': _preset('Teste rápido', 256, 256, 9, 8, 8, 4),
     'economico': _preset('Econômico', 256, 256, 17, 8, 12, 4),
     'equilibrado': _preset('Equilibrado', 384, 256, 33, 12, 20, 5),
