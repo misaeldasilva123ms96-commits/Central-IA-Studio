@@ -34,7 +34,7 @@ def candidate(releases, current, experimental):
 async def check(channel: Literal['stable', 'experimental'] = 'stable'):
     current = build_info()['version']
     try:
-        async with httpx.AsyncClient(timeout=12, trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=12, trust_env=True, follow_redirects=False) as client:
             response = await client.get(f'https://api.github.com/repos/{REPO}/releases?per_page=100')
             response.raise_for_status()
             releases = response.json()
