@@ -16,9 +16,19 @@ function Invoke-DesktopTestProcess($File, $Arguments) {
 foreach ($attempt in 1,2) {
     $log = Join-Path $PWD "work/install-$attempt.log"
     Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=`"$log`""
-    Invoke-DesktopTestProcess "$install/CentralDesktop.exe" '--smoke'
+    python scripts/desktop_evidence.py "$install" $attempt
+    if ($LASTEXITCODE) { throw 'Falha no teste da janela instalada' }
     if (Get-Process CentralIAStudio -ErrorAction SilentlyContinue) { throw 'Serviço órfão' }
-    if ($attempt -eq 1) { Set-Content "$data/preserve.txt" 'preservar' }
+    if ($attempt -eq 1) {
+        Set-Content "$data/preserve.txt" 'preservar'
+        $env:CENTRAL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'Chat novo'
+        try {
+            python scripts/test_desktop_chat.py --exe "$install/CentralIAStudio.exe" --out work/desktop-output/inference.json
+            if ($LASTEXITCODE) { throw 'Chat falhou' }
+        } finally {
+            $env:CENTRAL_DATA_DIR = $data
+        }
+    }
 }
 Invoke-DesktopTestProcess "$install/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 Start-Sleep -Seconds 4
@@ -27,3 +37,5 @@ $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 "$hash  $(Split-Path $setup -Leaf)" | Set-Content work/desktop-output/SHA256SUMS.txt -Encoding ascii
 @{commit=(git rev-parse HEAD); version='0.8.0'; sha256=$hash; installed=$true; reinstalled=$true; uninstalled=$true} |
     ConvertTo-Json | Set-Content work/desktop-output/desktop-report.json
+python scripts/desktop_evidence.py finalize
+if ($LASTEXITCODE) { throw 'Falha ao verificar os relatórios' }
