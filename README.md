@@ -14,10 +14,10 @@ e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
 ## Instalação no Windows x64
 
-Execute **CentralIAStudio-Setup-0.8.0-x64.exe** e abra **Central IA Studio**
+Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.0-x64.exe** e abra **Central IA Studio**
 no menu Iniciar. A instalação é por usuário. O instalador inclui o runtime
 offline do WebView2, a interface, o serviço Python e os motores locais.
-O Windows precisa do .NET Framework 4.8. Os pesos dos modelos ficam externos.
+O Windows precisa do .NET Framework 4.8. O Setup inclui o Qwen 2.5 0.5B Instruct Q4_K_M para o chat local em perfis novos. Modelos adicionais ficam externos.
 Em Modelos, selecione seus GGUF. Para mídia, importe uma pasta com o pacote
 completo ou autorize a instalação pela biblioteca enquanto estiver conectado.
 

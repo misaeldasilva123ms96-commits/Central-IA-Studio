@@ -5,6 +5,18 @@ $setup = 'work/desktop-output/CentralIAStudio-Setup-0.8.0-x64.exe'
 Expand-Archive -LiteralPath Central-IA-Studio-Windows-x64.zip -DestinationPath work/desktop-stage
 $metadata = Get-Content "$stage/_internal/build-info.json" -Raw | ConvertFrom-Json
 if ($metadata.version -ne '0.8.0' -or $metadata.commit -ne (git rev-parse HEAD)) { throw 'Versão ou commit incorreto' }
+$starter = New-Item -ItemType Directory -Path "$stage/starter"
+$name = 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
+$revision = '9217f5db79a29953eb74d5343926648285ec7e67'
+$source = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/$revision/$name"
+$destination = Join-Path $starter.FullName $name
+curl.exe --fail --location --proto '=https' --retry 3 --silent --show-error --output "$destination.part" $source
+if ($LASTEXITCODE -or (Get-FileHash "$destination.part" -Algorithm SHA256).Hash -ne '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db') {
+    throw 'Falha ao obter ou verificar o modelo inicial Qwen'
+}
+Move-Item "$destination.part" $destination
+Copy-Item desktop/Qwen-LICENSE.txt $starter.FullName
+"Qwen Team - Qwen2.5 0.5B Instruct Q4_K_M - Apache-2.0 - $source" | Set-Content "$stage/starter/NOTICE.txt"
 dotnet publish desktop/CentralDesktop.csproj -c Release -o work/desktop-ui
 if ($LASTEXITCODE) { throw 'Compilação da janela falhou' }
 Copy-Item work/desktop-ui/* $stage -Recurse -Force
