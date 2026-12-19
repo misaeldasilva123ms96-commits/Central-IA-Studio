@@ -152,6 +152,8 @@ def create_app(data_dir=None):
                     logger.removeHandler(handler)
 
     app = FastAPI(title='Central IA Studio',lifespan=lifespan,docs_url=None,redoc_url=None)
+    from .release_check import router as release_router
+    app.include_router(release_router)
     app.state.store, app.state.engine, app.state.approvals, app.state.mcp = store, engine, approvals, mcp
     app.state.media = media
 
