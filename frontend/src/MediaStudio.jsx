@@ -9,6 +9,11 @@ const finished=['completed','failed','cancelled'];
 const labels={waiting:'Aguardando',preparing:'Preparando',loading:'Carregando modelo',generating:'Gerando',decoding:'Decodificando',exporting:'Exportando',completed:'Concluído',failed:'Falhou',cancelled:'Cancelado'};
 const numeric=[['width','Largura'],['height','Altura'],['frames','Quadros'],['fps','FPS de exportação'],['steps','Steps'],['threads','Threads CPU'],['cfg_scale','CFG'],['seed','Seed (−1 para aleatória)']];
 const confirmBody={confirmed:true};
+const videoExamples=[
+ ['Dinossauro no palco','Um dinossauro canta em um palco iluminado, luzes coloridas suaves, câmera fixa, estilo animação.'],
+ ['Barco ao pôr do sol','Um pequeno barco cruza um lago calmo ao pôr do sol, câmera acompanha de lado, reflexos dourados na água.'],
+ ['Chuva na cidade','Uma rua à noite sob chuva leve, reflexos de neon no asfalto, câmera avança lentamente.'],
+];
 
 export default function MediaStudio({notify,active,choice,onModels}){
  const [data,setData]=useState(null),[jobs,setJobs]=useState([]),[assets,setAssets]=useState([]);
@@ -19,7 +24,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const [assisting,setAssisting]=useState(false),[operation,setOperation]=useState('expand'),[suggestion,setSuggestion]=useState('');
  const [backend,setBackend]=useState('auto'),[format,setFormat]=useState('mp4');
  const [duration,setDuration]=useState(null);
- const generationForm=useRef(null);
+ const generationForm=useRef(null), promptField=useRef(null);
  const [modelIds,setModelIds]=useState({});
  const appliedChoice=useRef(null);
  useEffect(()=>{
@@ -58,6 +63,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const needsCpuPermission=backend==='auto'&&data.config.backend==='auto'&&!data.hardware.devices.length;
  const playback=(parameters.frames/parameters.fps).toLocaleString('pt-BR',{maximumFractionDigits:2});
  const backendPicker=<label className="field">{video?'Processamento':'Backend'}<select value={backend} onChange={e=>setBackend(e.target.value)}><option value="auto">Automático</option><option value="cpu">CPU</option>{Array.from(new Set(data.hardware.devices.map(d=>d.backend))).map(b=><option key={b} value={b}>{b==='vulkan'?'GPU (Vulkan)':'GPU (CUDA)'}</option>)}</select></label>;
+ const recentVideos=assets.filter(asset=>asset.kind==='video').slice(0,4);
  const inst=model?.installation, progress=inst?.progress, installing=data.summary.installing.includes(model?.id);
  function select(mode){
    setSuggestion('');setDuration(null);setTab(mode);setOptions({});setProfile('teste_rapido');setFormat(mode===IMAGE?'png':'mp4');
@@ -79,7 +85,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
    requestAnimationFrame(()=>generationForm.current?.scrollIntoView({block:'start'}));
  }
  return <section className="page media-studio">
- <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>select(key)}>{name}</button>)}<button className="model-switch" onClick={onModels}>Escolher modelo na biblioteca</button></div>
+ <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>{if(key==='gallery')setTab(key);else if(key!==tab)select(key);}}>{name}</button>)}<button className="model-switch" onClick={onModels}>Escolher modelo na biblioteca</button></div>
  {tab==='image-to-video'&&<p>O Wan 2.1 instalado gera vídeo a partir de texto. A animação de imagens aguarda validação com um modelo condicionado por imagem.</p>}
  {model&&<>
  <section className="panel media-generator" ref={generationForm}>
@@ -90,7 +96,8 @@ export default function MediaStudio({notify,active,choice,onModels}){
  </>}</div></div>
  {installing&&<p role="status">{inst?.component} {progress&&<><progress value={progress.overall_received} max={progress.overall_total}/> {bytes(progress.overall_received)} de {bytes(progress.overall_total)} · {((progress.bytes_per_second||0)/1e6).toFixed(1)} MB/s</>}</p>}
  {inst?.error&&<p role="alert">{inst.error}</p>}
- <label className="field">Descreva {video?'o vídeo':'a imagem'}<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={3} placeholder={video?'Ex.: um dinossauro cantando no palco, câmera fixa':undefined}/></label>
+ <div className={video?'media-composer':undefined}>
+ <label className="field media-prompt">Descreva {video?'o vídeo':'a imagem'}<textarea ref={promptField} value={prompt} onChange={e=>setPrompt(e.target.value)} rows={video?4:3} placeholder={video?'Descreva a cena, a ação e o movimento da câmera.':undefined}/></label>
  <div className="parameter-grid">{video&&<label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}>{Object.entries(data.profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>}
  {video&&<label className="field">Duração desejada (s)<input type="number" min="0.1" step="0.1" value={duration??(parameters.frames/parameters.fps).toFixed(2)} onChange={e=>setDuration(e.target.value)} aria-invalid={!validDuration}/></label>}
  {video&&backendPicker}
@@ -100,6 +107,9 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {video&&duration!==null&&validDuration&&parameters.frames>preset.parameters.frames&&<p className="warning">Mais quadros aumentam o tempo de geração e o uso de memória.</p>}
  <div className="actions media-generate-actions"><button className="primary" disabled={busy||!model.installed||!prompt.trim()||(video&&!validDuration)} onClick={()=>setDialog('generate')}>{video?'Gerar vídeo':'Gerar imagem'}</button>
  {backend==='auto'&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Permitir CPU sem GPU disponível</label>}</div>
+ </div>
+ {video&&<div className="media-examples" role="group" aria-label="Exemplos de descrição">
+ {videoExamples.map(([title,description])=><button key={title} onClick={()=>{setPrompt(description);promptField.current?.focus();}}>{title}</button>)}</div>}
  <details><summary>Aprimorar descrição com o modelo de conversa</summary><select aria-label="Tipo de sugestão" value={operation} onChange={e=>setOperation(e.target.value)}>{[['expand','Expandir descrição'],['translate','Traduzir para inglês'],['camera','Sugerir movimento de câmera'],['negative','Sugerir prompt negativo']].map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><button disabled={assisting||!prompt.trim()} onClick={async()=>{setAssisting(true);try{setSuggestion((await api('/media/enhance',{operation,prompt})).result);}catch(e){notify(e.message,true);}finally{setAssisting(false);}}}>Solicitar sugestão local</button>{suggestion&&<p>{suggestion} <button onClick={()=>{(operation==='negative'?setNegative:setPrompt)(suggestion);setSuggestion('');}}>Usar sugestão</button></p>}</details>
  <details><summary>Ajustes avançados</summary><div className="parameter-grid">{numeric.filter(([k])=>video||!['fps','frames'].includes(k)).map(([k,name])=><label className="field" key={k}>{name}<input type="number" value={parameters[k]??''} onChange={e=>setOption(k,e.target.value===''?'':Number(e.target.value))}/></label>)}
  {!video&&backendPicker}
@@ -111,6 +121,10 @@ export default function MediaStudio({notify,active,choice,onModels}){
  <label className="media-check"><input type="checkbox" checked={unload} onChange={e=>setUnload(e.target.checked)}/> Descarregar modelo de conversa antes de gerar</label></details>
  </section>
  </>}
+ {video&&recentVideos.length>0&&<section className="panel media-recent">
+ <div className="media-model-row"><h3>Vídeos recentes</h3><button onClick={()=>{setTab('gallery');setFilter('');setFavorites(false);}}>Abrir galeria</button></div>
+ <div className="media-gallery">{recentVideos.map(asset=><button key={asset.id} onClick={()=>setView(asset)}><img loading="lazy" alt="" src={'/api/media/assets/'+asset.id+'/thumbnail'}/>{asset.title}</button>)}</div>
+ </section>}
  {tab==='gallery'&&<section><div className="actions"><input aria-label="Pesquisar na galeria" placeholder="Pesquisar na galeria" value={filter} onChange={e=>setFilter(e.target.value)}/><label><input type="checkbox" checked={favorites} onChange={e=>setFavorites(e.target.checked)}/> Favoritos</label></div>
  <div className="media-gallery">{assets.filter(a=>(!favorites||a.favorite)&&a.title.toLocaleLowerCase().includes(filter.toLocaleLowerCase())).map(a=><button key={a.id} onClick={()=>setView(a)}><img loading="lazy" alt="" src={'/api/media/assets/'+a.id+'/thumbnail'}/>{a.title}</button>)}</div>{!assets.length&&<p>Nenhum resultado na galeria.</p>}</section>}
  {!data.config.welcome_completed&&<details className="panel"><summary>Primeiros passos no Studio</summary><p>{data.hardware.cpu} · {bytes(data.hardware.ram_total)} de RAM · {bytes(data.hardware.disk_free)} livres no disco dos modelos.</p><p>Escolha o modelo na biblioteca e, para vídeo, comece pelo perfil Teste rápido. Em computadores com pouca memória, o encoder e o VAE podem usar a CPU. A geração experimental pode demorar.</p><div className="actions"><button onClick={()=>setPicker('models_directory')}>Escolher pasta dos modelos</button><button onClick={()=>act(()=>api('/media/settings',{...confirmBody,config:{...data.config,welcome_completed:true}},'PUT'))}>Concluir introdução</button></div></details>}
