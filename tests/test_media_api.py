@@ -198,3 +198,18 @@ def test_installed_package_runs_the_real_service_command_builder(
         assert asset['kind'] == kind
         assert asset['metadata']['model_id'] == model_id
         assert asset['path'].endswith('.' + fmt)
+
+
+def test_uninstall_preserves_replaced_model_files(tmp_path):
+    from backend.media_catalog import get_model, component_target
+    app = create_app(tmp_path / 'data')
+    service = app.state.media
+    model = get_model('sd15-q4')
+    root = tmp_path / 'models'
+    path = component_target(root, model['components'][0])
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'user replacement')
+    service.db.register_package(model['id'], dict(root=str(root), paths={'checkpoint':str(path)},
+                                                  owned={'checkpoint':True}))
+    service.uninstall(model['id'])
+    assert path.read_bytes() == b'user replacement'

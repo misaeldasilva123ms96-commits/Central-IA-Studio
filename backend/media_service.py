@@ -120,7 +120,8 @@ class MediaService:
         return {str(Path(path).resolve()) for package in self.db.packages().values() for path in package.get('paths',{}).values()}
     def begin_install(self,model_id,*,directory=None,verify_only=False):
         get_model(model_id)
-        if model_id in self.installations:raise ValueError('Esta instalação já está em andamento')
+        if self.installations:raise ValueError('Aguarde a instalação em andamento antes de instalar outro modelo.')
+        if self.db.has_pending(model_id):raise ValueError('Aguarde a conclusão das tarefas deste modelo.')
         event=threading.Event()
         self.db.set_install(model_id,'preparing',dict(progress=None,component=None,error=None,total_bytes=sum(c['size'] for c in get_model(model_id)['components']),operation='import' if directory else 'verify' if verify_only else 'download'))
         async def run():
@@ -202,15 +203,17 @@ class MediaService:
         others=[p for key,p in self.db.packages().items() if key!=model_id]
         if delete_files:
             for component in model['components']:
-                role=component['role'];path=Path(package['paths'][role]).resolve()
+                role=component['role'];path=Path(package['paths'][role])
                 if not package.get('owned',{}).get(role):continue
                 expected=component_target(package['root'],component)
                 shared=any(path==Path(other).resolve() for p in others for other in p.get('paths',{}).values())
-                if path==expected.resolve() and not shared:path.unlink(missing_ok=True)
+                if path==expected and not shared and not path.is_symlink() and verify_file(path,component):
+                    path.unlink()
         self.db.remove_package(model_id);self.db.set_install(model_id,'removed',dict(progress=None,error=None))
         return dict(removed=True,imported_files_preserved=True)
 
     def enqueue(self,model_id,parameters,*,experimental=False,unload_text=False,allow_external_overlap=False,purpose='generation'):
+        if model_id in self.installations:raise ValueError('Aguarde a instalação ou verificação do modelo.')
         model=get_model(model_id);validate_for_model(model,parameters)
         package=self.db.package(model_id)
         if not package:raise ValueError('Instale ou importe o modelo e todos os componentes antes de gerar')
