@@ -1,46 +1,31 @@
 # Central IA Studio
 
-Central IA Studio 0.7.0 experimental, em validação: aplicativo de IA local em português brasileiro.
+Central IA Studio 0.8.0 Desktop Edition, em validação: aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
 
 ## Studio Multimídia experimental
 
-A PR da 0.7 integra instalação assistida, fila local e galeria de imagens e vídeos.
+O Studio integra instalação assistida, fila local e galeria de imagens e vídeos.
 O Wan 2.1 Q4 já produziu MP4 e GIF em CPU no Windows. A validação da Radeon RX 550
 depende de um teste na placa. Consulte o [guia de instalação e primeiro vídeo](docs/MULTIMIDIA_0_7.md)
 e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
-## Duas distribuições Windows sincronizadas
+## Instalação no Windows x64
 
-| Formato | Download | Uso |
-| --- | --- | --- |
-| ONEFILE | **CentralIAStudio.exe** | Um arquivo necessário. Extrai recursos em TEMP ao iniciar. |
-| ONEDIR | **Central-IA-Studio-Windows-x64.zip** | Extrair todo o ZIP; manter executável e pastas juntos. |
-| Fontes | **Central-IA-Studio-Fontes-e-Documentacao.zip** | Fontes completas, licenças e guias; opcional para executar. |
+Execute **CentralIAStudio-Setup-0.8.0-x64.exe** e abra **Central IA Studio**
+no menu Iniciar. A instalação é por usuário. O instalador inclui o runtime
+offline do WebView2, a interface, o serviço Python e os motores locais.
+O Windows precisa do .NET Framework 4.8. Os pesos dos modelos ficam externos.
+Em Modelos, selecione seus GGUF. Para mídia, importe uma pasta com o pacote
+completo ou autorize a instalação pela biblioteca enquanto estiver conectado.
 
-Ambos vêm do mesmo commit/versão e pipeline, com os mesmos recursos e motor.
-Não exigem Python, Node, Docker, WSL nem KoboldCpp externo. Modelos GGUF ficam
-externos e compartilháveis. Plugins externos podem exigir runtimes próprios.
-
-Dados padrão em **%LOCALAPPDATA%\CentralIAStudio**, compartilhados entre os dois.
-Portátil só com **--portable**, em pasta gravável; **--data-dir** permite um local
-escolhido. Consulte [migração segura](docs/MIGRACAO_DE_DADOS.md) ao atualizar uma
-versão antiga com pasta data. A origem não é apagada nem bases são sobrescritas.
-
-Versão, commit, formato e pasta dos dados ficam em Configurações. Para encerrar,
-use “Encerrar aplicativo” ou Ctrl+C no console. Apenas processos iniciados pelo
-app são encerrados. Navegador abre quando o serviço 127.0.0.1 estiver pronto.
-
-Em cada PR/execução manual, o CI constrói e testa cada formato e gera hashes,
-DISTRIBUTIONS.json, TEST_RESULTS.json e BUILD_REPORT.json. Se um falhar, não há
-aprovação parcial nem publicação de executáveis. Releases e merges continuam
-exigindo autorização; o build não publica automaticamente.
-
-Leia [ONEFILE](docs/ONEFILE_WINDOWS.md), [desempenho](docs/OTIMIZACAO_DESEMPENHO.md)
-e [comparação e limites](docs/COMPARACAO_ONEDIR_ONEFILE.md). O ONEFILE não é execução
-em memória e pode ser mais lento na inicialização por extrair a cada uso.
+A janela se comunica com o serviço em uma porta local atribuída pelo Windows.
+Feche a janela para encerrar o serviço. Dados em `%LOCALAPPDATA%\CentralIAStudio`
+são preservados na desinstalação. Consulte [migração](docs/MIGRACAO_DE_DADOS.md)
+e [validação do Desktop](docs/DESKTOP_0_8.md). Os guias de ONEFILE e ONEDIR
+documentam as distribuições anteriores e os testes internos de compatibilidade.
 
 ## Executar a entrega de fontes no Windows
 

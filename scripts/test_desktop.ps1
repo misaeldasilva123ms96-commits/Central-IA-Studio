@@ -14,7 +14,8 @@ function Invoke-DesktopTestProcess($File, $Arguments) {
     }
 }
 foreach ($attempt in 1,2) {
-    Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=work\install-$attempt.log"
+    $log = Join-Path $PWD "work/install-$attempt.log"
+    Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=`"$log`""
     Invoke-DesktopTestProcess "$install/CentralDesktop.exe" '--smoke'
     if (Get-Process CentralIAStudio -ErrorAction SilentlyContinue) { throw 'Serviço órfão' }
     if ($attempt -eq 1) { Set-Content "$data/preserve.txt" 'preservar' }

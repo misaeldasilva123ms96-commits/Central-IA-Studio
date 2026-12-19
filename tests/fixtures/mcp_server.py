@@ -23,9 +23,10 @@ if __name__=='__main__':
         import uvicorn
         from starlette.responses import JSONResponse
         app=server.streamable_http_app()
-        @app.middleware('http')
+        from starlette.middleware.base import BaseHTTPMiddleware
         async def require_token(request,call_next):
             if request.headers.get('authorization')!='Bearer test-session-only':return JSONResponse({'error':'unauthorized'},status_code=401)
             return await call_next(request)
+        app.add_middleware(BaseHTTPMiddleware, dispatch=require_token)
         uvicorn.run(app,host='127.0.0.1',port=int(sys.argv[2]),log_level='warning')
     else:server.run(transport='stdio')

@@ -30,11 +30,23 @@ Name: "{userdesktop}\Central IA Studio"; Filename: "{app}\CentralDesktop.exe"; T
 [Run]
 Filename: "{app}\CentralDesktop.exe"; Description: "Abrir Central IA Studio"; Flags: nowait postinstall skipifsilent
 [Code]
+function HasWebView2: Boolean;
+var
+  Version: String;
+  Key: String;
+begin
+  Key := 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  Result := (RegQueryStringValue(HKLM32, Key, 'pv', Version) or
+             RegQueryStringValue(HKCU, Key, 'pv', Version)) and
+            (Version <> '') and (Version <> '0.0.0.0');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
   Result := '';
+  if HasWebView2 then Exit;
   ExtractTemporaryFile('WebView2-x64.exe');
   if not Exec(ExpandConstant('{tmp}\WebView2-x64.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Code) then
     Result := 'Falha ao iniciar o instalador do WebView2.'
