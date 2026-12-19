@@ -151,6 +151,11 @@ def create_app(data_dir=None):
         host = request.url.hostname
         if host not in ['localhost','127.0.0.1','::1','testserver']:
             return JSONResponse({'detail':'Host não autorizado'},status_code=403)
+        expected = getattr(app.state, 'desktop_session', None)
+        if expected:
+            supplied = request.cookies.get('central_desktop', '')
+            if not supplied.isascii() or not secrets.compare_digest(expected, supplied):
+                return JSONResponse({'detail':'Sessão desktop inválida.'},status_code=403)
         origin = request.headers.get('origin')
         if origin and origin != str(request.base_url).rstrip('/'):
             return JSONResponse({'detail':'Origem não autorizada'},status_code=403)

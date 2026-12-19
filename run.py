@@ -69,6 +69,8 @@ def main():
                 app.state.request_shutdown=lambda:setattr(server,'should_exit',True)
                 done=threading.Event()
                 if args.desktop:
+                    import secrets
+                    app.state.desktop_session = secrets.token_hex(32)
                     def watch_window():
                         sys.stdin.buffer.read(1)
                         server.should_exit=True
@@ -76,7 +78,7 @@ def main():
                     def report_ready():
                         while not done.wait(.05):
                             if server.started:
-                                print(args.port,flush=True)
+                                print(args.port,app.state.desktop_session,flush=True)
                                 return
                     threading.Thread(target=report_ready,name='central-ready',daemon=True).start()
                 elif not args.no_browser:
