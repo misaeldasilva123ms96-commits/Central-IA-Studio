@@ -1,0 +1,142 @@
+{
+  "model": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "profile": {
+    "temperature": 0,
+    "max_output": 128
+  },
+  "cases": [
+    {
+      "category": "geral",
+      "question": "Qual é o maior planeta do Sistema Solar? Responda apenas com o nome.",
+      "answer": "O maior planeta do Sistema Solar é Júpiter.",
+      "reference": "Júpiter",
+      "exact": false,
+      "tokens": 14,
+      "ttft": 1.325449119998666,
+      "seconds": 1.9627236279993667,
+      "rss_bytes": 1878360064
+    },
+    {
+      "category": "geral",
+      "question": "Em qual continente fica o Chile? Responda apenas com o continente.",
+      "answer": "O Chile está localizado no continente americano.",
+      "reference": "América do Sul",
+      "exact": false,
+      "tokens": 12,
+      "ttft": 0.3660931990016252,
+      "seconds": 0.7461813339978107,
+      "rss_bytes": 1878450176
+    },
+    {
+      "category": "cálculo",
+      "question": "Quanto é 17 + 26? Responda apenas com o número.",
+      "answer": "43",
+      "reference": "43",
+      "exact": true,
+      "tokens": 3,
+      "ttft": 0.39034905999869807,
+      "seconds": 0.4690761730016675,
+      "rss_bytes": 1878540288
+    },
+    {
+      "category": "cálculo",
+      "question": "Um café custa 7 reais. Comprei três e paguei com 50 reais. Qual o troco? Responda apenas com o número.",
+      "answer": "29",
+      "reference": "29",
+      "exact": true,
+      "tokens": 3,
+      "ttft": 0.6315519920026418,
+      "seconds": 0.7160275909991469,
+      "rss_bytes": 1878671360
+    },
+    {
+      "category": "interpretação",
+      "question": "Rita chegou antes de João. João chegou antes de Lia. Quem chegou por último? Responda apenas com o nome.",
+      "answer": "João",
+      "reference": "Lia",
+      "exact": false,
+      "tokens": 3,
+      "ttft": 0.5309733269969001,
+      "seconds": 0.6123497389999102,
+      "rss_bytes": 1878728704
+    },
+    {
+      "category": "interpretação",
+      "question": "O trem de sexta foi cancelado e a passagem de Bia foi remarcada para domingo. Em qual dia Bia viajará? Responda apenas com o dia.",
+      "answer": "domingo",
+      "reference": "domingo",
+      "exact": true,
+      "tokens": 3,
+      "ttft": 0.7743610179968528,
+      "seconds": 0.8726273650026997,
+      "rss_bytes": 1878753280
+    },
+    {
+      "category": "resumo",
+      "question": "Resuma em uma frase de até 20 palavras: A biblioteca do bairro fechará na terça-feira para pintura. O atendimento voltará na quinta-feira, no horário habitual.",
+      "answer": "A biblioteca do bairro fecha na terça e volta normalmente na quinta às 14h.",
+      "reference": null,
+      "exact": null,
+      "tokens": 24,
+      "ttft": 0.8670341489996645,
+      "seconds": 1.6940432140036137,
+      "rss_bytes": 1878798336
+    },
+    {
+      "category": "redação",
+      "question": "Escreva em português um convite educado de duas frases para uma reunião na sexta-feira às 14h. Peça confirmação de presença.",
+      "answer": "Aqui está um convite educado para uma reunião na sexta-feira às 14h, com pedido de confirmação:\n\n**Convite**\n\nEstimados colegas,\n\nEspero que estejam bem.\n\nFoi aprovada a realização da nossa próxima reunião. Será no dia 25/06, às 14 horas, na sala 307 do prédio 10.\n\nPeço-lhes que confirmem presença para o melhor aproveitamento desta oportunidade de discussões e troca de ideias.\n\nAgradeço a sua cooperação",
+      "reference": null,
+      "exact": null,
+      "tokens": 128,
+      "ttft": 0.7135703040039516,
+      "seconds": 5.162354863001383,
+      "rss_bytes": 1880887296
+    },
+    {
+      "category": "instrução",
+      "question": "Responda exatamente com a palavra AZUL em letras maiúsculas, sem pontuação.",
+      "answer": "AZUL",
+      "reference": "AZUL",
+      "exact": true,
+      "tokens": 3,
+      "ttft": 0.4187508440008969,
+      "seconds": 0.49866819900489645,
+      "rss_bytes": 1884479488
+    },
+    {
+      "category": "instrução",
+      "question": "Ordene os números 7, 2 e 5 em ordem crescente. Use somente dígitos separados por vírgulas, sem espaços.",
+      "answer": "5, 7, 2",
+      "reference": "2,5,7",
+      "exact": false,
+      "tokens": 8,
+      "ttft": 0.6428612609961419,
+      "seconds": 0.9142500860034488,
+      "rss_bytes": 1884479488
+    },
+    {
+      "category": "conversa",
+      "question": "Minha bicicleta é verde. Responda apenas OK.",
+      "answer": "OK",
+      "reference": "OK",
+      "exact": true,
+      "tokens": 2,
+      "ttft": 0.3263601629951154,
+      "seconds": 0.37252261599496705,
+      "rss_bytes": 1884495872
+    },
+    {
+      "category": "conversa",
+      "question": "De que cor é a minha bicicleta? Responda apenas com a cor.",
+      "answer": "Verde",
+      "reference": "verde",
+      "exact": true,
+      "tokens": 3,
+      "ttft": 0.45211237700277707,
+      "seconds": 0.5361487570044119,
+      "rss_bytes": 1884516352
+    }
+  ]
+}
