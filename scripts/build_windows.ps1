@@ -10,7 +10,7 @@ $common = @('--version-file',$versionResource,'--noconfirm','--clean','--noupx',
   '--collect-all','yaml','--collect-all','jsonschema_specifications','--collect-all','referencing','--recursive-copy-metadata','mcp',
   '--hidden-import','PIL.PngImagePlugin','--hidden-import','PIL.JpegImagePlugin','--hidden-import','PIL.WebPImagePlugin','--hidden-import','PIL.GifImagePlugin','--hidden-import','PIL.BmpImagePlugin',
   '--recursive-copy-metadata','fastapi','--recursive-copy-metadata','uvicorn','--recursive-copy-metadata','httpx','--recursive-copy-metadata','psutil',
-  '--add-data','work/freeze-resources/common/frontend;frontend','--add-data','work/freeze-resources/common/licencas;licencas',
+  '--add-data','work/freeze-resources/common/media;media','--add-data','work/freeze-resources/common/frontend;frontend','--add-data','work/freeze-resources/common/licencas;licencas',
   '--add-data','work/freeze-resources/common/LICENSE;.','--add-data','work/freeze-resources/common/NOTICES.md;.',
   '--add-data','work/freeze-resources/common/central-ia-studio-source.zip;.', '--add-binary','work/freeze-resources/common/engine/central-engine-nocuda.exe;engine')
 foreach ($resource in Get-ChildItem 'work/freeze-resources/common/engine' -File) {

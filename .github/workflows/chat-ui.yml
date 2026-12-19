@@ -1,17 +1,22 @@
 name: Regressao de chat e layout
 on:
   push:
-    branches: [main]
+    branches: [main, feat/central-ia-studio-0.7-multimedia]
   pull_request:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   chat-ui:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -21,6 +26,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
       - run: python -m playwright install --with-deps chromium
@@ -41,11 +47,14 @@ jobs:
         env:
           CENTRAL_USE_BUNDLED_BROWSER: '1'
           CENTRAL_QA_DIR: ${{ runner.temp }}/central-presets-context-qa
+      - run: python tests/browser/check_media_studio.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Chat-layout-regressions
+          retention-days: 3
           path: |
+            work/backend-tests.xml
             work/qa/
             ${{ runner.temp }}/central-work-panel-qa/
             ${{ runner.temp }}/central-presets-context-qa/

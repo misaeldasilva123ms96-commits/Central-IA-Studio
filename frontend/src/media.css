@@ -1,0 +1,38 @@
+.media-studio {max-width: 960px; margin-inline: auto}
+.media-studio .panel {padding: clamp(14px,3vw,26px); margin-block: 16px}
+.media-studio .actions {margin-block: 12px; align-items:center}
+.media-tabs button[aria-pressed=true] {background:var(--panel); border-color:var(--accent)}
+.media-studio details {margin-block:16px}
+.media-studio summary {cursor:pointer; margin-bottom:12px}
+.media-studio textarea {width:100%; resize:vertical}
+.media-gallery {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:12px}
+.media-gallery button {display:grid;gap:8px;text-align:left;overflow-wrap:anywhere}
+.media-gallery img {width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.media-job {padding-block:10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.media-dialog video,.media-dialog img {max-width:100%;max-height:58vh;object-fit:contain}
+.media-dialog pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.media-model-row {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.media-model-row h2,.media-model-row p {margin:0}
+.media-model-row p {margin-top:3px}
+.media-model-row .actions {margin:0}
+.media-generator .parameter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px}
+.media-generator .media-generate-actions {gap:16px;margin-block:12px 18px}
+.media-check {display:flex;align-items:center;gap:8px}
+.media-check input[type=checkbox] {width:auto;flex:none;margin:0}
+.media-generation-summary {font-size:.9em;margin:8px 0}
+.media-generator details {border-top:1px solid var(--line);padding-top:12px}
+.media-generator details:not([open]) summary {margin-bottom:0}
+.media-studio .media-generator {padding:clamp(14px,3vw,24px)}
+.media-composer {border:1px solid var(--line);border-radius:16px;padding:clamp(12px,2.4vw,20px);background:var(--panel)}
+.media-composer:focus-within {border-color:var(--accent)}
+.media-composer .media-prompt {margin:0 0 14px}
+.media-composer .media-prompt textarea {background:transparent;border:0;padding-inline:0;min-height:100px}
+.media-composer .media-prompt textarea:focus-visible {outline-offset:3px}
+.media-composer .media-generate-actions {margin:14px 0 0;justify-content:space-between;flex-direction:row-reverse}
+.media-examples {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.media-examples button {border-radius:999px;font-size:.9em;padding:6px 12px}
+.media-recent h3 {margin:0}
+@media (max-width:560px) {
+ .media-composer .media-generate-actions {flex-direction:row;justify-content:flex-start}
+ .media-composer .media-generate-actions .primary {width:100%}
+}

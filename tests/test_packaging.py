@@ -5,7 +5,7 @@ from pathlib import Path
 from zipfile import ZipFile
 import pytest
 from scripts.package_windows import package
-from scripts.verify_package import verify
+from scripts.verify_package import verify, verify_onefile_media
 
 
 def zip_bytes(name, content):
@@ -62,3 +62,21 @@ def test_separate_runtime_and_complete_sources(tmp_path):
     with pytest.raises(ValueError,match='ausente'):
         package(tmp_path)
     assert app.read_bytes()==before
+
+
+@pytest.mark.parametrize('separator', ['/', '\\'])
+def test_onefile_media_accepts_native_archive_separators(separator):
+    entries = [
+        'media/cpu/sd-cli.exe',
+        'media/vulkan/sd-cli.exe',
+        'media/ffmpeg/ffmpeg.exe',
+        'media/ffmpeg/ffprobe.exe',
+        'media/central-media-hardware.exe',
+    ]
+    toc = {name.replace('/', separator): None for name in entries}
+    verify_onefile_media(toc)
+    with pytest.raises(ValueError, match='GGUF indevido'):
+        verify_onefile_media(toc | {f'models{separator}model.GGUF': None})
+    del toc[entries[0].replace('/', separator)]
+    with pytest.raises(ValueError, match='cpu/sd-cli.exe'):
+        verify_onefile_media(toc)

@@ -36,6 +36,8 @@ from .mcp_bridge import MCPBridge
 from .import_packages import read_package,public_preview,install_package,MAX_UPLOAD
 from .revisions import undo_revision
 from .online_catalog import OnlineCatalog,SOURCES
+from .media_service import MediaService
+from .media_api import mount_media
 
 ROOT = resource_root()
 
@@ -112,6 +114,7 @@ def create_app(data_dir=None):
     store = Store(directory)
     build=build_info()
     engine = Engine(store)
+    media = MediaService(store,engine)
     mcp = MCPBridge(store)
     approvals = ApprovalBroker()
     uploads = asyncio.Semaphore(2)
@@ -125,9 +128,11 @@ def create_app(data_dir=None):
     @asynccontextmanager
     async def lifespan(app):
         await engine.open_http_pool()
+        await media.start()
         logger.info('Gerenciador iniciado')
         try:yield
         finally:
+            await media.close()
             try:await mcp.close()
             finally:
                 try:await asyncio.to_thread(engine.stop)
@@ -139,6 +144,7 @@ def create_app(data_dir=None):
 
     app = FastAPI(title='Central IA Studio',lifespan=lifespan,docs_url=None,redoc_url=None)
     app.state.store, app.state.engine, app.state.approvals, app.state.mcp = store, engine, approvals, mcp
+    app.state.media = media
 
     @app.middleware('http')
     async def local_security(request, call_next):
@@ -206,7 +212,10 @@ def create_app(data_dir=None):
 
     @app.get('/api/models')
     def models():
-        return discover(Settings(**store.get('settings',{})).folders)
+        result=discover(Settings(**store.get('settings',{})).folders)
+        excluded=media.excluded_paths()
+        result['models']=[m for m in result['models'] if m['path'] not in excluded]
+        return result
 
     @app.post('/api/attachments')
     async def upload_attachment(request: Request, name: str):
@@ -286,6 +295,7 @@ def create_app(data_dir=None):
     async def start(value: StartInput):
         if engine.generation_lock.locked():
             raise ValueError('Interrompa a geração antes de iniciar o motor')
+        if str(Path(value.path).resolve()) in media.excluded_paths():raise ValueError('Este arquivo pertence a um pacote multimídia; utilize Studio Multimídia.')
         library = discover(Settings(**store.get('settings',{})).folders)['models']
         matching = next((m for m in library if m['path'] == str(Path(value.path).resolve())),None)
         if matching and matching.get('projector'):raise ValueError('Este GGUF é um projetor. Selecione o modelo principal e configure o projetor no perfil.')
@@ -732,6 +742,7 @@ def create_app(data_dir=None):
             return Response(buffer.getvalue(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename=central-ia-studio-source.zip'})
         return FileResponse(path,filename=path.name)
 
+    mount_media(app,media,store,engine)
     dist = ROOT/'frontend'/'dist'
     if dist.is_dir():
         app.mount('/',StaticFiles(directory=dist,html=True),name='frontend')

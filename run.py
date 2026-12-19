@@ -22,12 +22,29 @@ def main():
     paths.add_argument('--portable',action='store_true',help='Dados em data junto ao EXE; exige escrita.')
     p.add_argument('--migrate-from',help='Copiar uma base antiga para um destino vazio, sem apagar a origem.')
     p.add_argument('--version',action='store_true')
+    p.add_argument('--media-diagnostic',action='store_true',help='Pré-diagnóstico multimídia offline, sem abrir o aplicativo.')
+    p.add_argument('--media-engine',help='Executável de confiança a consultar com --help e --list-devices.')
+    p.add_argument('--allow-engine-execution',action='store_true',help='Autorizar a execução do motor selecionado no diagnóstico.')
+    p.add_argument('--media-report',help='Salvar o diagnóstico JSON em um arquivo novo, sem sobrescrever.')
     args=p.parse_args()
     try:
         build=build_info()
         if args.version:
             import json
             print(json.dumps(build,ensure_ascii=False));return 0
+        if args.media_diagnostic:
+            import json
+            from backend.media_diagnostics import preflight
+            from backend.runtime import executable_directory
+            if args.migrate_from:raise ValueError('O pré-diagnóstico não realiza migração de dados.')
+            directory=Path(args.data_dir) if args.data_dir else executable_directory()
+            report=preflight(directory,executable=args.media_engine,allow_execution=args.allow_engine_execution)
+            report['build']=build
+            if args.media_report:
+                with Path(args.media_report).open('x',encoding='utf-8') as output:json.dump(report,output,ensure_ascii=False,indent=2)
+            print(json.dumps(report,ensure_ascii=True));return 0
+        if args.media_engine or args.allow_engine_execution or args.media_report:
+            raise ValueError('As opções multimídia exigem --media-diagnostic.')
         if not 1<=args.port<=65535:raise ValueError('Porta inválida. Use um número de 1 a 65535.')
         sock=socket.socket()
         if os.name=='nt':sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
