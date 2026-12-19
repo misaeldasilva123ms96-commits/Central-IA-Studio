@@ -68,7 +68,14 @@ def snapshot(root):
             with process.oneshot():
                 cpu = process.cpu_times()
                 io = process.io_counters()
-                rows.append({'pid': process.pid, 'name': process.name(), 'rss': process.memory_info().rss,
+                mem = process.memory_info()
+                try:
+                    uss = process.memory_full_info().uss
+                except (psutil.AccessDenied, AttributeError, OSError):
+                    uss = None
+                rows.append({'pid': process.pid, 'created': process.create_time(), 'name': process.name(),
+                             'rss': mem.rss, 'private_commit': getattr(mem, 'private', None),
+                             'uss': uss, 'shared_rss_estimate': max(0, mem.rss - uss) if uss is not None else None,
                              'cpu_seconds': cpu.user + cpu.system, 'read_bytes': io.read_bytes,
                              'write_bytes': io.write_bytes})
         except (psutil.NoSuchProcess, psutil.AccessDenied):
@@ -77,38 +84,65 @@ def snapshot(root):
 
 
 def smoke(install, attempt):
-    marker = Path(os.environ.get('TMP') or os.environ.get('TEMP') or tempfile.gettempdir()) / 'central-desktop-ready.txt'
-    if marker.exists():
-        raise RuntimeError('Marcador de inicialização preexistente')
+    with tempfile.TemporaryDirectory(prefix='CentralSmoke-') as folder:
+        run_window(install, attempt, Path(folder))
+    if attempt == '1':
+        inventory(install)
+
+
+def run_window(install, attempt, folder):
     start = time.monotonic()
-    child = subprocess.Popen([str(install / 'CentralDesktop.exe'), '--smoke'])
+    child = subprocess.Popen([str(install / 'CentralDesktop.exe'), '--smoke'],
+                             env=dict(os.environ, CENTRAL_SMOKE_OUTPUT=str(folder), CENTRAL_SMOKE_ATTEMPT=attempt))
     root = psutil.Process(child.pid)
-    samples = []
-    ready = None
+    samples, events, observed = [], {}, set()
     while child.poll() is None:
         elapsed = time.monotonic() - start
         if elapsed > 240:
             child.kill()
             child.wait()
-            raise TimeoutError('Tempo esgotado na abertura da janela')
-        if ready is None and marker.is_file():
-            ready = elapsed
+            raise TimeoutError('Tempo esgotado no teste da janela')
+        for stage in ('ready', 'engine', 'chat'):
+            if stage not in events and (folder / stage).exists():
+                events[stage] = elapsed
         rows = snapshot(root)
-        samples.append({'seconds': elapsed, 'processes': rows, 'rss_bytes': sum(r['rss'] for r in rows)})
+        observed.update((r['pid'], r['created']) for r in rows)
+        samples.append({'seconds': elapsed, 'processes': rows, 'rss_bytes': sum(r['rss'] for r in rows),
+                        'uss_bytes': sum(r['uss'] or 0 for r in rows),
+                        'shared_rss_estimate_bytes': sum(r['shared_rss_estimate'] or 0 for r in rows),
+                        'missing_uss': sum(r['uss'] is None for r in rows)})
         time.sleep(.15)
-    if child.returncode or ready is None:
-        log = marker.with_name('central-desktop-smoke.log')
+    exit_time = time.monotonic() - start
+    if child.returncode or len(events) != 3 or not (folder / 'closing').exists():
+        log = folder / 'error.log'
         if log.is_file():
             print(log.read_text(encoding='utf-8-sig', errors='replace')[-2048:])
         raise RuntimeError(f'Falha na abertura instalada, código {child.returncode}')
-    marker.unlink()
+    remaining = []
+    for pid, created in observed:
+        try:
+            process = psutil.Process(pid)
+            if process.create_time() == created:
+                remaining.append(process)
+        except psutil.NoSuchProcess:
+            continue
+    _, alive = psutil.wait_procs(remaining, timeout=15)
+    if alive:
+        raise RuntimeError(f'Processos remanescentes após 15 s: {[p.pid for p in alive]}')
     if not any('msedgewebview2' in p['name'].lower() for s in samples for p in s['processes']):
         raise RuntimeError('Processos do WebView2 ausentes da medição')
-    write(f'launch-{attempt}.json', {'ready_seconds': ready, 'elapsed_seconds': time.monotonic() - start,
+    ui = read(folder / 'ui.json')
+    idle = next(s for s in samples if s['seconds'] >= events['engine'] + 60 and s['processes'])
+    chat = [s for s in samples if events['chat'] <= s['seconds'] <= events['chat'] + ui['chatMs'] / 1000]
+    if not chat or idle['seconds'] >= events['chat']:
+        raise RuntimeError('Sem amostras de ociosidade ou de inferência')
+    # LastWriteTime and time.time() use the same wall-clock domain.
+    write(f'launch-{attempt}.json', {'ready_seconds': events['ready'], 'engine_seconds': events['engine'],
+                                     'chat_start_seconds': events['chat'], 'elapsed_seconds': exit_time,
+                                     'shutdown_tree_seconds': time.time() - (folder / 'closing').stat().st_mtime,
                                      'peak_sampled_rss_bytes': max(s['rss_bytes'] for s in samples),
-                                     'samples': samples})
-    if attempt == '1':
-        inventory(install)
+                                     'idle_after_60s': idle, 'chat_peak_rss_sample': max(chat,key=lambda s: s['rss_bytes']),
+                                     'ui': ui, 'samples': samples})
 
 
 def finalize():
@@ -123,6 +157,7 @@ def finalize():
     build['desktop'] = dict(desktop, installer_bytes=setup.stat().st_size,
                             installed_payload_bytes=read(OUT / 'components.json')['installed_payload_bytes'])
     tests['desktop'] = desktop
+    tests['webview2'] = [launch['ui'] for launch in launches]
     tests['desktop_chat'] = read(OUT / 'inference.json')
     write('TEST_RESULTS.json', tests)
     write('BUILD_REPORT.json', build)
@@ -131,8 +166,9 @@ def finalize():
                                'limitations': ['Windows CI runner, not the target laptop.',
                                                'RSS sums can count shared pages repeatedly.',
                                                '150 ms polling plus collection time. Exited and inaccessible tasks may be missed.',
-                                               'CPU and I/O counters are cumulative per PID. Smoke holds for 2s after UI readiness.',
-                                               'These are launch observations, not sustained idle measurements.']})
+                                               'CPU and I/O counters are cumulative per PID.',
+                                               'RSS minus USS estimates non-exclusive resident pages per process. Missing USS is counted.',
+                                               'Idle follows 60 seconds with the engine connected. Chat timing includes rendering.']})
 
 
 if __name__ == '__main__':
