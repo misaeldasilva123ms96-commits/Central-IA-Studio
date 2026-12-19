@@ -1,7 +1,6 @@
 """Authorized, opt-in proof using only the two real Windows distributions."""
 import json
 import os
-import re
 import shutil
 from pathlib import Path
 import tempfile
@@ -64,7 +63,7 @@ def main():
                 video = mode=='onedir'
                 install(page,app,WAN if video else SD)
                 page.get_by_text('Ajustes avançados',exact=True).click()
-                backend = page.get_by_role('combobox', name=re.compile(r'^Backend'))
+                backend = page.get_by_role('combobox', name='Processamento' if video else 'Backend')
                 backend.select_option('cpu')
                 expect(backend).to_have_value('cpu')
                 for label,value in [('Largura',128),('Altura',128),('Steps',2),('Seed (−1 para aleatória)',42)]+([('Quadros',5)] if video else []):

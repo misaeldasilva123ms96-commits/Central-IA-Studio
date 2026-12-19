@@ -23,7 +23,7 @@ def test_wan_arguments_are_separate_and_output_is_a_frame_sequence(tmp_path):
     model,components=paths(tmp_path)
     prompt='A car; echo injected && $(whoami) "test"'
     p=MediaParameters(prompt=prompt,backend='vulkan')
-    command=build_command('/trusted/sd-cli',model,components,p,tmp_path/'saída com espaços',cli_capabilities(HELP))
+    command=build_command('/trusted/sd-cli',model,components,p,cli_capabilities(HELP))
     assert command[command.index('--prompt')+1]==prompt
     assert command[command.index('--mode')+1]=='vid_gen'
     assert command[command.index('--backend')+1]=='te=cpu,vae=cpu,diffusion=vulkan0'
@@ -36,7 +36,7 @@ def test_wan_arguments_are_separate_and_output_is_a_frame_sequence(tmp_path):
 def test_unavailable_required_cli_flag_fails_without_starting(tmp_path):
     model,components=paths(tmp_path)
     with pytest.raises(ValueError,match='suporta'):
-        build_command('sd-cli',model,components,MediaParameters(prompt='test',backend='cpu'),tmp_path,cli_capabilities('--mode --prompt'))
+        build_command('sd-cli',model,components,MediaParameters(prompt='test',backend='cpu'),cli_capabilities('--mode --prompt'))
 
 def test_automatic_backend_cannot_silently_fall_back_to_cpu():
     hw={'devices':[],'backend_inference_validated':False}

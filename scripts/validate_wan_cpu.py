@@ -102,7 +102,7 @@ def main():
         for label,width,height,frames,steps in [('small',128,128,5,2),('quick',256,256,9,8)]:
             folder=evidence/label;folder.mkdir()
             p=MediaParameters(prompt='A small red ball rolling slowly from left to right on a wooden table, fixed camera, bright daylight.',backend='cpu',width=width,height=height,frames=frames,steps=steps,threads=4,fps=8,seed=42)
-            argv=build_command(str(engine),model,components,p,folder,observed['capabilities']);emit('inference_started',profile=label,parameters=p.model_dump())
+            argv=build_command(str(engine),model,components,p,observed['capabilities']);emit('inference_started',profile=label,parameters=p.model_dump())
             with (folder/'engine.log').open('w',encoding='utf-8') as output:
                 def line(value):output.write(value+'\n');output.flush();print('WAN_NATIVE '+value,flush=True)
                 result=run_owned(argv,folder,line,timeout=75*60)

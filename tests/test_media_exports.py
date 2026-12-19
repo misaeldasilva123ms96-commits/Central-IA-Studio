@@ -16,6 +16,20 @@ def test_frame_sequence_is_contiguous_and_geometry_is_checked(tmp_path):
     (folder/'frame_000001.png').unlink()
     with pytest.raises(ValueError,match='quadros'):validate_frames(folder,3,32,32)
 
+def test_complete_one_based_frames_are_accepted_for_export(tmp_path):
+    folder=frames(tmp_path)
+    for i in reversed(range(3)):
+        (folder/f'frame_{i:06d}.png').rename(folder/f'frame_{i+1:06d}.png')
+    sequence=validate_frames(folder,3,32,32)
+    assert [p.name for p in sequence]==['frame_000001.png','frame_000002.png','frame_000003.png']
+    command=build_video_command('ffmpeg','frame_%06d.png',tmp_path/'result.mp4',
+                                fps=8,frames=3,encoder='libaom-av1',start_number=1)
+    assert command[command.index('-start_number')+1]=='1'
+    (folder/'frame_000002.png').rename(folder/'frame_000004.png')
+    with pytest.raises(ValueError,match='lacunas'):
+        validate_frames(folder,3,32,32)
+
+
 def test_wrong_geometry_and_corrupt_frames_are_rejected(tmp_path):
     folder=frames(tmp_path)
     with pytest.raises(ValueError,match='dimens'):validate_frames(folder,3,64,32)

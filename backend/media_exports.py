@@ -11,9 +11,13 @@ ENCODERS={'libaom-av1': ['-cpu-used','8','-crf','36','-threads','2'],
           'libvpx-vp9': ['-deadline','realtime','-cpu-used','8','-crf','34','-b:v','0','-threads','2']}
 
 def validate_frames(folder,count,width,height):
-    paths=[Path(folder)/f'frame_{i:06d}.png' for i in range(count)]
-    if len(list(Path(folder).glob('frame_*.png')))!=count or not all(p.is_file() for p in paths):
-        raise ValueError('A sequência de quadros está incompleta ou fora de ordem')
+    paths=sorted(Path(folder).glob('frame_*.png'))
+    # Accept a complete sequence starting at zero or one. Reject gaps and extra frames.
+    if not paths or len(paths)!=count or not any(
+        all(path.name==f'frame_{i:06d}.png' and path.is_file()
+            for i,path in enumerate(paths,start)) for start in (0,1)
+    ):
+        raise ValueError(f'O motor salvou {len(paths)} de {count} quadros esperados ou deixou lacunas na sequência. Consulte o registro em Detalhes.')
     for path in paths:
         try:
             with Image.open(path) as image:
@@ -53,7 +57,7 @@ def export_gif(frames,target,fps,cancelled=lambda:False):
     finally:
         for image in images:image.close()
 
-def build_video_command(executable,pattern,target,*,fps,frames,encoder):
+def build_video_command(executable,pattern,target,*,fps,frames,encoder,start_number=0):
     if encoder not in ENCODERS:raise ValueError('Encoder não suportado ou não verificado')
     if type(fps)is not int or not 1<=fps<=120 or type(frames)is not int or not 1<=frames<=4097:
         raise ValueError('FPS ou quadros inválidos')
@@ -61,7 +65,7 @@ def build_video_command(executable,pattern,target,*,fps,frames,encoder):
     if target.suffix not in ('.mp4','.webm'):raise ValueError('Formato de vídeo não suportado')
     if target.suffix=='.webm' and encoder!='libvpx-vp9':raise ValueError('WebM exige encoder VP9')
     if target.suffix=='.mp4' and encoder=='libvpx-vp9':raise ValueError('Selecione um encoder MP4 verificado')
-    return [str(executable),'-y','-hide_banner','-loglevel','error','-framerate',str(fps),'-start_number','0',
+    return [str(executable),'-y','-hide_banner','-loglevel','error','-framerate',str(fps),'-start_number',str(start_number),
             '-i',str(pattern),'-frames:v',str(frames),'-an','-c:v',encoder,*ENCODERS[encoder],
             '-pix_fmt','yuv420p','-fps_mode','passthrough',
             *(['-movflags','+faststart'] if target.suffix=='.mp4' else []),str(target)]
@@ -111,8 +115,9 @@ def export_video(executable,ffprobe,folder,target,parameters,encoder,on_line,can
     started=time.monotonic()
     # Keep suffix so FFmpeg selects the intended muxer; originals remain intact.
     temporary=target.with_name(target.stem+'.partial'+target.suffix)
-    command=build_video_command(executable,folder/'frame_%06d.png',temporary,
-                                fps=parameters.fps,frames=parameters.frames,encoder=encoder)
+    command=build_video_command(executable,'frame_%06d.png',temporary,
+                                fps=parameters.fps,frames=parameters.frames,encoder=encoder,
+                                start_number=int(frames[0].stem.removeprefix('frame_')))
     result=run_owned(command,folder,on_line,cancelled=cancelled)
     if result.get('cancelled') or cancelled():
         temporary.unlink(missing_ok=True);raise ValueError('Exportação cancelada; quadros preservados')

@@ -28,6 +28,10 @@ def ram_capacity_message(match):
     stage = 'carregar os pesos do modelo' if kind.lower() == 'weight' else 'executar o modelo'
     action = ('Libere RAM e tente novamente.' if kind.lower() == 'weight'
               else 'Libere RAM ou reduza a resolução e a quantidade de quadros.')
+    if int(available)==0:
+        return ('O motor ficou sem memória disponível após reservar espaço para o sistema. '
+                'Feche aplicativos, confira a memória virtual do Windows e tente o perfil Leve. '
+                'Se usou Vulkan, teste em CPU.')
     return f'RAM insuficiente para {stage}. O motor solicitou {required_gib} GiB e podia usar {available_gib} GiB. {action}'
 
 
@@ -231,7 +235,8 @@ class MediaService:
         original=self.db.job(jid)
         parameters=MediaParameters(**original['parameters']);parameters.output_format=fmt
         folder=safe_output(original['output_root'],original['id'])
-        if not folder.is_dir():raise ValueError('Quadros originais não encontrados')
+        if original['status'] not in TERMINAL:raise ValueError('Aguarde a geração terminar para exportar')
+        validate_frames(folder,parameters.frames,parameters.width,parameters.height)
         job=self.db.create_job(original['model_id'],parameters.model_dump(),original['output_root'],
                                dict(purpose='export',source_job=jid,experimental=True))
         self.cancellations[job['id']]=threading.Event();self.wake.set();return job
@@ -310,7 +315,7 @@ class MediaService:
                     progress=read_progress(text,p.steps)
                     if progress:
                         self.db.change_job(job['id'],status='generating',phase='Gerando quadros' if p.task!='text-to-image' else 'Gerando imagem',progress=progress)
-            if now-last[0]>.5 or progress or capacity_match or 'error' in lower or 'failed' in lower:
+            if now-last[0]>.5 or progress or capacity_match or 'images saved' in lower or '(failure)' in lower or 'error' in lower or 'failed' in lower:
                 self.db.log(job['id'],text);last[0]=now
         try:
             native_result=None;source_job=job
@@ -337,7 +342,9 @@ class MediaService:
                 if not observed or observed['executable']!=str(engine):observed=probe_engine(engine)
                 if p.seed==-1:p.seed=secrets.randbelow(2**31)
                 ram=psutil.virtual_memory();self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
-                command=build_command(str(engine),model,package['paths'],p,folder,observed['capabilities'])
+                if p.task=='text-to-video' and ram.available<=1024**3:
+                    raise ValueError('Há 1 GiB de RAM livre ou menos para o vídeo. Feche aplicativos e tente novamente.')
+                command=build_command(str(engine),model,package['paths'],p,observed['capabilities'])
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
                                    seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),hardware=self.hardware,engine_sha256=observed['sha256']))
@@ -383,6 +390,7 @@ class MediaService:
                     return
                 if phase[0]!='decoding':self.db.change_job(job['id'],status='decoding',phase='Verificando quadros decodificados',progress=None)
                 original=folder;validate_frames(original,p.frames,p.width,p.height)
+                self.db.change_job(job['id'],runtime=dict(self.db.job(job['id'])['runtime'],frames_ready=True))
                 self.db.change_job(job['id'],status='exporting',phase='Exportando vídeo',metrics=dict(native=native_result,vram_peak_bytes=None))
             if stopped():raise DownloadCancelled()
             frames=validate_frames(original,p.frames,p.width,p.height)

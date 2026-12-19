@@ -32,7 +32,7 @@ def select_backend(requested, hardware, *, allow_cpu_fallback=False):
     if allow_cpu_fallback:return 'cpu'
     raise ValueError('Nenhuma GPU observada. Autorize explicitamente o uso da CPU.')
 
-def build_command(executable, model, components, parameters, output, capabilities):
+def build_command(executable, model, components, parameters, capabilities):
     p=validate_for_model(model,parameters)
     if not p.prompt.strip():raise ValueError('Descreva o conteúdo que deseja gerar')
     if p.backend=='auto':raise ValueError('Resolva o backend antes de preparar a execução')
@@ -55,7 +55,8 @@ def build_command(executable, model, components, parameters, output, capabilitie
         for role,flag in [('diffusion','diffusion-model'),('text_encoder','t5xxl'),('vae','vae')]:add(flag,checked[role])
     else:add('model',checked['checkpoint'])
     add('prompt',p.prompt);add('negative-prompt',p.negative_prompt)
-    add('output',Path(output).resolve()/('frame_%06d.png' if video else 'image.png'))
+    # The job folder is the process cwd. Keep directory names out of the CLI's printf pattern.
+    add('output','frame_%06d.png' if video else 'image.png')
     if video:add('output-begin-idx',0)
     for flag,value in [('width',p.width),('height',p.height),('steps',p.steps),('seed',p.seed),
                        ('threads',p.threads),('sampling-method',p.sampler),('cfg-scale',p.cfg_scale)]:add(flag,value)

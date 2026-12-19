@@ -128,7 +128,8 @@ def test_installed_package_runs_the_real_service_command_builder(
             line('[E] RAM weight capacity exceeded. Requested 3648778240 bytes, 615014400 bytes available, 0 bytes resident')
             line('[E] generate failed: prompt encoding failed')
             return {'returncode': 1, 'elapsed': 0.02}
-        target = Path(args('output'))
+        assert not Path(args('output')).is_absolute()
+        target = folder / args('output')
         assert target.parent == folder
         # Engine setup can mention VAE decode before sampling; after a true
         # decode begins, a duplicate/late sample message must not rewind the job.

@@ -103,6 +103,7 @@ def _preset(name, width, height, frames, fps, steps, threads, quality=False):
 
 
 VIDEO_PRESETS = {
+    'leve': _preset('Leve', 192, 192, 5, 8, 6, 4),
     'teste_rapido': _preset('Teste rápido', 256, 256, 9, 8, 8, 4),
     'economico': _preset('Econômico', 256, 256, 17, 8, 12, 4),
     'equilibrado': _preset('Equilibrado', 384, 256, 33, 12, 20, 5),
