@@ -7,7 +7,7 @@ from PIL import Image,ImageOps
 from .media_catalog import builtin_models,get_model,component_target
 from .media_config import MediaConfig,load_config
 from .media_components import RuntimeComponents,file_sha
-from .media_domain import MediaParameters,VIDEO_PRESETS,validate_for_model
+from .media_domain import MediaParameters,VIDEO_PRESETS,IMAGE_PRESETS,validate_for_model
 from .media_downloads import download_component,verify_file,DownloadCancelled
 from .media_exports import validate_frames,export_image,export_gif,export_video,probe_ffmpeg,choose_encoder,read_progress
 from .media_native import build_command,probe_engine,run_owned,detect_hardware,select_backend
@@ -113,7 +113,7 @@ class MediaService:
                                installation=self.db.install(model['id']),package=package,status='installed' if present else 'not-installed'))
         return dict(config=config.model_dump(),models=models,hardware=self.hardware,runtimes=self.components.status(config),
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
-                    ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,summary=self.summary())
+                    ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,image_profiles=IMAGE_PRESETS,summary=self.summary())
     def summary(self):
         return dict(active_job=self.active,native_pid=self.native_pid,memory=self.live_sample,installing=list(self.installations),queued=sum(j['status']=='waiting' for j in self.db.jobs(200)),experimental=True)
     def excluded_paths(self):

@@ -1,5 +1,7 @@
 """Authorized, opt-in proof using only the two real Windows distributions."""
+import hashlib
 import json
+from zipfile import ZipFile
 import os
 import shutil
 from pathlib import Path
@@ -39,6 +41,71 @@ def install(page, app, model):
         if record.get('status') in ('paused','failed'):raise AssertionError(record)
         time.sleep(2)
     raise TimeoutError(model)
+
+def compare_profile(app, page, mode, baseline, baseline_path):
+    """Run a longer sample with the exact same trained weights, seed and prompt."""
+    video = baseline['model_id'] == WAN
+    studio = app.api('/api/media')
+    profile = 'amostra' if video else 'economico'
+    presets = studio['profiles' if video else 'image_profiles']
+    params = dict(presets[profile]['parameters'], prompt=baseline['parameters']['prompt'],
+                  negative_prompt=baseline['parameters']['negative_prompt'], seed=42,
+                  backend='cpu', output_format='mp4' if video else 'png')
+    name = 'wan-amostra' if video else 'sd15-economico'
+    width, steps = (192, 8) if video else (384, 16)
+    assert (params['width'], params['height'], params['steps']) == (width, width, steps)
+    assert baseline['parameters']['steps'] == 2 and baseline['seed'] == params['seed']
+    payload = dict(confirmed=True, experimental=True, model_id=baseline['model_id'], parameters=params)
+    job = wait_job(app, app.api('/api/media/jobs', payload)['id'])
+    resolved = job['runtime']['resolved_parameters']
+    for key in ('seed', 'prompt', 'negative_prompt', 'sampler', 'cfg_scale', 'frames', 'backend', 'threads'):
+        assert resolved[key] == baseline['runtime']['resolved_parameters'][key], key
+    for key in ('width', 'height', 'steps'):
+        assert resolved[key] == params[key], key
+    assert job['runtime']['engine_sha256'] == baseline['runtime']['engine_sha256']
+    url = '/api/media/assets/' + job['outputs'][0] + '/file'
+    response = app.http.get(url)
+    response.raise_for_status()
+    output = EVIDENCE / (name + ('.mp4' if video else '.png'))
+    output.write_bytes(response.content)
+    if video:
+        frames = app.http.get('/api/media/jobs/' + job['id'] + '/frames')
+        frames.raise_for_status()
+        original_frames = EVIDENCE / (name + '-frames.zip')
+        original_frames.write_bytes(frames.content)
+        with ZipFile(original_frames) as archive:
+            assert len([n for n in archive.namelist() if n.endswith('.png')]) == params['frames']
+            strip = Image.new('RGB', (width * params['frames'], width))
+            for index in range(params['frames']):
+                with archive.open(f'frame_{index:06d}.png') as stream, Image.open(stream) as frame:
+                    assert frame.size == (width, width)
+                    strip.paste(frame.convert('RGB'), (width * index, 0))
+            strip.save(EVIDENCE / (name + '-contato.png'))
+        dimensions = page.evaluate("""async url => {
+            const video = document.createElement('video');
+            video.muted = true;
+            const ended = new Promise((resolve, reject) => {
+                video.onended = () => resolve([video.videoWidth, video.videoHeight]);
+                video.onerror = () => reject(Error('Falha no MP4'));
+                setTimeout(() => reject(Error('Tempo de reprodução excedido')), 15000);
+            });
+            video.src = url;
+            await video.play();
+            return ended;
+        }""", url)
+        assert dimensions == [width, width]
+    else:
+        with Image.open(output) as image:
+            image.load()
+            assert image.size == (width, width)
+    model = next(m for m in studio['models'] if m['id'] == baseline['model_id'])
+    record = {'commit': app.bootstrap['commit'], 'distribution': mode, 'profile': profile,
+              'baseline_job': baseline['id'], 'job': job, 'components': model['components'],
+              'scheduler': 'engine default', 'visual_review': 'pending',
+              'sha256': {f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+                         for f in (baseline_path, output)}}
+    (EVIDENCE / (name + '.json')).write_text(json.dumps(record, indent=2), encoding='utf-8')
+
 
 def main():
     EVIDENCE.mkdir(parents=True,exist_ok=True)
@@ -101,6 +168,7 @@ def main():
                 page.screenshot(path=str(EVIDENCE/(mode+'.png')))
                 record={'distribution':mode,'commit':app.bootstrap['commit'],'job':result,'benchmark':app.api('/api/media/benchmarks')}
                 (EVIDENCE/(mode+'.json')).write_text(json.dumps(record,indent=2),encoding='utf-8')
+                compare_profile(app, page, mode, result, output)
             except Exception:
                 try:
                     page.screenshot(path=str(EVIDENCE/(mode+'-failure.png')), timeout=5000)

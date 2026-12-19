@@ -101,3 +101,27 @@ def test_profiles_are_not_mutated_by_request_validation():
     old=deepcopy(VIDEO_PRESETS)
     validate_for_model(WAN,MediaParameters(**VIDEO_PRESETS['economico']['parameters']))
     assert VIDEO_PRESETS==old
+
+
+@pytest.mark.parametrize('name,size,steps', [
+    ('diagnostico', 128, 2), ('economico', 384, 16),
+    ('equilibrado', 512, 20), ('qualidade', 512, 32),
+])
+def test_sd15_image_profiles(name, size, steps):
+    from backend.media_domain import IMAGE_PRESETS
+    profile = IMAGE_PRESETS[name]
+    params = MediaParameters(**profile['parameters'])
+    validate_for_model(SD15, params)
+    assert (params.width, params.height, params.steps) == (size, size, steps)
+    assert params.frames == 1 and params.output_format == 'png'
+    assert params.sampler == 'euler' and params.cfg_scale == 7
+    assert not profile['hardware_certified']
+
+
+@pytest.mark.parametrize('name,size,steps', [('diagnostico', 128, 2), ('amostra', 192, 8)])
+def test_wan_short_video_profiles(name, size, steps):
+    params = MediaParameters(**VIDEO_PRESETS[name]['parameters'])
+    validate_for_model(WAN, params)
+    assert (params.width, params.height, params.steps) == (size, size, steps)
+    assert params.frames == 5 and params.cfg_scale == 6
+    assert not VIDEO_PRESETS[name]['hardware_certified']

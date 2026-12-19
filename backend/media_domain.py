@@ -103,9 +103,31 @@ def _preset(name, width, height, frames, fps, steps, threads, quality=False, cfg
 
 
 VIDEO_PRESETS = {
+    'diagnostico': _preset('Diagnóstico rápido', 128, 128, 5, 8, 2, 4),
+    'amostra': _preset('Amostra curta', 192, 192, 5, 8, 8, 4),
     'leve': _preset('Leve', 192, 192, 5, 8, 6, 4, cfg_scale=1),
     'teste_rapido': _preset('Teste rápido', 256, 256, 9, 8, 8, 4),
     'economico': _preset('Econômico', 256, 256, 17, 8, 12, 4),
     'equilibrado': _preset('Equilibrado', 384, 256, 33, 12, 20, 5),
     'qualidade': _preset('Qualidade', 832, 480, 49, 16, 30, 6, quality=True),
+}
+
+
+def _image_preset(name, size, steps):
+    return {
+        'name': name, 'experimental': True, 'hardware_certified': False,
+        'automatic_recommendation': False, 'requires_memory_diagnostic': size >= 512,
+        'parameters': {
+            'task': 'text-to-image', 'width': size, 'height': size,
+            'frames': 1, 'steps': steps, 'threads': 4, 'cfg_scale': 7,
+            'sampler': 'euler', 'output_format': 'png',
+        },
+    }
+
+
+IMAGE_PRESETS = {
+    'diagnostico': _image_preset('Diagnóstico rápido', 128, 2),
+    'economico': _image_preset('Econômico', 384, 16),
+    'equilibrado': _image_preset('Equilibrado', 512, 20),
+    'qualidade': _image_preset('Qualidade', 512, 32),
 }

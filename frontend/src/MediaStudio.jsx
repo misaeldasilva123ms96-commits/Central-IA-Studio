@@ -53,8 +53,9 @@ export default function MediaStudio({notify,active,choice,onModels}){
  if(!data)return <section className="page" role="status">Abrindo o Studio Multimídia…</section>;
  const compatible=data.models.filter(m=>m.capabilities.includes(tab));
  const model=compatible.find(m=>m.id===modelIds[tab])??compatible[0];
- const video=tab===VIDEO, preset=data.profiles[profile];
- const parameters={...(video?preset.parameters:{width:512,height:512,frames:1,steps:20,threads:4}),cfg_scale:video?preset.parameters.cfg_scale:7,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
+ const video=tab===VIDEO, profiles=tab===IMAGE?data.image_profiles:data.profiles;
+ const preset=profiles[profile]??profiles.equilibrado;
+ const parameters={...preset.parameters,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
  const singlePass=video&&parameters.cfg_scale===1;
  if(singlePass)parameters.negative_prompt='';
  const durationValue=Number(duration);
@@ -68,7 +69,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const recentVideos=assets.filter(asset=>asset.kind==='video').slice(0,4);
  const inst=model?.installation, progress=inst?.progress, installing=data.summary.installing.includes(model?.id);
  function select(mode){
-   setSuggestion('');setDuration(null);setTab(mode);setOptions({});setProfile('teste_rapido');setFormat(mode===IMAGE?'png':'mp4');
+   setSuggestion('');setDuration(null);setTab(mode);setOptions({});setProfile(mode===IMAGE?'equilibrado':'teste_rapido');setFormat(mode===IMAGE?'png':'mp4');
  }
  function setOption(k,v){if(k==='frames')setDuration(null);setOptions(o=>({...o,[k]:v}));}
  function install(extra={}){return act(async()=>{await api('/media/install',{...confirmBody,model_id:model.id,accept_license:true,...extra});setDialog('');});}
@@ -100,11 +101,14 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {inst?.error&&<p role="alert">{inst.error}</p>}
  <div className={video?'media-composer':undefined}>
  <label className="field media-prompt">Descreva {video?'o vídeo':'a imagem'}<textarea ref={promptField} value={prompt} onChange={e=>setPrompt(e.target.value)} rows={video?4:3} placeholder={video?'Descreva a cena, a ação e o movimento da câmera.':undefined}/></label>
- <div className="parameter-grid">{video&&<label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}>{Object.entries(data.profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>}
+ <div className="parameter-grid"><label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}>{Object.entries(profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>
  {video&&<label className="field">Duração desejada (s)<input type="number" min="0.1" step="0.1" value={duration??(parameters.frames/parameters.fps).toFixed(2)} onChange={e=>setDuration(e.target.value)} aria-invalid={!validDuration}/></label>}
  {video&&backendPicker}
  <label className="field">Formato<select value={format} onChange={e=>setFormat(e.target.value)}>{(video?['mp4','gif','webm','frames']:['png','jpg']).map(x=><option key={x}>{x}</option>)}</select></label></div>
  {video&&<p className="media-generation-summary">{parameters.width} × {parameters.height} · {parameters.frames} quadros · {playback} s de reprodução</p>}
+ <p className="media-generation-summary">{!video&&parameters.width+' × '+parameters.height+' · '}{parameters.steps} etapas · CFG {parameters.cfg_scale} · {parameters.sampler??'euler'} · Seed {parameters.seed===-1?'aleatória':parameters.seed}</p>
+ {parameters.steps<=2&&<p className="warning">Diagnóstico rápido para testar o motor. Com tão poucas etapas, a cena pode ficar irreconhecível. Para avaliar a descrição, experimente o perfil Equilibrado.</p>}
+ {video&&profile==='qualidade'&&<p className="warning">O perfil Qualidade exige mais memória e tempo. Não há validação em computadores com 8 GB.</p>}
  {singlePass&&<p className="media-generation-summary">CFG 1 economiza memória e desativa o prompt negativo. A cena pode seguir menos fielmente a descrição.</p>}
  {video&&!validDuration&&<p role="alert">Informe uma duração válida para o FPS selecionado.</p>}
  {video&&duration!==null&&validDuration&&parameters.frames>preset.parameters.frames&&<p className="warning">Mais quadros aumentam o tempo de geração e o uso de memória.</p>}
@@ -137,7 +141,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {!finished.includes(j.status)&&<button onClick={()=>act(()=>api('/media/jobs/'+j.id+'/cancel',confirmBody))}>Cancelar tarefa</button>}{assets.filter(a=>a.job===j.id).map(a=><button key={a.id} onClick={()=>setView(a)}>Visualizar resultado</button>)}</div></div>)}</section>}
  {dialog==='install'&&model&&<Dialog className="media-dialog" title="Autorizar instalação" onClose={()=>setDialog('')}><p>{model.name} · {bytes(model.total_bytes)} de modelos, além dos componentes de execução que estiverem ausentes.</p>{model.components.map(c=><p key={c.role}><a href={c.url} target="_blank" rel="noreferrer">{c.filename}</a><br/><small>{c.license}</small></p>)}<button className="primary" disabled={busy} onClick={()=>install()}>Aceitar licenças e instalar</button></Dialog>}
  {dialog==='remove'&&<Dialog className="media-dialog" title="Desinstalar modelo" onClose={()=>setDialog('')}><p>Excluir os componentes baixados pelo Studio e remover o registro deste modelo? Arquivos importados ficam no disco.</p><button disabled={busy} onClick={()=>act(async()=>{await api('/media/models/'+model.id,confirmBody,'DELETE');setDialog('');})}>Desinstalar modelo</button></Dialog>}
- {dialog==='generate'&&<Dialog className="media-dialog" title="Iniciar geração experimental" onClose={()=>setDialog('')}><p>{model.name} · {parameters.width} × {parameters.height}{video&&' · '+playback+' s de reprodução'}</p>{needsCpuPermission&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Autorizar geração na CPU deste computador</label>}<button className="primary" disabled={busy||(needsCpuPermission&&!fallback)} onClick={()=>act(async()=>{await api('/media/jobs',{...confirmBody,model_id:model.id,parameters,experimental:true,unload_text:unload});setDialog('');})}>Iniciar geração</button></Dialog>}
+ {dialog==='generate'&&<Dialog className="media-dialog" title="Iniciar geração experimental" onClose={()=>setDialog('')}><p>{model.name} · {parameters.width} × {parameters.height}{video&&' · '+playback+' s de reprodução'} · {parameters.steps} etapas · CFG {parameters.cfg_scale}</p>{needsCpuPermission&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Autorizar geração na CPU deste computador</label>}<button className="primary" disabled={busy||(needsCpuPermission&&!fallback)} onClick={()=>act(async()=>{await api('/media/jobs',{...confirmBody,model_id:model.id,parameters,experimental:true,unload_text:unload});setDialog('');})}>Iniciar geração</button></Dialog>}
  {dialog==='setup'&&<Dialog className="media-dialog" title="Gerenciar modelo e armazenamento" onClose={()=>setDialog('')}><div className="actions">
  {model&&<button onClick={()=>{setDialog('');setPicker('import');}}>Importar pasta</button>}
  {model?.installed&&!installing&&<><button onClick={()=>install({verify_only:true})}>Verificar arquivos</button><button onClick={()=>setDialog('remove')}>Desinstalar</button></>}</div>{[['models_directory','Modelos'],['outputs_directory','Resultados']].map(([k,label])=><p key={k}>{label} · {data.config[k]} <button onClick={()=>{setDialog('');setPicker(k);}}>Escolher pasta de {label.toLowerCase()}</button></p>)}<p>{data.hardware.cpu} · RAM disponível · {bytes(data.hardware.ram_available)}</p>
