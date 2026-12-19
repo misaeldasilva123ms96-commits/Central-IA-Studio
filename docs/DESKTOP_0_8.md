@@ -33,7 +33,7 @@ com WebView2 e .NET Framework 4.8. O Setup do Studio requer assinatura própria
 para comprovar editor. A assinatura Microsoft cobre apenas o redistribuível.
 
 O atalho abre CentralDesktop.exe. A janela inicia o serviço oculto com
---desktop --no-browser, obtém a porta pelo stdout e hospeda a interface React
+--desktop --no-browser, obtém a porta e um segredo de sessão pelo pipe privado e hospeda a interface React
 na origem 127.0.0.1. A janela permite navegação interna na mesma origem.
 Links externos HTTP e HTTPS acionados pelo usuário abrem no navegador padrão.
 A janela usa %LOCALAPPDATA%\CentralIAStudio-WebView2 para dados do navegador.
@@ -56,7 +56,7 @@ A versão de PyYAML nos testes do motor foi alinhada à do aplicativo.
 A nova consulta pip-audit local e npm audit --omit=dev retornaram zero
 avisos conhecidos. Esse escopo exclui binários nativos e ferramentas de terceiros.
 
-O CI mantém ONEFILE e ONEDIR como entradas internas para validar migração,
+O CI mantém ONEFILE e ONEDIR disponíveis como artefatos durante a homologação para validar migração,
 paridade e recursos. O artefato de aplicação é CentralIAStudio-Setup-0.8.0-x64,
 com EXE, SHA256SUMS.txt e desktop-report.json. Fontes, motor de desenvolvimento
 e evidências são artefatos técnicos. A etapa de prévia anexa apenas ao rascunho
@@ -84,3 +84,54 @@ A fixture MCP passou a registrar o middleware pelo método add_middleware.
 Após a correção, pytest passou em 244 testes com um aviso do TestClient.
 pip check, pip-audit do ambiente e npm audit --omit=dev do frontend não
 indicaram problemas. Isso não certifica os binários nem substitui antivírus.
+
+## Instalação experimental após a auditoria do PR #13
+
+A [auditoria](AUDITORIA_13.md) descreve a primeira versão experimental.
+O instalador posterior inclui Qwen2.5 0.5B Instruct Q4_K_M, distribuído pela
+equipe Qwen sob Apache 2.0 na revisão 9217f5db79a29953eb74d5343926648285ec7e67.
+O arquivo de 491.400.032 bytes aumenta o pacote. A distribuição básica exige
+esse custo para iniciar o chat sem rede. A pasta starter pertence à instalação.
+O Studio valida o hash antes do carregamento automático e usa duas threads
+por padrão. Não guarde modelos pessoais nessa pasta.
+
+1. No GitHub Actions, abra o artefato Desktop do SHA desejado. Extraia o ZIP e
+   compare o resultado de Get-FileHash no PowerShell com o SHA-256 do EXE.
+   Isso verifica integridade. O instalador ainda não tem assinatura do editor.
+   Respeite bloqueios do Windows ou do navegador.
+2. Execute o Setup como usuário comum, escolha a pasta do programa no SSD e,
+   se desejar, o atalho. Abra pelo menu Iniciar. Em um perfil novo, aguarde o
+   motor ficar conectado. Pergunte qual é a capital da França. Confirme se a
+   resposta aparece aos poucos e persiste depois de reabrir.
+3. Perfis existentes mantêm suas configurações. Para usar o modelo incluído,
+   adicione a pasta starter à biblioteca e selecione o GGUF em Modelos.
+   Adicione pastas do HD para modelos pessoais. Imagem e vídeo exigem pesos
+   separados, disponíveis pela biblioteca após consentimento.
+
+## Atualização manual e recuperação
+
+Em Configurações, consulte GitHub Releases sob demanda. O canal experimental
+inclui pré-lançamentos com tag numérica. A busca lê até 100 entradas e descarta
+versões iguais ou anteriores e assets com nomes inesperados. Os metadados não
+autorizam a execução. Instalação automática, assinatura do editor e rollback
+atômico permanecem pendentes. Não use o hash como prova de autoria.
+
+Antes de uma intervenção, encerre o Studio e seus motores. Copie o diretório
+de dados inteiro, incluindo arquivos SQLite auxiliares, para uma pasta nova
+e guarde os arquivos externos separadamente. Confira a cópia com PRAGMA
+integrity_check. Para reparar arquivos do programa, execute o mesmo Setup
+verificado no diretório original. Para recuperar uma base, siga
+[Migração](MIGRACAO_DE_DADOS.md) em um destino vazio. Nunca restaure sobre
+uma base ativa. Não use uma versão antiga com esquema mais novo.
+
+## Segurança e evidência
+
+A janela WinForms existente usa WebView2 em modo privado. Um segredo aleatório
+de 256 bits por sessão protege inclusive leituras. O cookie é HttpOnly e
+SameSite Strict. O cabeçalho de mutação continua obrigatório. O escopo não
+abrange o modo navegador legado nem o protocolo próprio do motor. O teste de
+rede restringe o Setup, a janela, o servidor e o motor CPU por programa no
+firewall do runner. Isso não equivale a uma máquina desconectada sem ferramentas.
+O inventário CycloneDX cobre arquivos e hashes, não todas as dependências
+transitivas de cada binário. Os tempos em performance.json contam até o React,
+com o motor carregando. inference.json mede separadamente até o motor responder.

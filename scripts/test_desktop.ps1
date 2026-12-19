@@ -13,6 +13,11 @@ function Invoke-DesktopTestProcess($File, $Arguments) {
         throw "Falha em $File com código $($process.ExitCode)"
     }
 }
+$rules = @()
+try {
+foreach ($program in @((Resolve-Path $setup).Path, "$install\CentralDesktop.exe", "$install\CentralIAStudio.exe", "$install\_internal\engine\central-engine-nocuda.exe")) {
+    $rules += New-NetFirewallRule -DisplayName "Central Desktop CI $([guid]::NewGuid())" -Direction Outbound -Action Block -Program $program -RemoteAddress Internet -ErrorAction Stop
+}
 foreach ($attempt in 1,2) {
     $log = Join-Path $PWD "work/install-$attempt.log"
     Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=`"$log`""
@@ -39,3 +44,6 @@ $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
     ConvertTo-Json | Set-Content work/desktop-output/desktop-report.json
 python scripts/desktop_evidence.py finalize
 if ($LASTEXITCODE) { throw 'Falha ao verificar os relatórios' }
+} finally {
+    foreach ($rule in $rules) { Remove-NetFirewallRule -Name $rule.Name -ErrorAction Stop }
+}
