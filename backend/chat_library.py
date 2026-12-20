@@ -17,11 +17,14 @@ CODER = _component('chat', 'Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF',
 
 def advice(hardware, available):
     cores = hardware.get('cpu_physical') or hardware.get('cpu_logical') or 1
-    gpu = any(d.get('backend') in ('cuda','vulkan') for d in hardware.get('devices', []))
+    devices = hardware.get('devices', [])
+    adapters = hardware.get('gpus') or []
+    gpu = bool(adapters) or any(d.get('backend') in ('cuda','vulkan') for d in devices)
+    dedicated = max((int(g.get('dedicated_bytes') or 0) for g in adapters), default=0)
     # Shared GPU memory is not additional RAM. Use CPU measurements as the floor.
-    reserve = 3072 if gpu and not hardware.get('vram_total') else 2816
+    reserve = 3072 if gpu and dedicated < 2*1024**3 else 2816
     ok = cores >= 2 and hardware.get('ram_total',0) >= 7*1024**3 and available >= reserve*1024**2
-    return dict(recommended=ok, cores=cores, gpu=gpu, free_mib=available//1024**2,
+    return dict(recommended=ok, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
                 required_mib=reserve, size=CODER['size'])
 
 
@@ -45,7 +48,7 @@ class ChatLibrary:
             if m['size']==CODER['size'] and verify_file(Path(m['path']), CODER):
                 return m['path']
 
-    def install(self, folders, client):
+    def install(self, folders, client, verify_only=False):
         if not self.busy.acquire(False):
             raise HTTPException(409,'Download em andamento.')
         try:
@@ -54,6 +57,8 @@ class ChatLibrary:
             existing = self.match(self.scan(folders)['models'])
             if existing:
                 return dict(path=existing, reused=True)
+            if verify_only:
+                raise ValueError('O GGUF local não corresponde ao SHA-256 oficial. O arquivo foi preservado.')
             target = component_target(self.root, CODER)
             if target.exists():
                 raise ValueError('Arquivo local divergente. Preserve-o e confira a biblioteca.')
@@ -76,12 +81,12 @@ def mount(app, library, folders, media):
         return {'ok':True}
 
     @app.post('/api/chat-model/install')
-    def install(confirmed: bool=False):
+    def install(confirmed: bool=False, verify_only: bool=False):
         if not confirmed:
             raise ValueError('Confirme a licença Apache 2.0 e o download.')
         try:
             with httpx.Client(timeout=60,follow_redirects=False) as client:
-                return library.install(folders(), client)
+                return library.install(folders(), client, verify_only)
         except DownloadCancelled:
             raise ValueError('Download interrompido. Tente novamente para retomar.') from None
         except (httpx.HTTPError,OSError):

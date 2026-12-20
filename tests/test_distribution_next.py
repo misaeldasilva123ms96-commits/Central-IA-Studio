@@ -24,6 +24,9 @@ def test_chat_download_allowlist_hash_and_reuse(tmp_path,monkeypatch):
         requests.append(req)
         return httpx.Response(200,stream=httpx.ByteStream(data))
     with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        with pytest.raises(ValueError):
+            lib.install([],client,verify_only=True)
+        assert not requests
         installed=lib.install([],client)
         assert not installed['reused']
         assert lib.install([],client)['reused']
@@ -53,6 +56,8 @@ def test_recommendations_and_budget():
     assert chat.advice(hw,3000*MIB)['recommended']
     assert not chat.advice(dict(hw,devices=[{'backend':'vulkan'}]),3000*MIB)['recommended']
     assert not chat.advice(dict(hw,cpu_physical=1),4000*MIB)['recommended']
+    assert not chat.advice(dict(hw,gpus=[{'dedicated_bytes':128*MIB}]),3000*MIB)['recommended']
+    assert chat.advice(dict(hw,gpus=[{'dedicated_bytes':4096*MIB}]),3000*MIB)['recommended']
     for tier,preset in [(8,'amostra'),(16,'teste_rapido'),(32,'equilibrado')]:
         assert budget(tier*1024*MIB,6000*MIB)['preset']==preset
     assert not budget(8000*MIB,3400*MIB,256,256,5)['sufficient']
@@ -78,3 +83,52 @@ def test_reject_wrong_key_and_revocation(tmp_path,monkeypatch):
     monkeypatch.setattr(bundle,'REVOKED',(hashlib.sha256(pub).hexdigest(),))
     with pytest.raises(ValueError):
         bundle.authenticated(raw,sig,pub,*args)
+
+
+@pytest.mark.parametrize('external,expected', [(True,[]),(False,['stop','execute','resume'])])
+def test_queue_respects_ownership_and_restores_after_error(tmp_path,monkeypatch,external,expected):
+    import asyncio
+    from types import SimpleNamespace
+    from backend.domain import Profile
+    from backend.media_service import MediaService
+    from backend.storage import Store
+
+    events=[]
+    model=tmp_path/'local.gguf'
+    model.write_bytes(b'fixture')
+    profile=Profile(threads=2,context=1024).model_dump()
+
+    class Engine:
+        async def status(self):
+            active='stop' not in events
+            return dict(connected=active,owned=active and not external,model='test',
+                        active_path=str(model),launch_profile=profile)
+        def stop(self):
+            events.append('stop')
+        def start(self,path,options):
+            assert path==str(model) and options.model_dump()==profile
+            events.append('resume')
+
+    async def exercise():
+        engine=Engine()
+        engine.generation_lock=asyncio.Lock()
+        engine.lifecycle_lock=asyncio.Lock()
+        svc=MediaService(Store(tmp_path/'session'),engine)
+        monkeypatch.setattr(svc,'probe_available',lambda:None)
+        monkeypatch.setattr('backend.media_service.psutil.virtual_memory',
+                            lambda:SimpleNamespace(total=8*1024**3,available=4096*MIB))
+        def generate(*args):
+            events.append('execute')
+            raise ValueError('interrupted')
+        monkeypatch.setattr(svc,'_execute',generate)
+        await svc.start()
+        try:
+            job=svc.db.create_job('wan',dict(task='text-to-video'),tmp_path,dict(auto_memory=True))
+            svc.wake.set()
+            for _ in range(200):
+                if svc.db.job(job['id'])['status']=='failed' and not svc.active:break
+                await asyncio.sleep(.02)
+            else:pytest.fail('job did not exit')
+            assert events==expected
+        finally:await svc.close()
+    asyncio.run(exercise())

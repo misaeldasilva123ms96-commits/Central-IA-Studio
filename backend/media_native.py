@@ -158,7 +158,10 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None,
                 for child in processes:
                     try:rss+=child.memory_info().rss
                     except psutil.NoSuchProcess:pass
-                if on_metrics and psutil.virtual_memory().available < 512 * 1024**2:
+                if on_metrics:
+                    available=psutil.virtual_memory().available
+                    state['minimum_available_bytes']=min(available,state.get('minimum_available_bytes',available))
+                if on_metrics and available < 768 * 1024**2:
                     state['low_memory'] = True
                     _stop_tree(process,job)
                     return

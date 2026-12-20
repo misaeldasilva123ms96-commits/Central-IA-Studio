@@ -88,6 +88,7 @@ def test_sd15_manifest_has_pinned_source_and_separate_image_capability():
 @pytest.mark.parametrize('model_id,task,mode,frames,fmt,kind,ram_failure', [
     ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video', False),
     ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video', True),
+    ('wan21-t2v-1.3b-q4', 'text-to-video', 'vid_gen', 5, 'gif', 'video', 'preflight'),
     ('sd15-q4', 'text-to-image', 'img_gen', 1, 'png', 'image', False),
 ])
 def test_installed_package_runs_the_real_service_command_builder(
@@ -117,6 +118,10 @@ def test_installed_package_runs_the_real_service_command_builder(
     from types import SimpleNamespace
     monkeypatch.setattr(media_service.psutil, 'virtual_memory',
                         lambda: SimpleNamespace(total=16*1024**3, available=8*1024**3))
+    if ram_failure=='preflight':
+        monkeypatch.setattr(media_service.psutil, 'virtual_memory',
+                            lambda: SimpleNamespace(total=8*1024**3, available=3*1024**3))
+        monkeypatch.setattr(media_service,'verify_file',lambda *_:pytest.fail('unexpected weight read'))
     run_commands = []
 
     def native_fixture(command, folder, line, *, cancelled, on_metrics):
@@ -188,6 +193,11 @@ def test_installed_package_runs_the_real_service_command_builder(
             if monotonic() >= deadline:
                 pytest.fail(f"Multimedia job did not finish: {job}")
             sleep(0.05)
+        if ram_failure=='preflight':
+            assert not run_commands and job['status']=='failed'
+            assert job['runtime']['memory_plan']['available_mib']==3072
+            assert 'Estimativa' in job['error']
+            return
         assert len(run_commands) == 1
         if ram_failure:
             assert job['status'] == 'failed'

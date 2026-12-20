@@ -320,6 +320,15 @@ class MediaService:
             except Exception:
                 self.db.log(jid,'A sessão foi mantida. Retome o modelo na biblioteca.')
 
+    def _check_memory(self,job,p):
+        ram=psutil.virtual_memory()
+        self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
+        plan=budget(ram.total,ram.available,p.width,p.height,p.frames)
+        if p.task=='text-to-video' and not plan['sufficient']:
+            self.db.change_job(job['id'],runtime=dict(job['runtime'],memory_plan=plan))
+            raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
+        return plan
+
     def _execute(self,job,event):
         stopped=lambda:event.is_set() or self.closing.is_set()
         config=self.config();p=MediaParameters(**job['parameters'])
@@ -367,6 +376,9 @@ class MediaService:
             else:
                 model=get_model(job['model_id']);package=self.db.package(job['model_id'])
                 if not package:raise ValueError('Modelo não instalado')
+                # Avoid reading multi-GiB weights on a machine already under pressure.
+                # The second check just before launch handles concurrent changes.
+                self._check_memory(job,p)
                 for component in model['components']:
                     if stopped():raise DownloadCancelled()
                     path=Path(package['paths'][component['role']])
@@ -382,12 +394,7 @@ class MediaService:
                 observed=self.probes.get(selected)
                 if not observed or observed['executable']!=str(engine):observed=probe_engine(engine)
                 if p.seed==-1:p.seed=secrets.randbelow(2**31)
-                ram=psutil.virtual_memory();self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
-                if p.task=='text-to-video' and ram.available<=1024**3:
-                    raise ValueError('Há 1 GiB de RAM livre ou menos para o vídeo. Feche aplicativos e tente novamente.')
-                plan=budget(ram.total,ram.available,p.width,p.height,p.frames)
-                if p.task=='text-to-video' and not plan['sufficient']:
-                    raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
+                plan=self._check_memory(job,p)
                 command=build_command(str(engine),model,package['paths'],p,observed['capabilities'])
                 if p.task=='text-to-video' and plan['sequential']:
                     options=observed['capabilities'].get('options',[])
@@ -395,7 +402,7 @@ class MediaService:
                         command.append('--disable-prefetch')
                     if 'conditioning-cache-size' in options:
                         command.extend(['--conditioning-cache-size','0'])
-                    self.db.log(job['id'],'Memória limitada. Reutilização de buffers pelo motor e pré-busca reduzida conforme suporte.')
+                    self.db.log(job['id'],'Memória limitada. Pré-busca e cache de condicionamento reduzidos quando disponíveis.')
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
                                    seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),memory_plan=plan,hardware=self.hardware,engine_sha256=observed['sha256']))
@@ -418,7 +425,7 @@ class MediaService:
                 native_result.update(timings,peak_vram_bytes=peak_vram[0])
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if native_result.get('low_memory'):
-                    raise ValueError('Geração interrompida para proteger o sistema. RAM disponível abaixo de 512 MiB. Feche aplicativos e descarregue o modelo de texto.')
+                    raise ValueError('Geração interrompida para proteger o sistema. RAM disponível abaixo de 768 MiB. Feche aplicativos e descarregue o modelo de texto.')
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
                     if capacity_failure:raise ValueError(ram_capacity_message(capacity_failure))

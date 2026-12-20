@@ -224,7 +224,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: CentralIAStudio-Setup-0.8.1-x64
+          name: CentralIAStudio-Setup-0.8.2-x64
           path: work/desktop-output/
           if-no-files-found: error
           retention-days: 30
