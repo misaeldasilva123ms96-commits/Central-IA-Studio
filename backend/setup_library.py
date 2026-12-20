@@ -154,6 +154,11 @@ def prepare(media, root, packages, paused, emit):
 
 
 def main():
+    # WinForms sends UTF-8 regardless of the console code page. A frozen
+    # interpreter can ignore PYTHONIOENCODING during bootstrap.
+    sys.stdin.reconfigure(encoding="utf-8", errors="strict")
+    sys.stdout.reconfigure(encoding="utf-8", errors="strict")
+
     def emit(percent, label):
         print(f"{percent}|{label}", flush=True)
 

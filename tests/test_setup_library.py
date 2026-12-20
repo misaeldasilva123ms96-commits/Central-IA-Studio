@@ -58,3 +58,27 @@ def test_reuse_pause_and_integrity(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="inválido"):
         wizard.select_components(media, tmp_path, [model])
     assert target.read_bytes() == b"corrupt"
+
+
+def test_installer_protocol_uses_utf8_even_with_legacy_console(tmp_path):
+    import json
+    import os
+    import sqlite3
+    import subprocess
+    import sys
+
+    root = tmp_path / "Modelos de geração"
+    data = tmp_path / "teste"
+    result = subprocess.run(
+        [sys.executable, "run.py", "--setup-library"],
+        input=f"{root}\n\n".encode("utf-8"),
+        capture_output=True,
+        env=dict(os.environ, CENTRAL_DATA_DIR=str(data), PYTHONIOENCODING="cp1252"),
+        timeout=30,
+    )
+    assert result.returncode == 0
+    assert "espaço" in result.stdout.decode("utf-8")
+    with sqlite3.connect(data / "central.sqlite3") as db:
+        saved = db.execute("SELECT value FROM settings WHERE key='starter_library'").fetchone()
+    assert Path(json.loads(saved[0])) == root.resolve()
+    assert root.is_dir()
