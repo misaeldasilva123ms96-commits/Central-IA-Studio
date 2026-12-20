@@ -98,7 +98,7 @@ def run_window(install, attempt, folder):
     samples, events, observed = [], {}, set()
     while child.poll() is None:
         elapsed = time.monotonic() - start
-        if elapsed > 240:
+        if elapsed > 300:
             child.kill()
             child.wait()
             raise TimeoutError('Tempo esgotado no teste da janela')

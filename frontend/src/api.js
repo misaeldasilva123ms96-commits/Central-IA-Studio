@@ -16,7 +16,11 @@ export function download(name, value, type='application/json'){const a=document.
 export const bytes=n=>n==null?'Não disponível':(n/1024**3).toFixed(2)+' GB';
 
 export async function uploadFile(file){
- const res=await fetch('/api/attachments?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Central-Token':token},body:file});
+ // Send bounded bytes directly. WebView2 may defer reading file-backed blobs
+ // until after React clears the file input.
+ if(!file.size || file.size>8*1024*1024)throw Error('Cada arquivo deve ter entre 1 byte e 8 MiB.');
+ const body=await file.arrayBuffer();
+ const res=await fetch('/api/attachments?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Central-Token':token},body});
  if(!res.ok){const error=await res.json().catch(()=>({detail:res.statusText}));throw Error(error.detail||'Não foi possível anexar o arquivo.');}
  return res.json();
 }

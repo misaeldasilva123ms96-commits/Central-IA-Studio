@@ -70,7 +70,7 @@ internal sealed partial class Studio
         mark("chat");
         await core.ExecuteScriptAsync(Workflow);
         var timer = Stopwatch.StartNew();
-        while (timer.Elapsed.TotalSeconds < 100)
+        while (timer.Elapsed.TotalSeconds < 165)
         {
             var result = await core.ExecuteScriptAsync("window.desktopTest || null");
             if (result != "null")
@@ -149,18 +149,38 @@ internal sealed partial class Studio
             await wait(() => q('.assistant.live .message-answer')?.textContent.trim(), 15000);
             await click('.stop-button');
             await wait(() => q(done)?.textContent.includes('interrompida'));
-            stage = 'attachments';
+            stage = 'attachments: composer';
+            await wait(() => q('.chat-host:not([hidden]) textarea[aria-label=Mensagem]:enabled'));
+            const host = q('.chat-host:not([hidden])');
+            const attachment = selector => host.querySelector('.attachments ' + selector);
+            const uploaded = test => {
+                const failed = attachment('.attachment-error small');
+                if (failed) throw Error(failed.textContent.slice(0,180));
+                return test();
+            };
+            stage = 'attachments: source';
             const transfer = new DataTransfer();
-            const png = await (await fetch('/central-mark.png')).blob();
+            const source = await fetch('/central-mark.png');
+            if (!source.ok) throw Error('PNG ' + source.status);
+            const png = await source.arrayBuffer();
             transfer.items.add(new File([png], 'studio.png', {type:'image/png'}));
             // One-page blank PDF. Exercises parsing and the no-text warning.
             const pdf = Uint8Array.from(atob('JVBERi0xLjMKJeLjz9MKMSAwIG9iago8PAovUHJvZHVjZXIgKHB5cGRmKQo+PgplbmRvYmoKMiAwIG9iago8PAovVHlwZSAvUGFnZXMKL0NvdW50IDEKL0tpZHMgWyA0IDAgUiBdCj4+CmVuZG9iagozIDAgb2JqCjw8Ci9UeXBlIC9DYXRhbG9nCi9QYWdlcyAyIDAgUgo+PgplbmRvYmoKNCAwIG9iago8PAovVHlwZSAvUGFnZQovUmVzb3VyY2VzIDw8Cj4+Ci9NZWRpYUJveCBbIDAuMCAwLjAgMjAwIDIwMCBdCi9QYXJlbnQgMiAwIFIKPj4KZW5kb2JqCnhyZWYKMCA1CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwMDU0IDAwMDAwIG4gCjAwMDAwMDAxMTMgMDAwMDAgbiAKMDAwMDAwMDE2MiAwMDAwMCBuIAp0cmFpbGVyCjw8Ci9TaXplIDUKL1Jvb3QgMyAwIFIKL0luZm8gMSAwIFIKPj4Kc3RhcnR4cmVmCjI1NgolJUVPRgo='), c => c.charCodeAt(0));
             transfer.items.add(new File([pdf], 'teste.pdf', {type:'application/pdf'}));
-            const input = q('.chat-host:not([hidden]) input[type=file]');
+            const input = host.querySelector('input[type=file]');
             input.files = transfer.files;
+            if(input.files.length !== 2) throw Error('FileList');
             input.dispatchEvent(new Event('change',{bubbles:true}));
-            await wait(() => q('.attachment img')?.naturalWidth > 0 &&
-                q('.attachments')?.textContent.includes('PDF sem texto') && !q('.attachment-error'));
+            stage = 'attachments: receive pair';
+            await wait(() => host.querySelectorAll('.attachments .attachment').length === 2);
+            stage = 'attachments: PNG upload';
+            const preview = await wait(() => uploaded(() => attachment('img')), 35000);
+            stage = 'attachments: PNG preview';
+            await preview.decode();
+            if (!preview.naturalWidth) throw Error('zero width');
+            stage = 'attachments: PDF extraction';
+            await wait(() => uploaded(() => host.querySelector('.attachments')?.textContent.includes('PDF sem texto')), 35000);
+            report.previewWidth = preview.naturalWidth;
             stage = 'theme';
             const initial = document.documentElement.dataset.theme;
             await click('.sidebar-account');
@@ -190,6 +210,6 @@ internal sealed partial class Studio
                 'cancel','pngUploadPreview','blankPdfUpload','theme','settingsPanel',
                 'agentFolderPicker','pluginCatalog','skillCatalog','mcpPanel','galleryPanel'];
             window.desktopTest = report;
-        } catch (e) { window.desktopTest = stage + ': ' + e.name; }
+        } catch (e) { window.desktopTest = stage + ': ' + e.name + ' ' + e.message.slice(0,180); }
     })()";
 }
