@@ -1,112 +1,45 @@
-# Atualizações, assinatura e recuperação do Studio 0.8
+# Atualizações Desktop 0.8 e publicação
 
-## O que está disponível
+## Situação
 
-Em Configuração inicial, abra Atualizações do Studio. Selecione o canal estável
-ou inclua versões experimentais. A consulta manual acessa as últimas 100 entradas
-públicas do GitHub Releases do repositório oficial. Só entram versões numéricas
-mais recentes, com o instalador x64 publicado. Notas e tamanho vêm do catálogo
-e servem apenas para consulta. Nenhuma consulta envia a conversa ou o token local.
+O instalador b7e00dd não contém o novo atualizador. A instalação inicial de uma edição com a chave pública oficial será necessária para ingressar no canal integrado. Neste ramo a raiz de confiança continua vazia. Nenhuma credencial de produção foi criada. A compra de certificado, a aprovação de assinatura, o merge e a publicação são decisões separadas do proprietário.
 
-A verificação diária começa desativada. Quando habilitada, o backend verifica
-a agenda a cada minuto enquanto está aberto. O resultado fica disponível ao
-reabrir a tela. Um erro de rede adia a próxima tentativa por uma hora. Desmarcar
-a opção impede novas consultas automáticas. Nenhum modelo ou executável é
-baixado em segundo plano.
+## Uso
 
-**O download integrado permanece bloqueado nesta compilação.** Não foi
-fornecida chave pública oficial autorizada. O código não aceita chaves do
-GitHub, do ambiente ou do perfil. Não foi comprado certificado e nenhum
-binário recebeu assinatura do editor nesta etapa.
+Em Configuração inicial, use Atualizações do Studio. A consulta diária requer consentimento e pode ser desativada. A consulta manual e a agenda verificam até cem releases públicas de misaeldasilva123ms96-commits/Central-IA-Studio. Tags vX.Y.Z precisam ser superiores à versão atual e oferecer o Setup x64 correspondente. O canal estável exclui pré-lançamentos. O experimental inclui ambos. Falhas de rede preservam o uso local. Notas e tamanho do instalador vêm do catálogo. A identidade dos componentes é autenticada por Ed25519.
 
-## Processo após habilitar a chave oficial
+**Lembrar mais tarde** adia o aviso por um dia. **Atualizar agora** consulta a oferta novamente. O Desktop lê desktop.json e desktop.sig, confere canal, repositório, versão, esquema, tamanho e SHA-256. Cada arquivo grande de motor, runtime e modelo inicial tem seu próprio pacote. Arquivos do programa são agrupados. Componentes intactos são copiados localmente para manter a instalação anterior recuperável. Se nenhum componente puder ser reaproveitado, baixa-se o conjunto completo de pacotes. O WebView2 continua gerenciado pelo Windows. Modelos pessoais permanecem externos. O disco precisa acomodar a árvore completa mais o maior ZIP e o backup. O progresso mede bytes dos pacotes necessários. A instalação não continua com uma geração ou tarefa de mídia ativa.
 
-1. Consulte a versão, confira as notas, o canal e o tamanho. Inicie o download
-   explicitamente. O backend consulta novamente o catálogo e recusa mudança
-   de oferta. Busca studio.json e studio.sig por HTTPS na tag escolhida.
-2. O backend verifica a assinatura Ed25519 do conteúdo exato com a chave
-   incorporada ao código. Confere repositório, versão superior à atual,
-   canal, nome, SHA-256 e tamanho. Só aceita redirecionamentos HTTPS do
-   GitHub e dos domínios de ativos previstos. A assinatura prevalece sobre
-   os dados de catálogo. O limite é 2 GiB por arquivo.
-3. O tamanho recebido alimenta a barra de progresso. O aplicativo grava
-   download.part em diretório privado novo do perfil. Só após conferir
-   quantidade, digest e sincronizar o arquivo ele muda o nome para EXE e
-   registra o pacote no SQLite. Uma falha não substitui o programa ou o
-   registro de um pacote previamente concluído. Reinicie o download se
-   interrompido. Restos de uma queda abrupta sem registro são ignorados.
-4. Termine gerações e edições. Selecione **Verificar novamente e criar backup**.
-   A assinatura e o conteúdo em disco são verificados outra vez. O SQLite
-   faz uma cópia consistente com a API de backup em um diretório novo
-   backup-update-* e valida PRAGMA integrity_check. Copie os caminhos
-   exibidos. Use **Encerrar o Studio** e aguarde a saída dos processos.
-   Preserve também a pasta inteira de dados e as bibliotecas externas. O
-   backup SQLite não inclui arquivos soltos, modelos ou projetos.
-5. Confira no PowerShell o arquivo imediatamente antes de executá-lo.
-   Compare o hash com o exibido após a verificação e confira o editor esperado.
-   Interrompa em caso de divergência, assinatura inválida ou alerta de proteção.
+O servidor cria um snapshot SQLite e verifica integrity_check antes de encerrar. A janela inicia StudioUpdate.exe fora do Job Object do backend. O atualizador verifica novamente o manifesto e todos os arquivos, executa --verify-install com dados temporários e reconfere a árvore. Somente então substitui active.txt no mesmo volume e reabre o programa. Uma falha antes da troca conserva a geração anterior. Falha imediata ao criar o processo reverte o ponteiro. A abertura seguinte pelo atalho valida a geração ativa. Uma geração alterada bloqueia a abertura.
+
+## Limites de recuperação
+
+- Não há restauração automática de bancos, projetos ou modelos. A cópia SQLite não contém os arquivos externos. Mantenha backup separado da pasta de dados, galerias e projetos. Consulte [Migração](MIGRACAO_DE_DADOS.md).
+- Falhas tardias após o início do processo real, concorrência com outro processo local, atualizações que mudem o esquema, perda de energia em hardware real e limpeza de gerações antigas ainda exigem homologação. Uma interrupção pode deixar diretórios não utilizados. Não execute arquivos desses diretórios.
+- Se o início falhar, preserve as duas gerações e todos os dados. Use uma instalação autenticada compatível em diretório separado para testar uma cópia dos dados. Não abra um esquema futuro em binário antigo. Não remova a origem.
+- O mecanismo confia no computador e na instalação inicial. Não protege contra um invasor que já possa reescrever o próprio inicializador local ou restaurar um estado antigo de todo o disco.
+- As rotas legadas de preparação do Setup continuam disponíveis para validação. O fluxo Desktop usa os pacotes separados. ONEDIR e ONEFILE seguem com testes independentes.
+
+## Chave Ed25519
+
+1. Somente após autorização, em uma estação controlada e fora da rede, crie um diretório privado em volume criptografado. Instale as dependências verificadas. Execute manualmente o comando abaixo apontando para arquivo novo fora da árvore de fontes. O script solicita uma frase secreta sem eco. Não passe a frase em argumentos, tickets ou variáveis do GitHub.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath $arquivo
-Get-AuthenticodeSignature -LiteralPath $arquivo
+python scripts/provision_update.py --generate-ed25519 $arquivoPrivado
 ```
 
-A execução do Setup é manual. A preparação do pacote é transacional. A
-substituição do programa instalado e a reversão automática dos binários ainda
-não têm essa garantia. Não há proteção contra retenção de uma versão mais
-nova por indisponibilidade do catálogo. Não reutilize uma chave comprometida.
+2. Mantenha o PEM PKCS#8 cifrado e sua cópia de recuperação fora do repositório, em cofres com acesso restrito e frase secreta separada. Teste a restauração em máquina isolada. Revise por segundo canal os 32 bytes públicos em hexadecimal. Incorpore somente esses bytes em PUBLIC_KEY de backend/update_bundle.py com bytes.fromhex. Reconstrua tanto o backend como o atualizador. Teste assinatura inválida e chave desconhecida antes do uso.
+3. Rotação planejada requer nova instalação de confiança para trocar a chave do inicializador permanente. Distribua a nova base com Authenticode verificado e confira o novo fingerprint por canal independente. Para revogar, suspenda a distribuição e o runner, remova credenciais e acrescente o SHA-256 hexadecimal dos bytes públicos à tupla REVOKED. Substitua PUBLIC_KEY e reconstrua. Clientes offline antigos não aprendem a revogação automaticamente. Não use a chave comprometida para recuperar a confiança.
 
-## Recuperação sem perda de dados
+## Preparação de release sem publicação
 
-- Após interrupção de download, reabra a tela. Um pacote concluído aparece
-  se ainda corresponder à base instalada e ao canal. Repita a verificação.
-  Nunca execute arquivos parciais encontrados no diretório de dados.
-- Se a instalação falhar, mantenha a base fechada. Guarde o diretório atual
-  completo e o backup em local separado. Execute o Setup conhecido e
-  autenticado da versão compatível para reparar os arquivos do programa.
-- Para testar a cópia anterior, use um diretório vazio distinto. Com o
-  Studio fechado, passe ao executável compatível o diretório backup-update-*
-  que contém central.sqlite3. Exemplo com PowerShell e variáveis contendo
-  os caminhos completos do executável, da cópia e do destino novo.
+1. Confira licenças e fontes. Atualize de forma consistente frontend/package.json, lockfile, desktop/CentralDesktop.csproj, desktop/setup.iss, scripts/build_desktop.ps1, scripts/test_desktop.ps1 e os nomes de artefatos no workflow. Revise o commit e assine a tag correspondente. A tag por si só não publica nada.
+2. Restrinja o ambiente desktop-signing a tags protegidas e exija revisores independentes. Permita apenas a execução do workflow revisado em um runner Windows descartável e exclusivo central-signing. Nunca dê acesso a código de PR ou forks. Provisione Python 3.12 com dependências, Inno Setup, Windows SDK e o certificado Code Signing do usuário com chave não exportável. O runner deve ser recriado sem segredos após o uso.
+3. Configure localmente STUDIO_SIGNTOOL e STUDIO_ISCC com caminhos absolutos verificados, STUDIO_THUMBPRINT com o certificado aprovado e STUDIO_TIMESTAMP com o endereço HTTPS RFC 3161 da autoridade. STUDIO_KEY_PATH aponta para o PEM externo cifrado. STUDIO_CREDENTIAL_PATH aponta para PSCredential protegida por DPAPI, criada pela conta do runner com Get-Credential e Export-Clixml fora da pasta de trabalho. Não habilite transcrição, debug ou logs de segredos. A senha passa por stdin. Não use essa opção em máquinas compartilhadas.
+4. Execute manualmente windows.yml na tag, escolha channel e habilite prepare_signed. A validação inclui os dois formatos Windows, mídia, instalação e reinstalação. Após aprovação, o trabalho de assinatura verifica o SHA do commit, assina CentralDesktop.exe, CentralIAStudio.exe e StudioUpdate.exe, configura o Inno para assinar o desinstalador e Setup e verifica o carimbo do instalador. Não substitua assinaturas de terceiros. Audite separadamente a autoria dos motores e do utilitário de hardware.
+5. scripts/pack_update.py cria arquivos studio-*.zip e desktop.json. scripts/sign_update.py valida os hashes e gera desktop.sig, studio.json e studio.sig a partir dos bytes finais. Faça a conferência independente do SHA256SUMS.txt e das assinaturas do Setup, unins000.exe instalado, backend, janela e atualizador. Teste o resultado assinado em Windows limpo. Qualquer divergência impede a aprovação.
+6. O artefato desktop-signed é privado ao fluxo de revisão conforme as permissões do repositório. Ele não é uma release. Após autorização explícita futura, confira que o rascunho contém os pacotes, manifestos, assinaturas, fontes correspondentes, notas e Setup. Marque experimental como pré-lançamento. Só depois da revisão publique. Nunca publique pacotes gerados com chaves de teste.
 
-```powershell
-& $executavel --migrate-from $copia --data-dir $destinoNovo
-```
+## Evidências
 
-Confira conversas, anexos, extensões, galeria, referências externas e modelos.
-Recupere também os arquivos soltos a partir da cópia da pasta completa.
-Mantenha a origem e a base mais nova intactas. Não mescle perfis, não abra
-um esquema novo em uma versão incompatível e não reverta automaticamente
-projetos ou dados do usuário. Consulte [Migração](MIGRACAO_DE_DADOS.md).
-
-## Operação de assinatura reservada à equipe autorizada
-
-- Após autorização, incorporar em PUBLIC_KEY de backend/release_check.py
-  os 32 bytes da chave pública Ed25519 conferida por canal independente.
-  A chave privada nunca deve entrar no repositório, pacote ou logs.
-- scripts/sign_windows.ps1 aceita File, SignTool, Thumbprint e TimestampUrl.
-  Em estação de assinatura autorizada, use o SignTool assinado da Microsoft
-  e certificado confiável com chave no repositório pessoal. Assine os
-  executáveis antes do empacotamento, faça o Inno usar um SignTool configurado
-  para SignedUninstaller e assine o Setup final. O script isolado não altera o
-  workflow nem habilita SignedUninstaller automaticamente. O thumbprint
-  seleciona o certificado. O arquivo e o carimbo usam SHA-256.
-- Recalcule os inventários e hashes dos arquivos finais e repita a validação
-  dos pacotes assinados. Execute scripts/sign_update.py com os argumentos
-  Setup final, caminho da chave PEM Ed25519 criptografada fora do projeto e
-  canal stable ou experimental. A senha é lida sem eco. O script verifica
-  a chave pública, grava studio.json e sua assinatura Base64 em studio.sig
-  ao lado do Setup, sem sobrescrever ou publicar arquivos.
-- Distribuir os três arquivos juntos somente após aprovação. A assinatura
-  Ed25519 do manifesto não substitui Authenticode e não garante reputação.
-  Esta PR não publica releases.
-
-## Evidências desta etapa
-
-A suíte tests/test_release_check.py inclui seleção de canal, preferência
-persistida, agenda diária, bloqueio sem chave, assinatura, versão, corrupção,
-interrupção, redirecionamento recusado, revalidação em disco e cópia SQLite.
-A chave efêmera e os bytes sintéticos existem apenas nos testes isolados do
-protocolo. As consultas reais aos dois canais não encontraram Setup mais
-recente que 0.8.0. Falta validar assinatura de produção, substituição de
-binários e recuperação entre duas versões autorizadas no Windows limpo.
+tests/test_release_check.py e tests/test_update_bundle.py cobrem corrupção, interrupção, downgrade, caminhos inválidos, canal, assinatura, falta de disco, arquivos bloqueados, troca de ponteiro e fallback integral. Em laboratório no Windows, duas compilações instrumentadas do Studio (0.8.1 e 0.8.2) usaram um catálogo local simulado com assinatura Ed25519 efêmera. O clique na janela baixou apenas studio-app.zip, criou o snapshot, encerrou o serviço, verificou o chat em perfil descartável e reabriu a versão nova. As tabelas de conversas, mensagens, extensões, MCP e galeria permaneceram iguais. O primeiro ensaio revelou que o modelo inicial não reconectava após a mudança de pasta. A correção limita a migração aos perfis padrão intactos. Resta o ensaio com GitHub Releases real e assinaturas de produção.

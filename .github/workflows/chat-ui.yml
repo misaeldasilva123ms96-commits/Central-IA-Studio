@@ -1,7 +1,7 @@
 name: Regressao de chat e layout
 on:
   push:
-    branches: [main, feat/desktop-0.8]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:

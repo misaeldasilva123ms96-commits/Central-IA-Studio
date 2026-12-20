@@ -1,6 +1,7 @@
 """Offline defaults for a new desktop profile. Never execute a saved command."""
 import hashlib
 import socket
+from pathlib import Path
 
 from .domain import Profile, Settings
 from .runtime import executable_directory
@@ -38,9 +39,21 @@ def start_default(engine, fresh):
             return
         # Retry on next launch if the first installation needs a repair.
         store.put(KEY, {'pending': True})
-    elif (not isinstance(saved, dict) or saved != previous or saved.get('executable')
-          or saved.get('folders') != folders):
+    elif not isinstance(saved, dict) or saved != previous or saved.get('executable'):
         return
+    elif saved.get('folders') != folders:
+        # Only relocate an untouched bundled starter from the same installation.
+        current = executable_directory()
+        old = saved.get('folders')
+        if (current.name != 'app' or current.parent.parent.name != 'versions'
+                or not isinstance(old, list) or not old or old[1:] != folders[1:]
+                or not isinstance(old[0], str)):
+            return
+        base = current.parents[2]
+        prior = Path(old[0])
+        if prior != base/'starter' and not (prior.name == 'starter' and
+                prior.parent.name == 'app' and prior.parent.parent.parent == base/'versions'):
+            return
 
     model = verify_starter()
     with socket.socket() as probe:

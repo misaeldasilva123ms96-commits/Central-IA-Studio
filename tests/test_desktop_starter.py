@@ -7,6 +7,24 @@ from backend.engine import Engine
 from backend.storage import Store
 
 
+def test_generation_relocates_only_the_unchanged_starter(tmp_path, monkeypatch):
+    root = tmp_path/'versions'/'gen-next'/'app'
+    monkeypatch.setattr(starter, 'executable_directory', lambda: root)
+    monkeypatch.setattr(starter, 'verify_starter', starter.starter_path)
+    engine = Engine(Store(tmp_path/'profile'))
+    launches = []
+    monkeypatch.setattr(engine, 'start', lambda p, _: launches.append(p))
+    saved = dict(folders=[str(tmp_path/'starter')], executable='')
+    engine.store.put(starter.KEY, saved)
+    engine.store.put('settings', dict(saved, folders=[str(tmp_path/'personal')]))
+    starter.start_default(engine, False)
+    assert launches == []
+    engine.store.put('settings', saved)
+    starter.start_default(engine, False)
+    assert launches == [str(root/'starter'/starter.FILENAME)]
+    assert engine.store.get('settings')['folders'] == [str(root/'starter')]
+
+
 def test_starter_only_initializes_new_desktop_profiles(tmp_path, monkeypatch):
     monkeypatch.setattr(starter, 'executable_directory', lambda: tmp_path)
     engine = Engine(Store(tmp_path / 'data'))

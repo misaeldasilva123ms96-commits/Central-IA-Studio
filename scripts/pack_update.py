@@ -18,10 +18,11 @@ def pack(root, target, channel):
         if not path.is_file():
             continue
         name = safe(path.relative_to(root).as_posix())
+        info = describe(path)
         group = 'app'
         if name.startswith(('starter/', 'engine/', '_internal/media/', 'runtimes/')):
-            group = 'component-'+describe(path)['sha256'] if path.stat().st_size >= 1024**2 else 'support'
-        groups.setdefault(group, {})[name] = describe(path)
+            group = 'component-'+info['sha256'] if info['size'] >= 1024**2 else 'support'
+        groups.setdefault(group, {})[name] = info
     parts = []
     for group, files in groups.items():
         archive = target/('studio-'+group+'.zip')

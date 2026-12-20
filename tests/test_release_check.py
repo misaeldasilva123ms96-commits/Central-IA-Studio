@@ -145,3 +145,21 @@ def test_daily_check_uses_saved_channel_without_downloading(tmp_path, monkeypatc
         pass
     assert channels == ['experimental']
     assert not store.get('updates.prepared')
+
+
+def test_reminder_survives_port_and_profile_changes(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates, 'build_info', lambda: {'version': '0.8.0'})
+    with TestClient(create_app(tmp_path)) as client:
+        headers = {'X-Central-Token': client.get('/api/bootstrap').json()['token']}
+        assert client.post('/api/updates/dismiss?tag=v0.8.1').status_code == 403
+        assert client.post('/api/updates/dismiss?tag=v0.8.1', headers=headers).is_success
+    store = Store(tmp_path)
+    store.put('updates.target', 'v0.8.0')
+    with TestClient(create_app(tmp_path)) as client:
+        state = client.get('/api/updates/status').json()
+        assert state['deferred']['tag'] == 'v0.8.1'
+        assert state['deferred']['until'] > updates.time.time() + 86000
+        assert state['completed'] == '0.8.0'
+        headers = {'X-Central-Token': client.get('/api/bootstrap').json()['token']}
+        assert client.post('/api/updates/dismiss?tag=v0.8.0', headers=headers).is_success
+        assert client.get('/api/updates/status').json()['completed'] is None

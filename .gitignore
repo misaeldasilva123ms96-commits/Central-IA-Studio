@@ -21,3 +21,5 @@ BUILD_REPORT.json
 TEST_RESULTS.json
 
 DISTRIBUTIONS.json
+/desktop/bin/
+/desktop/obj/

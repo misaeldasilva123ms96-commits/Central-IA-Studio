@@ -9,11 +9,12 @@ export function UpdateNotice(){
    try{
     const data=await api('/updates/status');
     if(!active || !data.desktop)return;
-    if(data.completed && !localStorage.getItem('updated-'+data.completed)){
+    if(data.completed){
      setOffer({completed:data.completed});return;
     }
     const tag=data.last?.update?.tag;
-    if(data.preferences.automatic && tag && Number(localStorage.getItem('later-'+tag))<Date.now())setOffer(data);
+    const later=data.deferred?.tag===tag && data.deferred.until*1000>Date.now();
+    if(data.preferences.automatic && tag && !later)setOffer(data);
     else setOffer(null);
    }catch{/* A janela continua disponível offline. */}
   }
@@ -22,8 +23,8 @@ export function UpdateNotice(){
  },[]);
  if(!offer)return null;
  const close=()=>{
-  if(offer.completed)localStorage.setItem('updated-'+offer.completed,'1');
-  else localStorage.setItem('later-'+offer.last.update.tag,String(Date.now()+86400000));
+  const tag=offer.completed?'v'+offer.completed:offer.last.update.tag;
+  api('/updates/dismiss?tag='+encodeURIComponent(tag),{}).catch(()=>{});
   setOffer(null);
  };
  return <aside style={{position:'fixed',right:18,bottom:18,zIndex:1000,width:'min(400px,92vw)',maxHeight:'80vh',overflow:'auto',background:'#202426',padding:16,border:'1px solid #52605d',borderRadius:14}} aria-live="polite">
@@ -62,6 +63,12 @@ export default function Updates(){
  const [data,setData]=useState(null),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{api('/updates/status').then(d=>{setData(d);setResult(d.last);}).catch(e=>setError(e.message));},[]);
  const prefs=data?.preferences;
+ async function runDismiss(tag){
+  try{
+   await api('/updates/dismiss?tag='+encodeURIComponent(tag),{});
+   setResult(null);
+  }catch(e){setError(e.message);}
+ }
  async function run(changes){
   setBusy(true);setError('');setResult(null);
   try{
@@ -85,6 +92,6 @@ export default function Updates(){
     <button disabled={busy} onClick={()=>run()}>Consultar versões</button>
    </>}
    <div role="status">{error || (busy?'Aguarde…':result&&!result.update?'Nenhum instalador mais recente encontrado.':'')}</div>
-   {result?.update && <Offer data={data} result={result} close={()=>{localStorage.setItem('later-'+result.update.tag,String(Date.now()+86400000));setResult(null);}}/>}
+   {result?.update && <Offer data={data} result={result} close={()=>runDismiss(result.update.tag)}/>}
  </section>;
 }

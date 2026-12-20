@@ -137,6 +137,7 @@ def status(request: Request):
         'trusted': len(PUBLIC_KEY) == 32 and hashlib.sha256(PUBLIC_KEY).hexdigest() not in bundle.REVOKED,
         'desktop': bool(getattr(state, 'desktop_session', None) and (executable_directory()/'StudioUpdate.exe').is_file()),
         'completed': current if store.get('updates.target') == 'v'+current else None,
+        'deferred': store.get('updates.deferred', {}),
         'preferences': read_preferences(store),
         'last': result if result and result.get('current') == current else None,
         'progress': getattr(state, 'update_progress', None),
@@ -144,8 +145,19 @@ def status(request: Request):
     }
 
 
+@router.post('/api/updates/dismiss')
+def dismiss(request: Request, tag: str):
+    bundle.version(tag)
+    store = request.app.state.store
+    if tag == 'v'+build_info()['version']:
+        store.put('updates.target', None)
+    else:
+        store.put('updates.deferred', dict(tag=tag, until=int(time.time())+86400))
+    return {'ok': True}
+
+
 def verify_manifest(raw, signature, tag, channel, current):
-    if len(PUBLIC_KEY) != 32:
+    if len(PUBLIC_KEY) != 32 or hashlib.sha256(PUBLIC_KEY).hexdigest() in bundle.REVOKED:
         raise ValueError('A chave pública de atualização ainda não foi configurada nesta versão.')
     try:
         Ed25519PublicKey.from_public_bytes(PUBLIC_KEY).verify(
@@ -356,6 +368,7 @@ async def install(request: Request, tag: str):
         state.update_closing = True
         media = state.media.summary()
         if (prefs != read_preferences(state.store) or state.engine.generation_lock.locked()
+                or state.engine.lifecycle_lock.locked()
                 or media['active_job'] or media['queued'] or media['installing']):
             raise ValueError('Conclua as tarefas ativas e tente novamente.')
         await asyncio.to_thread(snapshot, state.store)
