@@ -27,14 +27,33 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 [Files]
 Source: "..\work\desktop-stage\CentralIAStudio\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\work\WebView2-x64.exe"; Flags: dontcopy
+Source: "..\docs\DESKTOP_0_8.md"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: VerifyInstalledStudio
 [Tasks]
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; Flags: unchecked
 [Icons]
 Name: "{userprograms}\Central IA Studio"; Filename: "{app}\CentralDesktop.exe"
 Name: "{userdesktop}\Central IA Studio"; Filename: "{app}\CentralDesktop.exe"; Tasks: desktopicon
 [Run]
+Filename: "{app}\CentralDesktop.exe"; Parameters: "--library"; Description: "Biblioteca e pacotes opcionais"; StatusMsg: "Configure a biblioteca ou continue somente com o chat offline."; Flags: waituntilterminated skipifsilent
 Filename: "{app}\CentralDesktop.exe"; Description: "Abrir Central IA Studio"; Flags: nowait postinstall skipifsilent
 [Code]
+procedure VerifyInstalledStudio;
+var
+  Code: Integer;
+  Answer: Integer;
+begin
+  WizardForm.StatusLabel.Caption := 'Verificando o Studio, o WebView2 e o chat local...';
+  repeat
+    if Exec(ExpandConstant('{app}\CentralDesktop.exe'), '--verify-install',
+            ExpandConstant('{app}'), SW_SHOWNORMAL, ewWaitUntilTerminated, Code) then
+      if Code = 0 then Exit;
+    Log('Falha no teste do aplicativo instalado. Código ' + IntToStr(Code));
+    if WizardSilent then RaiseException('Falha na validação do chat local.');
+    Answer := MsgBox('O Studio não confirmou o chat local. Confira memória livre, WebView2 e permissões. Tente novamente ou cancele para desfazer a instalação.', mbError, MB_RETRYCANCEL);
+    if Answer <> IDRETRY then RaiseException('A validação falhou. Execute novamente o Setup para reparar.');
+  until False;
+end;
+
 function HasWebView2: Boolean;
 var
   Version: String;

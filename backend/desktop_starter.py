@@ -31,13 +31,15 @@ def start_default(engine, fresh):
     store = engine.store
     saved = store.get('settings')
     previous = store.get(KEY)
+    extra = store.get('starter_library')
+    folders = [str(starter_path().parent)] + ([extra] if extra else [])
     if saved is None:
         if not fresh and previous != {'pending': True}:
             return
         # Retry on next launch if the first installation needs a repair.
         store.put(KEY, {'pending': True})
     elif (not isinstance(saved, dict) or saved != previous or saved.get('executable')
-          or saved.get('folders') != [str(starter_path().parent)]):
+          or saved.get('folders') != folders):
         return
 
     model = verify_starter()
@@ -45,7 +47,7 @@ def start_default(engine, fresh):
         probe.bind(('127.0.0.1', 0))
         port = probe.getsockname()[1]
     settings = Settings(engine_url=f'http://127.0.0.1:{port}',
-                        folders=[str(model.parent)]).model_dump()
+                        folders=folders).model_dump()
     store.put('settings', settings)
     store.put(KEY, settings)
     engine.start(str(model), Profile())

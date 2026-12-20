@@ -16,6 +16,7 @@ if ($LASTEXITCODE -or (Get-FileHash "$destination.part" -Algorithm SHA256).Hash 
 }
 Move-Item "$destination.part" $destination
 Copy-Item desktop/Qwen-LICENSE.txt $starter.FullName
+Copy-Item desktop/SD-LICENSE.txt $starter.FullName
 "Qwen Team - Qwen2.5 0.5B Instruct Q4_K_M - Apache-2.0 - $source" | Set-Content "$stage/starter/NOTICE.txt"
 python -c "from PIL import Image; Image.open('frontend/public/central-mark.png').save('work/central.ico',format='ICO',sizes=[(n,n) for n in (16,24,32,48,64,128,256)])"
 if ($LASTEXITCODE) { throw 'Conversão do ícone do Studio falhou' }

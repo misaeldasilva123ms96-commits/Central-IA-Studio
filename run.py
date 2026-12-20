@@ -16,6 +16,7 @@ def main():
     from backend.runtime import build_info
     p=argparse.ArgumentParser(description='Central IA Studio — IA local Windows')
     p.add_argument('--port',type=int,default=8765)
+    p.add_argument('--setup-library',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--desktop',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--no-browser',action='store_true')
     paths=p.add_mutually_exclusive_group()
@@ -30,6 +31,9 @@ def main():
     args=p.parse_args()
     try:
         build=build_info()
+        if args.setup_library:
+            from backend.setup_library import main as prepare_library
+            return prepare_library()
         if args.version:
             import json
             print(json.dumps(build,ensure_ascii=False));return 0
