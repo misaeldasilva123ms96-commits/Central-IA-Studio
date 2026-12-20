@@ -158,6 +158,10 @@ def run_owned(argv, directory, on_line, *, cancelled=lambda:False, timeout=None,
                 for child in processes:
                     try:rss+=child.memory_info().rss
                     except psutil.NoSuchProcess:pass
+                if on_metrics and psutil.virtual_memory().available < 512 * 1024**2:
+                    state['low_memory'] = True
+                    _stop_tree(process,job)
+                    return
                 state['peak_ram_bytes']=max(state['peak_ram_bytes'],rss)
                 elapsed = time.monotonic() - started
                 if on_metrics and (last_sample is None or elapsed - last_sample >= .5):

@@ -9,6 +9,7 @@ WAN={'id':'wan21-t2v-1.3b-q4','family':'wan21','capabilities':['text-to-video'],
 SD15={'id':'sd15','family':'sd15','capabilities':['text-to-image'],'experimental':True}
 
 @pytest.mark.parametrize('name,width,height,frames,fps,steps,threads',[
+    ('wan_leve',256,256,5,8,2,2),
     ('teste_rapido',256,256,9,8,8,4),
     ('economico',256,256,17,8,12,4),
     ('equilibrado',384,256,33,12,20,5),

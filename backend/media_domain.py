@@ -106,6 +106,7 @@ VIDEO_PRESETS = {
     'diagnostico': _preset('Diagnóstico rápido', 128, 128, 5, 8, 2, 4),
     'amostra': _preset('Amostra curta', 192, 192, 5, 8, 8, 4),
     'leve': _preset('Leve', 192, 192, 5, 8, 6, 4, cfg_scale=1),
+    'wan_leve': _preset('Wan leve · 256 × 256 · 5 quadros', 256, 256, 5, 8, 2, 2),
     'teste_rapido': _preset('Teste rápido', 256, 256, 9, 8, 8, 4),
     'economico': _preset('Econômico', 256, 256, 17, 8, 12, 4),
     'equilibrado': _preset('Equilibrado', 384, 256, 33, 12, 20, 5),

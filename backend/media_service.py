@@ -378,6 +378,8 @@ class MediaService:
                     self.live_sample=None
                 native_result.update(timings,peak_vram_bytes=peak_vram[0])
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
+                if native_result.get('low_memory'):
+                    raise ValueError('Geração interrompida para proteger o sistema. RAM disponível abaixo de 512 MiB. Feche aplicativos e descarregue o modelo de texto.')
                 if stopped() or native_result.get('cancelled'):raise DownloadCancelled()
                 if native_result['returncode']!=0:
                     if capacity_failure:raise ValueError(ram_capacity_message(capacity_failure))

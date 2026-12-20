@@ -244,6 +244,12 @@ internal sealed partial class Studio : Form
                 {
                     if (closing) return;
                     status.Hide();
+                    var args = Environment.GetCommandLineArgs();
+                    if (args.Length == 3 && args[1] == "--updated" && Regex.IsMatch(args[2], "^[a-f0-9]{32}$"))
+                    {
+                        var readyFolder = new DirectoryInfo(root).Parent.FullName;
+                        File.WriteAllText(Path.Combine(readyFolder, "ready-" + args[2]), "ok");
+                    }
                     ready = true;
                     if (smoke)
                     {
@@ -260,6 +266,8 @@ internal sealed partial class Studio : Form
                 while (!closing && !server.HasExited) await Task.Delay(500);
             if (!smoke && !closing && server.ExitCode == 42)
                 Process.Start(Path.Combine(root, "StudioUpdate.exe"), "apply");
+            else if (!smoke && !closing)
+                ready = false;
         }
         catch (Exception ex)
         {

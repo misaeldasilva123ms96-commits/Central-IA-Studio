@@ -56,7 +56,14 @@ def test_generation(tmp_path, monkeypatch, fault):
 
     async def stage():
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
-            return await updates.desktop_stage(client,old,old,dict(tag='v0.8.2',channel='experimental'),'0.8.1',{})
+            item = dict(tag='v0.8.2',channel='experimental')
+            await updates.authenticate_offer(client,item,'0.8.1',old)
+            assert item['authenticated'] and item['download'] > 0
+            assert not any(n.endswith('.zip') for n in requested)
+            progress = {}
+            result = await updates.desktop_stage(client,old,old,item,'0.8.1',progress)
+            assert item['download'] == progress['received'] == progress['total']
+            return result
 
     if fault == 'disk':
         monkeypatch.setattr(shutil,'disk_usage',lambda path: type('Disk',(),dict(free=0)))
@@ -100,3 +107,37 @@ def test_generation(tmp_path, monkeypatch, fault):
 def test_unsafe_path(name):
     with pytest.raises(ValueError):
         bundle.safe(name)
+
+@pytest.mark.parametrize('failure', ['early', 'late', 'healthy'])
+def test_real_window_trial(tmp_path, monkeypatch, failure):
+    from scripts import studio_updater as worker
+    root = tmp_path/'app'
+    root.mkdir()
+    class Window:
+        def poll(self):
+            return 1 if failure in ('early', 'late') else None
+
+        def wait(self, timeout):
+            assert timeout == 15
+            if failure == 'healthy':
+                raise worker.subprocess.TimeoutExpired('window', timeout)
+            return 1
+
+        def terminate(self):
+            pass
+
+    def launch(folder, arg, nonce):
+        assert arg == '--updated'
+        if failure != 'early':
+            (folder.parent/('ready-'+nonce)).touch()
+        return Window()
+
+    monkeypatch.setattr(worker, 'launch', launch)
+    monkeypatch.setattr(worker, 'probe', lambda path: None)
+    monkeypatch.setattr(bundle, 'verify', lambda path, manifest: None)
+    if failure == 'healthy':
+        assert isinstance(worker.trial(root, {}), Window)
+    else:
+        with pytest.raises(ValueError):
+            worker.trial(root, {})
+    assert not list(tmp_path.glob('ready-*'))

@@ -1,0 +1,28 @@
+.sidebar-foot:has(.update-trigger){display:flex;align-items:center;gap:4px}
+.sidebar-foot:has(.update-trigger) .sidebar-account{min-width:0;flex:1;padding-inline:4px;gap:6px}
+.sidebar-foot:has(.update-trigger) .sidebar-account strong,.sidebar-foot:has(.update-trigger) .sidebar-account small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-foot .update-trigger{position:relative;flex:none;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);border-radius:50%;padding:0;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sidebar-foot .update-trigger:not(.later):after{content:"";position:absolute;right:-1px;top:-1px;width:8px;height:8px;border-radius:100%;background:var(--accent);box-shadow:0 0 0 2px var(--sidebar)}
+.sidebar-foot .update-trigger:hover{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.studio-update{box-sizing:border-box;width:min(440px,94vw);max-height:90vh;padding:24px;margin:auto;border-radius:20px;background:var(--bg);color:var(--text);border:1px solid var(--line);box-shadow:0 24px 72px #0005;text-align:left}
+.studio-update::backdrop{background:#070c10a6;backdrop-filter:blur(3px)}
+.studio-update .update-top,.studio-update footer,.update-versions,.update-bytes{display:flex;align-items:center;gap:10px;font-size:14px}
+.update-top img{width:30px;height:30px}
+.update-top button{margin-left:auto;border:0;padding:6px;color:var(--muted)}
+.studio-update h2{margin:24px 0 12px;font-size:23px;line-height:1.2;letter-spacing:-.5px}
+.studio-update h3{font-size:14px;margin:22px 0 8px}
+.update-versions,.studio-update p,.update-progress{color:var(--muted)}
+.update-versions strong,.studio-update li::marker{color:var(--accent)}
+.update-versions small{padding:4px 9px;background:var(--panel);border-radius:12px;margin-left:auto}
+.studio-update ul{max-height:26vh;overflow:auto;padding:0 12px 0 20px;margin:8px 0 18px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.studio-update li+li{margin-top:6px}
+.update-bytes{justify-content:space-between;color:var(--text);font-variant-numeric:tabular-nums}
+.studio-update ul+.update-bytes{border-top:1px solid var(--line);padding-top:16px}
+.studio-update p,.update-progress{font-size:13px;line-height:1.5}
+.studio-update [role=alert]{display:flex;gap:8px;align-items:start;color:var(--text)}
+.studio-update [role=alert] svg{flex:none;color:var(--accent)}
+.studio-update footer{justify-content:flex-end;flex-wrap:wrap;margin-top:24px}
+.studio-update footer .primary{background:var(--accent);color:#082b24;font-weight:600}
+:root[data-theme=light] .studio-update footer .primary{color:#fff}
+.update-progress{margin-top:24px}
+.update-progress progress{width:100%;height:10px;accent-color:var(--accent);margin:12px 0}

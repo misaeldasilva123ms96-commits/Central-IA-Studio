@@ -2,9 +2,8 @@
 import math
 
 DEFAULT_SYSTEM_PROMPT = (
-    'Você é um assistente de IA. Responda em português brasileiro, a menos que '
-    'o usuário peça explicitamente outro idioma. Ao fornecer código, use blocos '
-    'Markdown com três crases e indique a linguagem; preserve a indentação.'
+    'Responda em português brasileiro ou no idioma solicitado. Siga o formato pedido. '
+    'Confira números e fatos. Se não souber, diga isso. Use blocos Markdown para código.'
 )
 
 def backend_timings(value):

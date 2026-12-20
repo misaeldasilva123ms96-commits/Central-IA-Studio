@@ -1,0 +1,39 @@
+name: SignPath Desktop
+description: Submit a trusted build only from a protected manual tag job
+inputs:
+  token:
+    required: true
+    description: Protected environment token
+  organization:
+    required: true
+    description: Approved organization ID
+  project:
+    required: true
+    description: Approved project slug
+  policy:
+    required: true
+    description: Signing policy with independent approval
+  artifact:
+    required: true
+    description: Artifact ID from this workflow run
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      env:
+        APPROVED: ${{ vars.SIGNPATH_ENABLED }}
+      run: |
+        if ($env:APPROVED -cne 'true' -or $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or
+            $env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_PROTECTED -ne 'true' -or
+            $env:GITHUB_REPOSITORY -ne 'misaeldasilva123ms96-commits/Central-IA-Studio') {
+          throw 'SignPath indisponível para esta execução.'
+        }
+    - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3
+      with:
+        api-token: ${{ inputs.token }}
+        organization-id: ${{ inputs.organization }}
+        project-slug: ${{ inputs.project }}
+        signing-policy-slug: ${{ inputs.policy }}
+        github-artifact-id: ${{ inputs.artifact }}
+        wait-for-completion: true
+        output-artifact-directory: work/signpath-reviewed

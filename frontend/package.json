@@ -16,6 +16,6 @@
     "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "vite": "6.3.5"
+    "vite": "6.4.6"
   }
 }

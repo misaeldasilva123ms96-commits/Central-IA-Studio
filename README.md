@@ -162,3 +162,7 @@ as ferramentas. Bearer/variáveis de sessão são próprios de cada serviço; n�
 transferência automática de conta ou OAuth do ChatGPT. Servidores e scripts externos
 podem precisar de Python, Node ou outro programa instalado; a inferência local segue
 incluída no EXE. Veja os limites e componentes suportados no guia da atualização.
+
+## Code signing policy
+
+O Desktop está em avaliação. Veja a [política de assinatura, responsáveis e privacidade](docs/SIGNPATH.md), o [inventário de dependências](docs/dependencies.json) e os [procedimentos de atualização e recuperação](docs/ATUALIZACOES_0_8.md). Builds experimentais da PR não têm assinatura oficial do Windows.

@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+import zipfile
 from contextlib import asynccontextmanager, closing, suppress
 
 from cryptography.exceptions import InvalidSignature
@@ -36,7 +37,8 @@ class Preferences(BaseModel):
 
 def read_preferences(store):
     try:
-        return Preferences(**store.get('updates.preferences', {}))
+        default = len(PUBLIC_KEY)==32 and (executable_directory()/'StudioUpdate.exe').is_file()
+        return Preferences(**store.get('updates.preferences', dict(automatic=default)))
     except (TypeError, ValueError):
         return Preferences()
 
@@ -56,7 +58,7 @@ async def scheduled_check(store):
     if settings.automatic and time.time() >= store.get('updates.next', 0):
         try:
             result = await check(settings.channel)
-        except ValueError:
+        except (ValueError, OSError, httpx.HTTPError):
             store.put('updates.next', time.time() + 3600)
         else:
             if settings == read_preferences(store):
@@ -101,7 +103,6 @@ def candidate(releases, current, experimental):
     return max(choices, key=lambda item: item[0])[1] if choices else None
 
 
-@router.post('/api/updates/check')
 async def check(channel: Literal['stable', 'experimental'] = 'stable'):
     current = build_info()['version']
     try:
@@ -110,9 +111,39 @@ async def check(channel: Literal['stable', 'experimental'] = 'stable'):
             response.raise_for_status()
             releases = response.json()
             update = candidate(releases, current, channel == 'experimental')
+            if update and len(PUBLIC_KEY) == 32:
+                try:
+                    await authenticate_offer(client, update, current, executable_directory())
+                except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                    raise InvalidSignature from exc
+    except InvalidSignature:
+        raise ValueError('Não foi possível validar o manifesto da atualização.') from None
     except (ValueError, TypeError, KeyError, AttributeError, httpx.HTTPError):
         raise ValueError('Consulta indisponível. Verifique a conexão e o acesso ao GitHub.') from None
     return {'current': current, 'update': update}
+
+
+async def authenticate_offer(client, item, current, root):
+    url = f"https://github.com/{REPO}/releases/download/{item['tag']}/"
+    raw = b''.join([part async for part in chunks(client, url+'desktop.json', 8*1024**2)])
+    sig = b''.join([part async for part in chunks(client, url+'desktop.sig', 256)])
+    manifest = bundle.authenticated(raw, sig, PUBLIC_KEY, current, item['channel'], item['tag'])
+    total = 0
+    for part in manifest['parts']:
+        if not await asyncio.to_thread(bundle.reusable, root, part):
+            total += part['size']
+    item.update(download=total, digest=hashlib.sha256(raw).hexdigest(),
+                key=hashlib.sha256(PUBLIC_KEY).hexdigest(), authenticated=True)
+
+
+@router.post('/api/updates/check')
+async def manual_check(request: Request, channel: Channel = 'stable'):
+    store = request.app.state.store
+    result = await check(channel)
+    if channel == read_preferences(store).channel:
+        store.put('updates.last', result)
+        store.put('updates.next', time.time()+86400)
+    return result
 
 
 @router.post('/api/updates/preferences')
@@ -131,12 +162,21 @@ def status(request: Request):
     result = store.get('updates.last')
     current = build_info()['version']
     prepared = store.get('updates.prepared')
+    root = executable_directory()
+    confirmed = True
+    if root.name == 'app' and root.parent.parent.name == 'versions':
+        pointer = root.parents[2]/'active.txt'
+        confirmed = pointer.is_file() and pointer.read_text(encoding='ascii') == root.parent.name
+    item = (result or {}).get('update')
+    if item and (item.get('key') != hashlib.sha256(PUBLIC_KEY).hexdigest() or
+                 item.get('channel') == 'experimental' and read_preferences(store).channel != 'experimental'):
+        result = None
     if prepared and prepared.get('channel') == 'experimental' and read_preferences(store).channel != 'experimental':
         prepared = None
     return {
         'trusted': len(PUBLIC_KEY) == 32 and hashlib.sha256(PUBLIC_KEY).hexdigest() not in bundle.REVOKED,
         'desktop': bool(getattr(state, 'desktop_session', None) and (executable_directory()/'StudioUpdate.exe').is_file()),
-        'completed': current if store.get('updates.target') == 'v'+current else None,
+        'completed': current if confirmed and store.get('updates.target') == 'v'+current else None,
         'deferred': store.get('updates.deferred', {}),
         'preferences': read_preferences(store),
         'last': result if result and result.get('current') == current else None,
@@ -307,6 +347,9 @@ async def desktop_stage(client, root, base, item, current, progress):
     raw = b''.join([b async for b in chunks(client, url+'desktop.json', 8*1024**2)])
     sig = b''.join([b async for b in chunks(client, url+'desktop.sig', 256)])
     manifest = bundle.authenticated(raw, sig, PUBLIC_KEY, current, item['channel'], tag)
+    if item.get('digest') and item['digest'] != hashlib.sha256(raw).hexdigest():
+        raise ValueError('A versão mudou durante a verificação. Consulte novamente.')
+    progress.update(phase='reuse')
     versions = base/'versions'
     versions.mkdir(exist_ok=True)
     if versions.resolve() != versions:
@@ -327,13 +370,15 @@ async def desktop_stage(client, root, base, item, current, progress):
                 await asyncio.to_thread(bundle.reuse, root, part, dest)
             else:
                 needed.append(part)
-        progress.update(received=0, total=sum(p['size'] for p in needed))
+        progress.update(received=0, total=sum(p['size'] for p in needed), phase='download')
         for part in needed:
+            progress.update(phase='download')
             path = folder/part['name']
             with path.open('xb') as stream:
                 async for chunk in chunks(client, url+part['name'], part['size']):
                     stream.write(chunk)
                     progress['received'] += len(chunk)
+            progress.update(phase='verify')
             await asyncio.to_thread(bundle.unpack, path, part, dest)
             path.unlink()
         await asyncio.to_thread(bundle.verify, dest, manifest)
@@ -354,12 +399,14 @@ async def install(request: Request, tag: str):
     if getattr(state, 'update_progress', None) is not None:
         raise ValueError('Atualização em andamento.')
     base = root.parents[2] if root.name == 'app' and root.parent.parent.name == 'versions' else root
-    state.update_progress = {}
+    state.update_progress = {'phase':'offer'}
     try:
         prefs = read_preferences(state.store)
         result = await check(prefs.channel)
         item = result['update']
-        if not item or item['tag'] != tag:
+        original = (state.store.get('updates.last') or {}).get('update') or {}
+        if (not item or item['tag'] != tag or not item.get('authenticated')
+                or item['digest'] != original.get('digest') or item['download'] != original.get('download')):
             raise ValueError('Oferta alterada. Consulte novamente.')
         if shutil.disk_usage(state.store.directory).free < state.store.path.stat().st_size + 64*1024**2:
             raise ValueError('Sem espaço para o backup.')
@@ -371,16 +418,19 @@ async def install(request: Request, tag: str):
                 or state.engine.lifecycle_lock.locked()
                 or media['active_job'] or media['queued'] or media['installing']):
             raise ValueError('Conclua as tarefas ativas e tente novamente.')
+        state.update_progress.update(phase='backup')
         await asyncio.to_thread(snapshot, state.store)
         ticket = base/'pending.json'
         tmp = ticket.with_suffix('.tmp')
         tmp.write_text(json.dumps(dict(generation=generation, channel=item['channel'])), encoding='ascii')
         os.replace(tmp, ticket)
         state.store.put('updates.target', tag)
+        state.update_progress.update(phase='install')
         state.apply_update = True
+        await asyncio.sleep(1)
         state.request_shutdown()
         return {'restarting': True}
-    except (OSError, sqlite3.Error, httpx.HTTPError):
+    except (OSError, sqlite3.Error, httpx.HTTPError, zipfile.BadZipFile):
         raise ValueError('Falha na preparação. Confira a conexão e o espaço livre.') from None
     finally:
         if not getattr(state, 'apply_update', False):

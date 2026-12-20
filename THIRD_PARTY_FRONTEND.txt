@@ -3913,7 +3913,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-node_modules/vite 6.3.5 | MIT
+node_modules/vite 6.4.6 | MIT
 
 LICENSE.md
 # Vite core license

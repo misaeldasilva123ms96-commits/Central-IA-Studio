@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+import uuid
 
 from backend import update_bundle as bundle
 
@@ -45,6 +47,34 @@ def probe(root):
         raise
 
 
+def trial(root, manifest):
+    """Keep the previous pointer until the real window survives startup."""
+    probe(root)
+    bundle.verify(root, manifest)
+    nonce = uuid.uuid4().hex
+    marker = root.parent / ('ready-' + nonce)
+    child = launch(root, '--updated', nonce)
+    try:
+        deadline = time.monotonic() + 150
+        while not marker.is_file():
+            if child.poll() is not None or time.monotonic() >= deadline:
+                raise ValueError('A nova janela não iniciou.')
+            time.sleep(.25)
+        try:
+            if child.wait(timeout=15):
+                raise ValueError('A nova versão encerrou inesperadamente.')
+        except subprocess.TimeoutExpired:
+            pass
+        return child
+    except Exception:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(20)
+        raise
+    finally:
+        marker.unlink(missing_ok=True)
+
+
 def main(root, mode):
     base = locate(root)
     pointer = base/'active.txt'
@@ -60,19 +90,15 @@ def main(root, mode):
     ticket = base/'pending.json'
     request = json.loads(ticket.read_bytes())
     ticket.unlink()
-    target, manifest = load(base, request['generation'], current, request['channel'])
+    running = []
     try:
-        bundle.activate(base, request['generation'], manifest, probe)
-        launch(target, '--updated')
+        target, manifest = load(base, request['generation'], current, request['channel'])
+        bundle.activate(base, request['generation'], manifest, lambda path: running.append(trial(path, manifest)))
     except Exception:
-        if pointer.exists() and pointer.read_text(encoding='ascii') == request['generation']:
-            if previous:
-                restore = base/'restore.tmp'
-                restore.write_text(previous, encoding='ascii')
-                os.replace(restore, pointer)
-            else:
-                pointer.unlink()
-        launch(root)
+        if running and running[0].poll() is None:
+            running[0].terminate()
+            running[0].wait(20)
+        launch(root, '--recovered')
         raise
 
 
