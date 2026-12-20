@@ -23,6 +23,8 @@ if ($LASTEXITCODE) { throw 'Conversão do ícone do Studio falhou' }
 dotnet publish desktop/CentralDesktop.csproj -c Release -o work/desktop-ui
 if ($LASTEXITCODE) { throw 'Compilação da janela falhou' }
 Copy-Item work/desktop-ui/* $stage -Recurse -Force
+python -m PyInstaller --paths . --onefile --windowed --noupx --name StudioUpdate --distpath $stage --specpath work/update-spec --workpath work/update-build scripts/studio_updater.py
+if ($LASTEXITCODE -or !(Test-Path "$stage/StudioUpdate.exe")) { throw 'Falha ao compilar o atualizador' }
 $runtime = 'work/WebView2-x64.exe'
 Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile $runtime
 $signature = Get-AuthenticodeSignature $runtime

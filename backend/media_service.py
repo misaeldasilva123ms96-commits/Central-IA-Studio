@@ -109,8 +109,10 @@ class MediaService:
         config=self.config();packages=self.db.packages();models=[]
         for model in builtin_models():
             package=packages.get(model['id']);present=bool(package) and all(Path(p).is_file() for p in package.get('paths',{}).values())
-            models.append(dict(model,total_bytes=sum(c['size'] for c in model['components']),installed=present,
-                               installation=self.db.install(model['id']),package=package,status='installed' if present else 'not-installed'))
+            busy=model['id'] in self.installations
+            models.append(dict(model,total_bytes=sum(c['size'] for c in model['components']),installed=present and not busy,
+                               installation=self.db.install(model['id']),package=package,
+                               status='installing' if busy else 'installed' if present else 'not-installed'))
         return dict(config=config.model_dump(),models=models,hardware=self.hardware,runtimes=self.components.status(config),
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
                     ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,image_profiles=IMAGE_PRESETS,summary=self.summary())
@@ -125,10 +127,17 @@ class MediaService:
         event=threading.Event()
         self.db.set_install(model_id,'preparing',dict(progress=None,component=None,error=None,total_bytes=sum(c['size'] for c in get_model(model_id)['components']),operation='import' if directory else 'verify' if verify_only else 'download'))
         async def run():
-            try:await asyncio.to_thread(self._install,model_id,event,directory,verify_only)
-            except DownloadCancelled:self.db.set_install(model_id,'paused',dict(error=None,notice='Cancelado com arquivos parciais preservados. Utilize Continuar.',progress=None))
-            except Exception as error:self.db.set_install(model_id,'failed',dict(error=str(error),progress=None))
+            try:
+                result=await asyncio.to_thread(self._install,model_id,event,directory,verify_only)
+            except DownloadCancelled:
+                status,result='paused',dict(error=None,notice='Cancelado com arquivos parciais preservados. Utilize Continuar.',progress=None)
+            except Exception as error:
+                status,result='failed',dict(error=str(error),progress=None)
+            else:
+                status='installed'
             finally:self.installations.pop(model_id,None)
+            # Publish readiness on the event loop only after probing completes.
+            self.db.set_install(model_id,status,result)
         task=asyncio.create_task(run());self.installations[model_id]=(event,task)
         return self.db.install(model_id)
     def _install(self,model_id,event,directory,verify_only):
@@ -190,8 +199,8 @@ class MediaService:
             if stopped():raise DownloadCancelled()
             self.db.register_package(model_id,dict(paths=paths,owned=owned,root=package.get('root',str(root.resolve())) if verify_only else str(root.resolve()),verified=time.time(),
                                                   source_hashes={c['role']:c['sha256'] for c in model['components']}))
-            self.db.set_install(model_id,'installed',dict(total_bytes=total,verified_bytes=total,progress=dict(received=total,total=total,remaining=0,verified=True),error=None))
         self.probe_available()
+        return dict(total_bytes=total,verified_bytes=total,progress=dict(received=total,total=total,remaining=0,verified=True),error=None)
     def cancel_install(self,model_id):
         if model_id in self.installations:self.installations[model_id][0].set()
         return dict(requested=True)

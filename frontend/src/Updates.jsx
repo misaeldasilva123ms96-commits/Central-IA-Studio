@@ -1,86 +1,90 @@
 import React,{useEffect,useState} from 'react';
 import {api} from './api';
 
-export default function Updates(){
- const [settings,setSettings]=useState(null);
- const [busy,setBusy]=useState('');
- const [result,setResult]=useState(null);
- const [error,setError]=useState('');
- const [progress,setProgress]=useState(null);
- const [backup,setBackup]=useState(null);
+export function UpdateNotice(){
+ const [offer,setOffer]=useState(null);
  useEffect(()=>{
-   let active=true;
-   api('/updates/status').then(data=>{
-     if(active){setSettings(data);setResult(data.last);}
-   }).catch(e=>{if(active)setError(e.message);});
-   return ()=>{active=false;};
+  let active=true;
+  async function poll(){
+   try{
+    const data=await api('/updates/status');
+    if(!active || !data.desktop)return;
+    if(data.completed && !localStorage.getItem('updated-'+data.completed)){
+     setOffer({completed:data.completed});return;
+    }
+    const tag=data.last?.update?.tag;
+    if(data.preferences.automatic && tag && Number(localStorage.getItem('later-'+tag))<Date.now())setOffer(data);
+    else setOffer(null);
+   }catch{/* A janela continua disponível offline. */}
+  }
+  poll();const id=setInterval(poll,60000);
+  return ()=>{active=false;clearInterval(id);};
  },[]);
- const prefs=settings?.preferences;
- async function run(message,action){
-   setBusy(message); setError('');
-   try {await action();}
-   catch(e){setError(e.message);}
-   finally{setBusy('');}
+ if(!offer)return null;
+ const close=()=>{
+  if(offer.completed)localStorage.setItem('updated-'+offer.completed,'1');
+  else localStorage.setItem('later-'+offer.last.update.tag,String(Date.now()+86400000));
+  setOffer(null);
+ };
+ return <aside style={{position:'fixed',right:18,bottom:18,zIndex:1000,width:'min(400px,92vw)',maxHeight:'80vh',overflow:'auto',background:'#202426',padding:16,border:'1px solid #52605d',borderRadius:14}} aria-live="polite">
+ {offer.completed?<><p>Studio atualizado para {offer.completed}.</p><button onClick={close}>Fechar</button></>:<Offer data={offer} result={offer.last} close={close}/>}
+ </aside>;
+}
+
+function Offer({data,result,close}){
+ const [busy,setBusy]=useState(false),[progress,setProgress]=useState(null),[error,setError]=useState('');
+ const update=result.update;
+ async function install(){
+  setBusy(true);setError('');
+  const timer=setInterval(async()=>{
+   try{setProgress((await api('/updates/status')).progress);}catch{/* Reinício do serviço. */}
+  },800);
+  try{await api('/updates/install?tag='+encodeURIComponent(update.tag),{});}
+  catch(e){setError(e.message);setBusy(false);}
+  finally{clearInterval(timer);}
  }
- function save(changes){
-   run('Salvando…',async()=>{
-     const preferences=await api('/updates/preferences',{...prefs,...changes});
-     setSettings({...settings,preferences});setResult(null);
-   });
+ return <>
+  <h3>Atualização disponível · {update.tag}</h3>
+  <p>Instalada {result.current} · {update.channel==='stable'?'Estável':'Experimental'} · Instalador completo {Math.ceil(update.size/1048576)} MiB</p>
+  <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{update.notes || 'Sem notas de versão.'}</p>
+  {!data.trusted && <p>Aguardando a chave oficial de assinatura.</p>}
+  {!data.desktop && <p>A instalação integrada requer a edição Desktop com atualizador.</p>}
+  {busy && <div role="status">{progress?.total && progress.received<progress.total?
+    <><progress aria-label="Download" max={progress.total} value={progress.received}/> {Math.floor(progress.received*100/progress.total)}% de {Math.ceil(progress.total/1048576)} MiB</>:
+    'Verificando arquivos e preparando o reinício…'}</div>}
+  {error && <p role="alert">{error}</p>}
+  <button disabled={busy||!data.trusted||!data.desktop} onClick={install}>Atualizar agora</button>
+  <button disabled={busy} onClick={close}>Lembrar mais tarde</button>
+ </>;
+}
+
+export default function Updates(){
+ const [data,setData]=useState(null),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ useEffect(()=>{api('/updates/status').then(d=>{setData(d);setResult(d.last);}).catch(e=>setError(e.message));},[]);
+ const prefs=data?.preferences;
+ async function run(changes){
+  setBusy(true);setError('');setResult(null);
+  try{
+   if(changes){
+    const preferences=await api('/updates/preferences',{...prefs,...changes});
+    setData({...data,preferences});
+   }else setResult(await api('/updates/check?channel='+prefs.channel,{}));
+  }catch(e){setError(e.message);}
+  finally{setBusy(false);}
  }
- function check(){
-   run('Consultando…',async()=>{
-     setResult(null);
-     setResult(await api('/updates/check?channel='+prefs.channel,{}));
-   });
- }
- const update=result?.update;
- function prepare(){
-   run('Verificando assinatura e baixando…',async()=>{
-     setBackup(null);
-     const timer=setInterval(async()=>{
-       try{setProgress((await api('/updates/status')).progress);}
-       catch{/* A requisição principal sinaliza a falha do download. */}
-     },1000);
-     try{
-       const prepared=await api('/updates/prepare?channel='+prefs.channel+'&tag='+encodeURIComponent(update.tag),{});
-       setSettings({...settings,prepared});
-     } finally{clearInterval(timer);setProgress(null);}
-   });
- }
- const staged=settings?.prepared;
  return <section className="panel">
    <h3>Atualizações do Studio</h3>
-   <p>A consulta acessa o GitHub. Nenhum instalador será executado automaticamente.</p>
+   <p>Consulte as versões publicadas no GitHub. Ao atualizar, o Studio fará um backup e reiniciará.</p>
    {prefs && <>
-     <label className="field">Canal
-      <select disabled={!!busy} value={prefs.channel} onChange={e=>save({channel:e.target.value})}>
-       <option value="stable">Estável</option><option value="experimental">Incluir experimentais</option>
-      </select>
-     </label>
-     <label><input type="checkbox" disabled={!!busy} checked={prefs.automatic}
-      onChange={e=>save({automatic:e.target.checked})}/> Consultar diariamente enquanto o Studio estiver aberto</label>
-     <button disabled={!!busy} onClick={check}>Consultar versões</button>
+    <label className="field">Canal
+     <select disabled={busy} value={prefs.channel} onChange={e=>run({channel:e.target.value})}>
+      <option value="stable">Estável</option><option value="experimental">Incluir experimentais</option>
+     </select>
+    </label>
+    <label><input type="checkbox" disabled={busy} checked={prefs.automatic} onChange={e=>run({automatic:e.target.checked})}/> Consultar diariamente enquanto o Studio estiver aberto</label>
+    <button disabled={busy} onClick={()=>run()}>Consultar versões</button>
    </>}
-   <div role="status">{error || busy || (result && <p>Versão atual {result.current}. {update ?
-    <a href={update.url} target="_blank" rel="noopener noreferrer">Ver {update.tag} no GitHub ({Math.ceil(update.size/1048576)} MiB)</a>
-    :'Nenhum instalador mais recente encontrado.'}</p>)}</div>
-   {update && <p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{update.notes}</p>}
-   {settings && !settings.trusted && <p>Download integrado bloqueado. Esta versão ainda não possui a chave pública oficial para verificar assinaturas.</p>}
-   {update && settings?.trusted && <button disabled={!!busy} onClick={prepare}>Baixar e verificar {update.tag}</button>}
-   {busy && progress?.total && <progress aria-label="Download do instalador" value={progress.received} max={progress.total}/>}
-   {staged && settings?.trusted && <>
-    <p>Pacote preparado {staged.tag} ({staged.channel}). Finalize as tarefas antes de prosseguir.</p>
-    <button disabled={!!busy} onClick={()=>run('Conferindo e criando backup…',async()=>{
-      setBackup(null);setBackup(await api('/updates/backup',{}));
-    })}>Verificar novamente e criar backup</button>
-    {backup && <div style={{overflowWrap:'anywhere'}}>
-      <p>Backup do banco em {backup.backup}</p>
-      <p>Após fechar o Studio, confira o SHA-256 e a assinatura do editor antes de executar {backup.installer}</p>
-      <code>{backup.sha256}</code>
-      <p>Copie esses caminhos antes de encerrar. A instalação é manual.</p>
-      <button disabled={!!busy} onClick={()=>run('Encerrando…',()=>api('/shutdown',{}))}>Encerrar o Studio</button>
-    </div>}
-   </>}
+   <div role="status">{error || (busy?'Aguarde…':result&&!result.update?'Nenhum instalador mais recente encontrado.':'')}</div>
+   {result?.update && <Offer data={data} result={result} close={()=>{localStorage.setItem('later-'+result.update.tag,String(Date.now()+86400000));setResult(null);}}/>}
  </section>;
 }

@@ -213,3 +213,38 @@ def test_uninstall_preserves_replaced_model_files(tmp_path):
                                                   owned={'checkpoint':True}))
     service.uninstall(model['id'])
     assert path.read_bytes() == b'user replacement'
+
+def test_install_ready_only_after_probe_and_unlock(tmp_path, monkeypatch):
+    import asyncio
+    import hashlib
+    from backend import media_service
+
+    model_id = 'sd15-q4'
+    payload = b'local fixture'
+    component = media_service.get_model(model_id)['components'][0]
+    (tmp_path / component['filename']).write_bytes(payload)
+    component.update(size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+    monkeypatch.setattr(media_service, 'get_model', lambda _: dict(components=[component]))
+    service = create_app(tmp_path).state.media
+    observed = []
+
+    def probe():
+        observed.append(service.db.install(model_id)['status'])
+
+    monkeypatch.setattr(service, 'probe_available', probe)
+    original = service.db.set_install
+
+    def record(key, status, value):
+        if status == 'installed':
+            assert key not in service.installations
+        return original(key, status, value)
+
+    monkeypatch.setattr(service.db, 'set_install', record)
+
+    async def run():
+        service.begin_install(model_id, directory=str(tmp_path))
+        await service.installations[model_id][1]
+
+    asyncio.run(run())
+    assert observed == ['verifying']
+    assert service.db.install(model_id)['status'] == 'installed'

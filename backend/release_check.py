@@ -1,4 +1,4 @@
-"""Opt-in release discovery and authenticated staging. Never execute downloaded code."""
+"""Opt-in release discovery and authenticated staging. Activation runs separately."""
 import asyncio
 import base64
 import hashlib
@@ -23,7 +23,9 @@ from .runtime import build_info
 
 # Pin a reviewed 32-byte Ed25519 public key in source before enabling downloads.
 # Never retrieve the trust root from the release, environment or local settings.
-PUBLIC_KEY = b''
+from . import update_bundle as bundle
+from .runtime import executable_directory
+PUBLIC_KEY = bundle.PUBLIC_KEY
 Channel = Literal['stable', 'experimental']
 
 
@@ -132,7 +134,9 @@ def status(request: Request):
     if prepared and prepared.get('channel') == 'experimental' and read_preferences(store).channel != 'experimental':
         prepared = None
     return {
-        'trusted': len(PUBLIC_KEY) == 32,
+        'trusted': len(PUBLIC_KEY) == 32 and hashlib.sha256(PUBLIC_KEY).hexdigest() not in bundle.REVOKED,
+        'desktop': bool(getattr(state, 'desktop_session', None) and (executable_directory()/'StudioUpdate.exe').is_file()),
+        'completed': current if store.get('updates.target') == 'v'+current else None,
         'preferences': read_preferences(store),
         'last': result if result and result.get('current') == current else None,
         'progress': getattr(state, 'update_progress', None),
@@ -262,6 +266,11 @@ def verify_and_backup(store, current):
     with target.open('rb') as stream:
         if hashlib.file_digest(stream, 'sha256').hexdigest() != manifest['sha256']:
             raise ValueError('O instalador preparado foi alterado.')
+    backup = snapshot(store)
+    return dict(backup=str(backup), installer=str(target), sha256=manifest['sha256'])
+
+
+def snapshot(store):
     # New, private destination. Never overwrite an existing database.
     backup = Path(tempfile.mkdtemp(prefix='backup-update-', dir=store.directory)) / 'central.sqlite3'
     with store.db() as source, closing(sqlite3.connect(backup)) as dest:
@@ -269,7 +278,7 @@ def verify_and_backup(store, current):
     with closing(sqlite3.connect(backup.resolve().as_uri() + '?mode=ro', uri=True)) as db:
         if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
             raise ValueError('Falha ao validar o backup.')
-    return dict(backup=str(backup), installer=str(target), sha256=manifest['sha256'])
+    return backup
 
 
 @router.post('/api/updates/backup')
@@ -278,3 +287,89 @@ def backup(request: Request):
         return verify_and_backup(request.app.state.store, build_info()['version'])
     except (OSError, sqlite3.Error):
         raise ValueError('Não foi possível conferir o instalador e criar o backup.') from None
+
+
+async def desktop_stage(client, root, base, item, current, progress):
+    tag = item['tag']
+    url = f'https://github.com/{REPO}/releases/download/{tag}/'
+    raw = b''.join([b async for b in chunks(client, url+'desktop.json', 8*1024**2)])
+    sig = b''.join([b async for b in chunks(client, url+'desktop.sig', 256)])
+    manifest = bundle.authenticated(raw, sig, PUBLIC_KEY, current, item['channel'], tag)
+    versions = base/'versions'
+    versions.mkdir(exist_ok=True)
+    if versions.resolve() != versions:
+        raise ValueError('Destino da atualização inválido.')
+    required = sum(i['size'] for i in bundle.inventory(manifest).values())
+    required += max(part['size'] for part in manifest['parts']) + 128*1024**2
+    if shutil.disk_usage(base).free < required:
+        raise ValueError('Sem espaço para preparar a versão em segurança.')
+    folder = Path(tempfile.mkdtemp(dir=versions, prefix='gen-'))
+    dest = folder/'app'
+    dest.mkdir()
+    try:
+        (folder/'desktop.json').write_bytes(raw)
+        (folder/'desktop.sig').write_bytes(sig)
+        needed = []
+        for part in manifest['parts']:
+            if await asyncio.to_thread(bundle.reusable, root, part):
+                await asyncio.to_thread(bundle.reuse, root, part, dest)
+            else:
+                needed.append(part)
+        progress.update(received=0, total=sum(p['size'] for p in needed))
+        for part in needed:
+            path = folder/part['name']
+            with path.open('xb') as stream:
+                async for chunk in chunks(client, url+part['name'], part['size']):
+                    stream.write(chunk)
+                    progress['received'] += len(chunk)
+            await asyncio.to_thread(bundle.unpack, path, part, dest)
+            path.unlink()
+        await asyncio.to_thread(bundle.verify, dest, manifest)
+        return folder.name
+    except Exception:
+        # Only this request's newly created staging folder.
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+@router.post('/api/updates/install')
+async def install(request: Request, tag: str):
+    state = request.app.state
+    root = executable_directory()
+    if (not getattr(state, 'desktop_session', None) or not (root/'StudioUpdate.exe').is_file()
+            or len(PUBLIC_KEY) != 32):
+        raise ValueError('Instale a edição Desktop com a chave oficial de atualização.')
+    if getattr(state, 'update_progress', None) is not None:
+        raise ValueError('Atualização em andamento.')
+    base = root.parents[2] if root.name == 'app' and root.parent.parent.name == 'versions' else root
+    state.update_progress = {}
+    try:
+        prefs = read_preferences(state.store)
+        result = await check(prefs.channel)
+        item = result['update']
+        if not item or item['tag'] != tag:
+            raise ValueError('Oferta alterada. Consulte novamente.')
+        if shutil.disk_usage(state.store.directory).free < state.store.path.stat().st_size + 64*1024**2:
+            raise ValueError('Sem espaço para o backup.')
+        async with httpx.AsyncClient(timeout=60, follow_redirects=False) as client:
+            generation = await desktop_stage(client, root, base, item, result['current'], state.update_progress)
+        state.update_closing = True
+        media = state.media.summary()
+        if (prefs != read_preferences(state.store) or state.engine.generation_lock.locked()
+                or media['active_job'] or media['queued'] or media['installing']):
+            raise ValueError('Conclua as tarefas ativas e tente novamente.')
+        await asyncio.to_thread(snapshot, state.store)
+        ticket = base/'pending.json'
+        tmp = ticket.with_suffix('.tmp')
+        tmp.write_text(json.dumps(dict(generation=generation, channel=item['channel'])), encoding='ascii')
+        os.replace(tmp, ticket)
+        state.store.put('updates.target', tag)
+        state.apply_update = True
+        state.request_shutdown()
+        return {'restarting': True}
+    except (OSError, sqlite3.Error, httpx.HTTPError):
+        raise ValueError('Falha na preparação. Confira a conexão e o espaço livre.') from None
+    finally:
+        if not getattr(state, 'apply_update', False):
+            state.update_closing = False
+        state.update_progress = None

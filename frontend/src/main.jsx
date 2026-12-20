@@ -8,6 +8,7 @@ import SidebarFooter from './SidebarFooter';
 import Extensions from './Extensions';
 import MediaStudio from './MediaStudio';
 import './media.css';
+import {UpdateNotice} from './Updates';
 import Dialog from './Dialog';
 import {Settings,Models,Monitor,Benchmarks} from './Modules';
 import './style.css';
@@ -29,6 +30,7 @@ function App(){
  if(closed)return <div className="loading">Central IA Studio encerrado. Você pode fechar esta aba.</div>;
  if(!ready)return <div className="loading">{notice?.text||'Abrindo Central IA Studio…'}</div>;
  return <div className={'app-shell '+(menu?'sidebar-visible':'sidebar-hidden')}>
+  <UpdateNotice/>
  {menu&&<button className="sidebar-scrim" aria-label="Fechar navegação" onClick={()=>setMenu(false)}/>}
  <aside className="sidebar" aria-label="Navegação principal"><a className="brand" href="#" onClick={e=>{e.preventDefault();changeTab('Conversas');}}><img src="/central-mark.png" alt=""/><div><strong>Central IA</strong><span>/ Studio</span></div></a><div className="sidebar-scroll"><nav>{tabs.map(([name,Icon])=><button key={name} className={tab===name?'active':''} onClick={()=>{if(name==='Plugins e Habilidades')setCatalogKind('plugin');changeTab(name);}}><Icon size={18}/>{name}</button>)}</nav><div className="sidebar-history" ref={setHistoryHost}/></div><SidebarFooter runtime={buildRuntime} engine={engine} light={light} onTheme={()=>setLight(!light)} onSettings={()=>changeTab('Configurações')} onNavigate={changeTab}/></aside>
  <main><header><div className="heading"><button aria-label={menu?'Recolher menu':'Abrir menu'} aria-expanded={menu} onClick={()=>setMenu(!menu)}><PanelLeft size={20}/></button>{(tab==='Conversas'||tab==='Agente')?<button className="model-switch" title="Escolher modelo na biblioteca" onClick={()=>changeTab('Modelos')}><span>{engine.model||'Escolher modelo'}</span><ChevronDown size={16}/></button>:<h1>{tab}</h1>}</div><div className="header-actions"><span role="status" className={'connection '+(engine.connected?'online':'')}><span className="dot"/>{engine.connected?'Conectado':engine.state==='starting'?'Carregando…':engine.state==='error'?'Falha no motor':'Desconectado'}</span>{(tab==='Conversas'||tab==='Agente')&&<button className="adjustments-button" aria-label="Ajustes da sessão" onClick={()=>setAdjustments(true)}><SlidersHorizontal size={18}/><span>Ajustes</span></button>}</div></header>

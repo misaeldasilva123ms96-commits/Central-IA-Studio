@@ -30,6 +30,12 @@ internal sealed partial class Studio : Form
     private static int Main(string[] args)
     {
         Application.EnableVisualStyles();
+        var home = AppDomain.CurrentDomain.BaseDirectory;
+        if (args.Length == 0 && File.Exists(Path.Combine(home, "active.txt")))
+        {
+            Process.Start(Path.Combine(home, "StudioUpdate.exe"), "open");
+            return 0;
+        }
         if (args.Length > 0 && args[0] == "--library") return LibraryWizard.Run(args);
         using (var studio = new Studio(Array.IndexOf(args, "--smoke") >= 0, Array.IndexOf(args, "--verify-install") >= 0))
         {
@@ -252,6 +258,8 @@ internal sealed partial class Studio : Form
             if (!ready) throw new IOException("A interface do Studio não carregou.");
             if (!smoke)
                 while (!closing && !server.HasExited) await Task.Delay(500);
+            if (!smoke && !closing && server.ExitCode == 42)
+                Process.Start(Path.Combine(root, "StudioUpdate.exe"), "apply");
         }
         catch (Exception ex)
         {

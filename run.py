@@ -118,6 +118,7 @@ def main():
                     if report.get('notice'):print(report['notice'],flush=True)
                 try:server.run(sockets=[sock])
                 finally:done.set()
+                if args.desktop and getattr(app.state,'apply_update',False):return 42
         finally:sock.close()
         return 0
     except (OSError,ValueError,sqlite3.Error) as error:

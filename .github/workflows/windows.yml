@@ -3,6 +3,14 @@ on:
   push:
     branches: [main, feat/desktop-0.8]
   workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [experimental, stable]
+        default: experimental
+      prepare_signed:
+        type: boolean
+        default: false
   pull_request:
     branches: [main]
 concurrency:
@@ -189,6 +197,20 @@ jobs:
       - name: Instalar, abrir, reinstalar e desinstalar
         shell: pwsh
         run: ./scripts/test_desktop.ps1
+      - name: Preparar componentes da edição Desktop
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne ('v' + (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version)) { throw 'A tag deve corresponder à versão testada.' }
+          Copy-Item work/central.ico work/desktop-stage/
+          Copy-Item work/WebView2-x64.exe work/desktop-stage/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed
+        with:
+          name: desktop-stage
+          path: work/desktop-stage/
+          retention-days: 2
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: CentralIAStudio-Setup-0.8.0-x64
@@ -279,6 +301,33 @@ jobs:
           name: Evidencia-Wan-CPU-real
           retention-days: 14
           path: work/media-validation-evidence/
+
+  sign-desktop:
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed && github.ref_type == 'tag' && github.repository == 'misaeldasilva123ms96-commits/Central-IA-Studio'
+    needs: [windows, media-vulkan, media-proof]
+    environment: desktop-signing
+    runs-on: [self-hosted, Windows, X64, central-signing]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-stage
+          path: work/desktop-stage/
+      - name: Assinar e verificar sem publicar
+        shell: pwsh
+        env:
+          UPDATE_CHANNEL: ${{ inputs.channel }}
+        run: ./scripts/sign_desktop.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-signed
+          path: work/desktop-output/
+          if-no-files-found: error
+          retention-days: 5
 
   media-vulkan:
     runs-on: windows-2022

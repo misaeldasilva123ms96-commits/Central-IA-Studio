@@ -1,4 +1,8 @@
 [Setup]
+#ifdef StudioSigning
+SignTool=studio
+SignedUninstaller=yes
+#endif
 AppId=CentralIAStudio.Desktop
 AppName=Central IA Studio
 AppVersion=0.8.0

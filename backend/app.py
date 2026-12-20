@@ -172,6 +172,8 @@ def create_app(data_dir=None):
         if origin and origin != str(request.base_url).rstrip('/'):
             return JSONResponse({'detail':'Origem não autorizada'},status_code=403)
         if request.method not in ['GET','HEAD','OPTIONS']:
+            if getattr(app.state,'update_closing',False):
+                return JSONResponse({'detail':'Atualização em andamento.'},status_code=409)
             if request.headers.get('x-central-token') != token:
                 return JSONResponse({'detail':'Token local inválido. Recarregue a página.'},status_code=403)
             if request.headers.get('sec-fetch-site') == 'cross-site':
