@@ -28,6 +28,7 @@ class GenerateInput(Confirm):
     parameters:MediaParameters=Field(default_factory=MediaParameters)
     experimental:Literal[True]
     unload_text:bool=False
+    auto_memory:bool=False
     allow_external_overlap:bool=False
     purpose:Literal['generation','diagnostic']='generation'
 class ExportInput(Confirm):
@@ -70,7 +71,7 @@ def mount_media(app,media,store,engine):
     def uninstall(model_id:str,value:RemoveInput):return media.uninstall(model_id,value.delete_files)
     @router.post('/jobs')
     async def generate(value:GenerateInput):
-        return media.enqueue(value.model_id,value.parameters,experimental=value.experimental,unload_text=value.unload_text,
+        return media.enqueue(value.model_id,value.parameters,experimental=value.experimental,unload_text=value.unload_text,auto_memory=value.auto_memory,
                              allow_external_overlap=value.allow_external_overlap,purpose=value.purpose)
     @router.get('/jobs')
     def jobs():

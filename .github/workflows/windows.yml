@@ -197,6 +197,17 @@ jobs:
       - name: Instalar, abrir, reinstalar e desinstalar
         shell: pwsh
         run: ./scripts/test_desktop.ps1
+      - name: Preparar pacotes experimentais sem credenciais
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 13
+        run: python scripts/pack_update.py work/desktop-stage/CentralIAStudio work/experimental-update experimental
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 13
+        with:
+          name: CentralIAStudio-update-experimental
+          path: work/experimental-update/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
       - name: Preparar componentes da edição Desktop
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed
         shell: pwsh
@@ -213,7 +224,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: CentralIAStudio-Setup-0.8.0-x64
+          name: CentralIAStudio-Setup-0.8.1-x64
           path: work/desktop-output/
           if-no-files-found: error
           retention-days: 30

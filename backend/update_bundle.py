@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 
 REPO = 'misaeldasilva123ms96-commits/Central-IA-Studio'
-PUBLIC_KEY = b''
+PUBLIC_KEY = bytes.fromhex('3bbae951a5fc5d7289132f745dd0e78f50004696372d183b737e67e6ae20498c')
 REVOKED = ()
 REQUIRED = {'CentralDesktop.exe', 'CentralIAStudio.exe', 'StudioUpdate.exe', '_internal/build-info.json'}
 

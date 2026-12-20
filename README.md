@@ -1,6 +1,6 @@
 # Central IA Studio
 
-Central IA Studio 0.8.0 Desktop Edition, em validação: aplicativo de IA local em português brasileiro.
+Central IA Studio 0.8 Desktop Edition, em validação: aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
@@ -14,7 +14,7 @@ e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
 ## Instalação no Windows x64
 
-Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.0-x64.exe** e abra **Central IA Studio**
+Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.1-x64.exe** e abra **Central IA Studio**
 no menu Iniciar. A instalação é por usuário. O instalador inclui o runtime
 offline do WebView2, a interface, o serviço Python e os motores locais.
 O Windows precisa do .NET Framework 4.8. O Setup inclui o Qwen 2.5 0.5B Instruct Q4_K_M para o chat local em perfis novos. Modelos adicionais ficam externos.

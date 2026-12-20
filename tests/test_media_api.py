@@ -113,6 +113,10 @@ def test_installed_package_runs_the_real_service_command_builder(
                'output-begin-idx width height steps seed threads sampling-method cfg-scale '
                'flow-shift video-frames backend auto-fit offload-to-cpu vae-tiling mmap')
     capabilities = cli_capabilities(' '.join('--'+option for option in options.split()))
+    # The native fixture exercises progress and engine errors independently of host RAM.
+    from types import SimpleNamespace
+    monkeypatch.setattr(media_service.psutil, 'virtual_memory',
+                        lambda: SimpleNamespace(total=16*1024**3, available=8*1024**3))
     run_commands = []
 
     def native_fixture(command, folder, line, *, cancelled, on_metrics):

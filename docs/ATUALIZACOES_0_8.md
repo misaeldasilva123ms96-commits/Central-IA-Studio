@@ -2,7 +2,7 @@
 
 ## Situação
 
-O instalador b7e00dd não contém o novo atualizador. A instalação inicial de uma edição com a chave pública oficial será necessária para ingressar no canal integrado. Neste ramo a raiz de confiança continua vazia. Nenhuma credencial de produção foi criada. A compra de certificado, a aprovação de assinatura, o merge e a publicação são decisões separadas do proprietário.
+O instalador b7e00dd não contém o novo atualizador. A instalação inicial de uma edição com a chave pública oficial será necessária para ingressar no canal integrado. A linha experimental a partir de 0.8.1 inclui uma raiz pública Ed25519. Impressão SHA-256 dos 32 bytes públicos — 4f81c856d5d06c971867f5668f6f242e14e811b2b45d4e13a6d37afe1aa9ecb3. Confirme o valor também por canal independente. A assinatura Git atesta o commit e o Authenticode do Windows ainda está pendente. A compra de certificado, a aprovação de assinatura, o merge e a publicação são decisões separadas do proprietário.
 
 ## Uso
 
@@ -20,7 +20,17 @@ O servidor cria um snapshot SQLite e verifica integrity_check antes de encerrar.
 - O mecanismo confia no computador e na instalação inicial. Não protege contra um invasor que já possa reescrever o próprio inicializador local ou restaurar um estado antigo de todo o disco.
 - As rotas legadas de preparação do Setup continuam disponíveis para validação. O fluxo Desktop usa os pacotes separados. ONEDIR e ONEFILE seguem com testes independentes.
 
+## Ensaio experimental
+
+1. Testar os dois formatos, o Setup e a preservação dos dados para cada commit separadamente. O CI da PR produz CentralIAStudio-update-experimental sem segredos, a partir do mesmo estágio do instalador. Conferir o commit do run e o SHA-256 de cada artefato. Recusar versão ou origem divergentes.
+2. Em estação controlada, juntar o Setup e o conteúdo do pacote de atualização no mesmo diretório novo. Executar scripts/sign_update.py com o caminho do Setup, caminho do PEM privado e argumento experimental. Conferir novamente as duas assinaturas, hashes, versões, canal e esquema. Nunca publicar um diretório inteiro. Selecionar apenas o Setup, os manifestos e assinaturas, os ZIPs inventariados, a soma e a documentação pública. Fornecer as fontes correspondentes.
+3. Usar exclusivamente tags numéricas v0.8.1 e v0.8.2, como pré-lançamentos, sem marcar latest. O canal estável deve ignorá-las. Em perfil de teste de 0.8.1 habilitar o canal experimental e a consulta automática. O botão requer manifesto autenticado e pode aparecer após a verificação local. Notas públicas vêm do GitHub. Confirmar login desnecessário, anúncio, progresso, reinício e desaparecimento do botão, backup íntegro e hashes de dados antes e depois. Simular falha em cópia isolada.
+4. Assinaturas Ed25519 não concedem confiança ao Windows. Interromper diante de bloqueio do sistema. Não fazer downgrade de banco ou apagar gerações como procedimento de recuperação.
+
 ## Chave Ed25519
+
+O provisionamento inicial em Windows usa scripts/key_ceremony.py com Python isolado (-I), pasta fora de repositórios restrita ao titular e arquivo novo. O procedimento valida as duas cópias PKCS#8 cifradas com desafio local antes de gravar a chave pública. Guardar a recuperação em mídia separada, fora da rede, e a frase em cofre distinto. Não mover o PEM para Actions, artefatos, diretórios monitorados ou instaladores. Para recuperar, copiar a reserva para um cofre vazio, desbloquear localmente, comparar a impressão e validar uma assinatura de desafio antes de retomar as operações. Se não for possível recuperar, proceder como rotação. O procedimento abaixo é alternativa para criação autorizada de uma nova raiz, nunca sobrescreve a atual.
+
 
 1. Somente após autorização, em uma estação controlada e fora da rede, crie um diretório privado em volume criptografado. Instale as dependências verificadas. Execute manualmente o comando abaixo apontando para arquivo novo fora da árvore de fontes. O script solicita uma frase secreta sem eco. Não passe a frase em argumentos, tickets ou variáveis do GitHub.
 

@@ -415,6 +415,7 @@ async def install(request: Request, tag: str):
         state.update_closing = True
         media = state.media.summary()
         if (prefs != read_preferences(state.store) or state.engine.generation_lock.locked()
+                or (getattr(state, 'chat_library', None) and state.chat_library.busy.locked())
                 or state.engine.lifecycle_lock.locked()
                 or media['active_job'] or media['queued'] or media['installing']):
             raise ValueError('Conclua as tarefas ativas e tente novamente.')

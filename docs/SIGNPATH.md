@@ -48,3 +48,16 @@ O atualizador consulta o GitHub e seus servidores de ativos por HTTPS. O provedo
 ## Opções no Brasil
 
 Como alternativa gratuita, assinaturas Git e Ed25519 permitem conferir origem do código e atualizações a partir de uma base confiável. O Windows continua sem editor Authenticode verificado. Para contratação, [Sectigo Brasil](https://www.sectigo.com.br/produtos/order.php) e [GlobalSign](https://shop.globalsign.com/pt-br/code-signing) são pontos de consulta. Confirmar por escrito se aceitam CPF ou exigem pessoa jurídica, documentação brasileira, entrega do token ou HSM remoto, carimbo e custo de renovação. Nenhuma contratação ou candidatura foi realizada.
+
+## Dossiê para revisão antes do envio
+
+O pedido continua em preparação. Apresentar como evidência o histórico de [ações do projeto](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/workflows/windows.yml), as versões publicadas no mesmo formato quando existirem, os commits verificados e a matriz de testes de cada pacote. Os ensaios Ed25519 são independentes do certificado Authenticode. Não atribuir à Fundação autoria ou aprovação dos instaladores experimentais.
+
+Antes de enviar, preencher a lista com links públicos auditáveis.
+
+- [ ] Identificar integrantes, funções e substitutos da equipe mantenedora e o aprovador independente com MFA.
+- [ ] Apresentar histórico de distribuição do instalador e evidências de uso e reputação. Pré-releases recentes não garantem aceitação.
+- [ ] Confirmar direitos, ausência de licenciamento comercial duplo e elegibilidade de cada componente, incluindo a exceção do runtime WebView2 e o empacotamento dos pesos. Qwen2.5 Coder 1,5B é opcional e externo. O modelo oficial tem [licença Apache 2.0](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF).
+- [ ] Anexar SBOM, fontes, configurações de build, versões PE, hashes e relação fechada dos executáveis próprios. Resolver exceções com a Fundação antes da assinatura.
+- [ ] Revisar a política de privacidade e publicar o contato de segurança. Proteger tags e ambiente com revisores e concluir a integração do build confiável após aprovação.
+- [ ] Obter aprovação expressa para envio da candidatura. Não instalar aplicativo externo nem enviar dados da equipe sem ela.

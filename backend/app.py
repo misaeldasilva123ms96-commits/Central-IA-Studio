@@ -28,6 +28,7 @@ from .storage import Store
 from .runtime import resource_root,build_info,canonical_executable,DATA_SCHEMA
 from .data_paths import resolve_data
 from .folders import browse_folders
+from . import chat_library
 from .generation_stats import DEFAULT_SYSTEM_PROMPT,backend_timings,estimate_seconds
 from .attachments import MAX_FILE,extract,public_attachment,model_message
 from .agent_tools import ApprovalBroker,definitions
@@ -118,6 +119,7 @@ def create_app(data_dir=None):
     build=build_info()
     engine = Engine(store)
     media = MediaService(store,engine)
+    library_manager = chat_library.ChatLibrary(store.directory)
     mcp = MCPBridge(store)
     approvals = ApprovalBroker()
     uploads = asyncio.Semaphore(2)
@@ -142,6 +144,7 @@ def create_app(data_dir=None):
         logger.info('Gerenciador iniciado')
         try:yield
         finally:
+            library_manager.cancel.set()
             await media.close()
             try:await mcp.close()
             finally:
@@ -157,6 +160,8 @@ def create_app(data_dir=None):
     app.include_router(release_router)
     app.state.store, app.state.engine, app.state.approvals, app.state.mcp = store, engine, approvals, mcp
     app.state.media = media
+    app.state.chat_library = library_manager
+    chat_library.mount(app, library_manager, lambda: Settings(**store.get('settings',{})).folders, media)
 
     @app.middleware('http')
     async def local_security(request, call_next):
@@ -231,7 +236,7 @@ def create_app(data_dir=None):
 
     @app.get('/api/models')
     def models():
-        result=discover(Settings(**store.get('settings',{})).folders)
+        result=library_manager.scan(Settings(**store.get('settings',{})).folders)
         excluded=media.excluded_paths()
         result['models']=[m for m in result['models'] if m['path'] not in excluded]
         return result
@@ -315,7 +320,7 @@ def create_app(data_dir=None):
         if engine.generation_lock.locked():
             raise ValueError('Interrompa a geração antes de iniciar o motor')
         if str(Path(value.path).resolve()) in media.excluded_paths():raise ValueError('Este arquivo pertence a um pacote multimídia; utilize Studio Multimídia.')
-        library = discover(Settings(**store.get('settings',{})).folders)['models']
+        library = library_manager.scan(Settings(**store.get('settings',{})).folders)['models']
         matching = next((m for m in library if m['path'] == str(Path(value.path).resolve())),None)
         if matching and matching.get('projector'):raise ValueError('Este GGUF é um projetor. Selecione o modelo principal e configure o projetor no perfil.')
         if not matching or not matching.get('metadata'):
@@ -329,6 +334,7 @@ def create_app(data_dir=None):
 
     @app.post('/api/engine/stop')
     async def stop():
+        media.resume_chat=None
         if engine.generation_lock.locked():
             await engine.abort()
         async with engine.lifecycle_lock:
@@ -680,7 +686,7 @@ def create_app(data_dir=None):
                 try:
                     store.add_message(value.conversation,'assistant',content,reasoning,stats,created=created)
                     if value.benchmark:
-                        library = discover(Settings(**store.get('settings',{})).folders)['models']
+                        library = library_manager.scan(Settings(**store.get('settings',{})).folders)['models']
                         active = next((m for m in library if m['path']==engine.active_path),{})
                         result = {'kind':'benchmark','model':limits['model'],'quantization':active.get('metadata',{}).get('quantization'),
                             'prompt':messages,'profile':value.profile.model_dump(),'stats':stats,'result':content,'reasoning':reasoning,

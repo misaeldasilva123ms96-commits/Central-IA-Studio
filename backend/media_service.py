@@ -14,6 +14,8 @@ from .media_native import build_command,probe_engine,run_owned,detect_hardware,s
 from .media_windows_hardware import measure
 from .media_store import MediaStore,safe_output,ACTIVE,TERMINAL
 from .runtime import resource_root
+from .media_budget import budget, MIB
+from .domain import Profile
 
 RAM_CAPACITY = re.compile(
     r'RAM (weight|graph) capacity exceeded\. Requested (\d+) bytes, (\d+) bytes available',
@@ -40,6 +42,7 @@ class MediaService:
         self.store=store;self.text_engine=text_engine;self.db=MediaStore(store);self.components=RuntimeComponents(store)
         self.wake=asyncio.Event();self.closing=threading.Event();self.worker=None;self.probing=None
         self.installations={};self.cancellations={};self.active=None;self.native_pid=None;self.live_sample=None
+        self.resume_chat=None
         self.hardware=detect_hardware(store.directory);self.hardware['gpus']=[]
         self.probes={};self.ffmpeg_probe=None;self.encoder=None;self.runtime_error=None
     def config(self):
@@ -113,7 +116,9 @@ class MediaService:
             models.append(dict(model,total_bytes=sum(c['size'] for c in model['components']),installed=present and not busy,
                                installation=self.db.install(model['id']),package=package,
                                status='installing' if busy else 'installed' if present else 'not-installed'))
-        return dict(config=config.model_dump(),models=models,hardware=self.hardware,runtimes=self.components.status(config),
+        ram=psutil.virtual_memory()
+        return dict(config=config.model_dump(),models=models,hardware=dict(self.hardware,ram_available=ram.available),
+                    memory_plan=budget(ram.total,ram.available),runtimes=self.components.status(config),
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
                     ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,image_profiles=IMAGE_PRESETS,summary=self.summary())
     def summary(self):
@@ -221,7 +226,7 @@ class MediaService:
         self.db.remove_package(model_id);self.db.set_install(model_id,'removed',dict(progress=None,error=None))
         return dict(removed=True,imported_files_preserved=True)
 
-    def enqueue(self,model_id,parameters,*,experimental=False,unload_text=False,allow_external_overlap=False,purpose='generation'):
+    def enqueue(self,model_id,parameters,*,experimental=False,unload_text=False,allow_external_overlap=False,purpose='generation',auto_memory=False):
         if model_id in self.installations:raise ValueError('Aguarde a instalação ou verificação do modelo.')
         model=get_model(model_id);validate_for_model(model,parameters)
         package=self.db.package(model_id)
@@ -232,7 +237,7 @@ class MediaService:
         for component in model['components']:
             path=Path(package['paths'].get(component['role'],''))
             if not path.is_file() or path.stat().st_size!=component['size']:raise ValueError('Instalação incompleta; verifique os arquivos do modelo')
-        runtime=dict(experimental=True,unload_text=unload_text or config.unload_text_on_generate,
+        runtime=dict(experimental=True,auto_memory=auto_memory,unload_text=unload_text or config.unload_text_on_generate,
                      allow_external_overlap=allow_external_overlap,purpose=purpose)
         job=self.db.create_job(model_id,parameters.model_dump(),config.outputs_directory,runtime)
         self.cancellations[job['id']]=threading.Event();self.wake.set()
@@ -271,7 +276,12 @@ class MediaService:
                             async with self.text_engine.lifecycle_lock:
                                 status=await self.text_engine.status()
                                 if status['owned']:
-                                    if not job['runtime'].get('unload_text'):
+                                    ram=psutil.virtual_memory()
+                                    automatic=job['runtime'].get('auto_memory') and (
+                                        job['parameters']['task']=='text-to-video' or ram.available < 6*1024*MIB or ram.total < 14*1024*MIB)
+                                    if automatic and status.get('active_path') and status.get('launch_profile'):
+                                        self.resume_chat=(status['active_path'],status['launch_profile'])
+                                    if not automatic and not job['runtime'].get('unload_text'):
                                         raise ValueError('Há um modelo textual gerenciado carregado. Autorize descarregá-lo antes da geração multimídia.')
                                     self.db.log(job['id'],'Descarregando o modelo textual gerenciado com autorização; histórico e perfil preservados.')
                                     await asyncio.to_thread(self.text_engine.stop)
@@ -290,7 +300,26 @@ class MediaService:
                     finally:
                         current=self.db.job(job['id'])
                         if current.get('started'):self.db.change_job(job['id'],elapsed=time.time()-current['started'],completed=time.time())
+                        if self.resume_chat and not self.db.next_waiting():
+                            await self._resume(job['id'])
                         self.active=None;self.native_pid=None;self.cancellations.pop(job['id'],None)
+    async def _resume(self,jid):
+        async with self.text_engine.lifecycle_lock:
+            if self.closing.is_set() or not self.resume_chat:
+                return
+            path,profile=self.resume_chat
+            self.resume_chat=None
+            try:
+                size=Path(path).stat().st_size
+                if psutil.virtual_memory().available < size+1536*MIB:
+                    self.db.log(jid,'Pouca RAM para retomar o chat. Reabra o modelo na biblioteca.')
+                    return
+                if not (await self.text_engine.status())['connected']:
+                    await asyncio.to_thread(self.text_engine.start,path,Profile(**profile))
+                    self.db.log(jid,'Reiniciando o modelo de conversa com o perfil anterior.')
+            except Exception:
+                self.db.log(jid,'A sessão foi mantida. Retome o modelo na biblioteca.')
+
     def _execute(self,job,event):
         stopped=lambda:event.is_set() or self.closing.is_set()
         config=self.config();p=MediaParameters(**job['parameters'])
@@ -356,10 +385,20 @@ class MediaService:
                 ram=psutil.virtual_memory();self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
                 if p.task=='text-to-video' and ram.available<=1024**3:
                     raise ValueError('Há 1 GiB de RAM livre ou menos para o vídeo. Feche aplicativos e tente novamente.')
+                plan=budget(ram.total,ram.available,p.width,p.height,p.frames)
+                if p.task=='text-to-video' and not plan['sufficient']:
+                    raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
                 command=build_command(str(engine),model,package['paths'],p,observed['capabilities'])
+                if p.task=='text-to-video' and plan['sequential']:
+                    options=observed['capabilities'].get('options',[])
+                    if 'disable-prefetch' in options and '--disable-prefetch' not in command:
+                        command.append('--disable-prefetch')
+                    if 'conditioning-cache-size' in options:
+                        command.extend(['--conditioning-cache-size','0'])
+                    self.db.log(job['id'],'Memória limitada. Reutilização de buffers pelo motor e pré-busca reduzida conforme suporte.')
                 if stopped():raise DownloadCancelled()
                 self.db.change_job(job['id'],status='loading',backend=selected,phase='Carregando modelo e codificando prompt',
-                                   seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),hardware=self.hardware,engine_sha256=observed['sha256']))
+                                   seed=p.seed,command=command,runtime=dict(job['runtime'],resolved_parameters=p.model_dump(),memory_plan=plan,hardware=self.hardware,engine_sha256=observed['sha256']))
                 peak_vram=[None]
                 last_vram=[-4.]
                 current_vram=[None]
