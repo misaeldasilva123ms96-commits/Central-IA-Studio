@@ -177,3 +177,26 @@ também coletadas pelo PyInstaller. Isso não equivale ao tamanho comprimido.
 Mantivemos os caminhos de carga até haver prova de paridade sem essas cópias.
 O Setup passa a usar compressão LZMA2 normal. O ícone da janela e do Setup
 vem da marca já usada pelo frontend.
+
+## Revisão posterior a ec0dd8b
+
+Consulte a [matriz atual](MATRIZ_13.md), o [manual de atualização e recuperação](ATUALIZACOES_0_8.md),
+o [diagnóstico do Dell](DIAGNOSTICO_DELL.md), a [comparação de texto](QUALIDADE_QWEN_PT.md)
+e o [protocolo multimídia](QUALIDADE_MULTIMIDIA.md). Estas instruções substituem
+a descrição anterior da consulta exclusivamente manual.
+
+O Setup verifica o chat em uma janela temporária. Se falhar, confirme se o
+Windows possui .NET Framework 4.8, libere memória e execute novamente o mesmo
+instalador verificado. A reinstalação repõe componentes do aplicativo. Não a
+use como substituição do backup antes de uma troca de versão.
+
+Na instalação interativa, escolha a biblioteca depois dessa verificação. É possível
+prosseguir somente com Qwen. Para os pacotes opcionais, escolha uma pasta local,
+leia as licenças e autorize os downloads. A pasta passa a integrar a lista de
+GGUF e a receber os novos pacotes de mídia. Seus arquivos não são movidos.
+O assistente compara hashes e confere espaço disponível. A pausa é cooperativa,
+pode aguardar a leitura atual e preserva checkpoints. Retome na mesma pasta.
+Se sair, abra o Studio para concluir os downloads ou execute CentralDesktop.exe
+com o argumento --library com o Studio fechado. A instalação silenciosa ignora
+a biblioteca opcional. Modelos já importados de diretórios externos permanecem
+externos. Nunca selecione a pasta do programa para armazenar arquivos pessoais.
