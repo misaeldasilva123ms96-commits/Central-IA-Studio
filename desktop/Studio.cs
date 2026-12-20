@@ -202,16 +202,7 @@ internal sealed partial class Studio : Form
             var core = view.CoreWebView2;
             // Cookies ignore port boundaries. Isolate this private profile and disallow
             // loopback requests to other services, even for subresources.
-            // Fetch and XHR are restricted to this exact origin by connect-src.
-            // Keep request bodies in Chromium instead of transferring large uploads
-            // across the synchronous WebResourceRequested COM boundary.
-            foreach (CoreWebView2WebResourceContext context in Enum.GetValues(typeof(CoreWebView2WebResourceContext)))
-            {
-                if (context == CoreWebView2WebResourceContext.All ||
-                    context == CoreWebView2WebResourceContext.Fetch ||
-                    context == CoreWebView2WebResourceContext.XmlHttpRequest) continue;
-                core.AddWebResourceRequestedFilter("*", context);
-            }
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (sender, e) => {
                 Uri target;
                 if (Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out target) && target.IsLoopback &&

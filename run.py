@@ -13,6 +13,9 @@ def main():
     # A frozen extraction worker must exit through freeze_support before loading
     # FastAPI, opening the database, taking its lock or starting another UI.
     multiprocessing.freeze_support()
+    if sys.argv[1:] == ['--attachment-worker']:
+        from backend.attachments import attachment_worker
+        return attachment_worker(sys.stdin.buffer, sys.stdout.buffer)
     from backend.runtime import build_info
     p=argparse.ArgumentParser(description='Central IA Studio — IA local Windows')
     p.add_argument('--port',type=int,default=8765)
@@ -76,7 +79,23 @@ def main():
                     import secrets
                     app.state.desktop_session = secrets.token_hex(32)
                     def watch_window():
-                        sys.stdin.buffer.read(1)
+                        if os.name == 'nt':
+                            # Do not hold a synchronous ReadFile open on the process
+                            # standard handle while Windows starts a child process.
+                            import ctypes
+                            import msvcrt
+                            from ctypes import wintypes
+                            peek = ctypes.WinDLL('kernel32', use_last_error=True).PeekNamedPipe
+                            peek.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+                                             ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+                            peek.restype = wintypes.BOOL
+                            handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+                            available = wintypes.DWORD()
+                            while not done.wait(.2):
+                                if not peek(handle,None,0,None,ctypes.byref(available),None) or available.value:
+                                    break
+                        else:
+                            sys.stdin.buffer.read(1)
                         server.should_exit=True
                     threading.Thread(target=watch_window,name='central-window',daemon=True).start()
                     def report_ready():

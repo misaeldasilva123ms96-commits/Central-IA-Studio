@@ -130,16 +130,70 @@ def model_message(store,message):
     return {'role':message['role'],'content':content}
 
 
+def _parse(name, data):
+    if name.strip().lower().endswith('.pdf'):
+        from pypdf import overwrite_configuration
+        overwrite_configuration(maximum_declared_stream_length=8*1024*1024,zlib_maximum_output_length=4*1024*1024,
+                                stream_decoding_work_maximum_length=8*1024*1024)
+    return ingest(name, data)
+
+
+def attachment_worker(source, destination):
+    """Read one bounded payload. Only JSON and bytes cross the private pipes."""
+    try:
+        header = source.readline(2048)
+        if not header.endswith(b'\n'):
+            return 2
+        name = json.loads(header)
+        if not isinstance(name, str) or len(name) > 180:
+            return 2
+        item = _parse(name, source.read(MAX_FILE + 1))
+        item.pop('data')
+        if item['vision'] is not None:
+            item['vision'] = base64.b64encode(item['vision']).decode('ascii')
+        result = {'item':item}
+    except ValueError as exc:
+        result = {'error':str(exc)}
+    destination.write(json.dumps(result, ensure_ascii=False).encode('utf-8'))
+    return 0
+
+
+def extract_isolated(name, data):
+    import subprocess
+    import sys
+    from pathlib import Path
+    if len(name) > 180 or len(data) > MAX_FILE:
+        raise ValueError('Anexo ou nome de arquivo muito grande.')
+    command = [sys.executable]
+    if not getattr(sys, 'frozen', False):
+        command.append(str(Path(__file__).resolve().parent.parent / 'run.py'))
+    command.append('--attachment-worker')
+    try:
+        child = subprocess.run(command, input=json.dumps(name, ensure_ascii=False).encode('utf-8') + b'\n' + data,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
+        reply = json.loads(child.stdout)
+    except subprocess.TimeoutExpired:
+        raise ValueError('Extração excedeu 20 segundos. Divida o documento.') from None
+    except (subprocess.SubprocessError, OSError, ValueError):
+        raise ValueError('O extrator de anexos não pôde concluir a leitura.') from None
+    if 'error' in reply:
+        raise ValueError(reply['error'])
+    item = reply['item']
+    if item['sha256'] != hashlib.sha256(data).hexdigest():
+        raise ValueError('Conteúdo do anexo divergente.')
+    item['data'] = data
+    if item['vision'] is not None:
+        item['vision'] = base64.b64decode(item['vision'], validate=True)
+    return item
+
+
 def _extract_worker(pipe,name,data):
     try:
         if __import__('os').name!='nt':
             import resource
             resource.setrlimit(resource.RLIMIT_AS,(512*1024*1024,512*1024*1024))
-        if name.strip().lower().endswith('.pdf'):
-            from pypdf import overwrite_configuration
-            overwrite_configuration(maximum_declared_stream_length=8*1024*1024,zlib_maximum_output_length=4*1024*1024,
-                                    stream_decoding_work_maximum_length=8*1024*1024)
-        pipe.send((True,ingest(name,data)))
+        pipe.send((True,_parse(name,data)))
     except BaseException as error:
         pipe.send((False,str(error) or 'Falha ao extrair documento.'))
     finally:pipe.close()
@@ -147,6 +201,9 @@ def _extract_worker(pipe,name,data):
 
 def extract(name,data):
     """Parser timeout is enforced by terminating an isolated worker, including on Windows."""
+    import sys
+    if sys.platform == 'win32' and '--desktop' in sys.argv:
+        return extract_isolated(name, data)
     import multiprocessing
     context=multiprocessing.get_context('spawn')
     reader,writer=context.Pipe(duplex=False)
