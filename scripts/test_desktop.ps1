@@ -27,6 +27,13 @@ foreach ($attempt in 1,2) {
     Invoke-DesktopTestProcess $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$install`" /LOG=`"$log`""
     if (!(Test-Path "$install/starter/NOTICE.txt")) { throw 'Reparo não repôs o aviso de licença' }
     if ($attempt -eq 1) {
+        $env:CENTRAL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'Chat novo'
+        try {
+            python scripts/test_desktop_chat.py --exe "$install/CentralIAStudio.exe" --out work/desktop-output/inference.json
+            if ($LASTEXITCODE) { throw 'Chat falhou' }
+        } finally {
+            $env:CENTRAL_DATA_DIR = $data
+        }
         python scripts/check_setup_library.py "$install/CentralIAStudio.exe"
         if ($LASTEXITCODE) { throw 'A biblioteca do instalador falhou' }
     }
@@ -35,13 +42,6 @@ foreach ($attempt in 1,2) {
     if (Get-Process CentralIAStudio -ErrorAction SilentlyContinue) { throw 'Serviço órfão' }
     if ($attempt -eq 1) {
         Set-Content "$data/preserve.txt" 'preservar'
-        $env:CENTRAL_DATA_DIR = Join-Path $env:RUNNER_TEMP 'Chat novo'
-        try {
-            python scripts/test_desktop_chat.py --exe "$install/CentralIAStudio.exe" --out work/desktop-output/inference.json
-            if ($LASTEXITCODE) { throw 'Chat falhou' }
-        } finally {
-            $env:CENTRAL_DATA_DIR = $data
-        }
     }
 }
 Invoke-DesktopTestProcess "$install/unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'

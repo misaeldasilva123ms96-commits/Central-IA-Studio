@@ -40,6 +40,14 @@ def check_chat(client, secret, model, started):
     engine = psutil.Process(status['pid'])
     if engine.ppid() != info['runtime']['pid']:
         raise RuntimeError('Processo de inferência não pertence ao aplicativo.')
+    png = (Path(__file__).resolve().parents[1] / 'frontend/dist/central-mark.png').read_bytes()
+    upload = client.post('/api/attachments', params={'name':'studio.png'}, content=png,
+                         headers={'Content-Type':'application/octet-stream'}, timeout=40)
+    item = upload.raise_for_status().json()
+    original = client.get('/api/attachments/' + item['id'] + '/content').raise_for_status()
+    if item['kind'] != 'image' or original.content != png:
+        raise RuntimeError('O PNG recuperado não corresponde ao original.')
+    print('PNG verificado pelo serviço instalado.', flush=True)
     cid = client.post('/api/conversations', json={}).raise_for_status().json()['id']
     prompt = 'Qual é a capital da França? Responda em português com o nome da cidade.'
     request = {'conversation': cid, 'content': prompt,
@@ -71,7 +79,7 @@ def check_chat(client, secret, model, started):
     if messages[-1]['role'] != 'assistant' or messages[-1]['content'] != answer:
         raise RuntimeError('A conversa persistida diverge do streaming.')
     result = {'commit': info['commit'], 'model': model.name, 'sha256': SHA256,
-              'prompt': prompt, 'answer': answer, 'deltas': len(chunks),
+              'png_verified_bytes': len(png), 'prompt': prompt, 'answer': answer, 'deltas': len(chunks),
               'ready_seconds': ready, 'engine_rss_bytes': engine.memory_info().rss,
               'contains_paris': 'paris' in answer.casefold(),
               'stats': {k: stats[k] for k in ('generated_tokens', 'ttft', 'tokens_per_second',
