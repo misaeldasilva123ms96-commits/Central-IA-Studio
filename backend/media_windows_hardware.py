@@ -5,7 +5,7 @@ import subprocess
 from .runtime import resource_root
 
 
-def measure(pid=None):
+def measure(pid=None, *, cpu=False):
     if os.name != 'nt':
         return None
     root = resource_root()
@@ -14,7 +14,9 @@ def measure(pid=None):
     if executable is None:
         return None
     args = [str(executable)]
-    if pid is not None:
+    if cpu:
+        args.append('--cpu')
+    elif pid is not None:
         args.extend(['--pid', str(int(pid))])
     try:
         result = subprocess.run(args, capture_output=True, timeout=3, check=True,

@@ -203,6 +203,10 @@ def test_installed_package_runs_the_real_service_command_builder(
             assert job['status'] == 'failed'
             assert job['error'] == ('RAM insuficiente para carregar os pesos do modelo. '
                                     'O motor solicitou 3,40 GiB e podia usar 0,57 GiB. Libere RAM e tente novamente.')
+            failure = job['metrics']['native']['allocation_failure']
+            assert failure['engine_available_bytes']==615014400
+            assert failure['host_available_bytes']==8*1024**3
+            assert failure['requested_bytes']==3648778240
             assert any('RAM weight capacity exceeded' in log['text'] for log in job['logs'])
             assert c.get('/api/media/gallery').json() == []
             return

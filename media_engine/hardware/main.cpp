@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <intrin.h>
 #include <dxgi1_4.h>
 #include <pdh.h>
 #include <pdhmsg.h>
@@ -41,7 +42,18 @@ static int adapters() {
         first = false;
         std::cout << "{\"name\":" << json_string(desc.Description)
             << ",\"vendor_id\":" << desc.VendorId << ",\"device_id\":" << desc.DeviceId
-            << ",\"dedicated_bytes\":" << desc.DedicatedVideoMemory << "}";
+            << ",\"dedicated_bytes\":" << desc.DedicatedVideoMemory
+            << ",\"shared_bytes\":" << desc.SharedSystemMemory;
+        // DXGI budgets belong to this diagnostic process, not to the inference engine.
+        ComPtr<IDXGIAdapter3> modern;
+        if (SUCCEEDED(adapter.As(&modern))) {
+            DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+            if (SUCCEEDED(modern->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info)))
+                std::cout << ",\"probe_local_budget_bytes\":" << info.Budget;
+            if (SUCCEEDED(modern->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &info)))
+                std::cout << ",\"probe_nonlocal_budget_bytes\":" << info.Budget;
+        }
+        std::cout << "}";
     }
     std::cout << "]";
     return 0;
@@ -77,6 +89,24 @@ static int dedicated_usage(unsigned long pid) {
 
 int wmain(int argc,wchar_t** argv) {
     if (argc == 1) return adapters();
+    if (argc == 2 && !wcscmp(argv[1], L"--cpu")) {
+        int regs[4]{};
+        __cpuid(regs, 0);
+        const int last = regs[0];
+        if (last < 1) return 2;
+        __cpuid(regs, 1);
+        const int flags = regs[2];
+        const bool avx = IsProcessorFeaturePresent(PF_AVX_INSTRUCTIONS_AVAILABLE) != FALSE;
+        bool bmi2 = false;
+        if (last >= 7) {
+            __cpuidex(regs, 7, 0);
+            bmi2 = (regs[1] & (1 << 8)) != 0;
+        }
+        std::cout << std::boolalpha << "{\"fma\":" << (avx && (flags & (1 << 12)))
+                  << ",\"f16c\":" << (avx && (flags & (1 << 29)))
+                  << ",\"bmi2\":" << bmi2 << "}";
+        return 0;
+    }
     if (argc != 3 || wcscmp(argv[1],L"--pid")) return 1;
     wchar_t* end = nullptr;
     unsigned long pid = wcstoul(argv[2],&end,10);

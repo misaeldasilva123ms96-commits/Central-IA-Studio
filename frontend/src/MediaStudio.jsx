@@ -55,8 +55,9 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const model=compatible.find(m=>m.id===modelIds[tab])??compatible[0];
  const video=tab===VIDEO, profiles=tab===IMAGE?data.image_profiles:data.profiles;
  const plan=data.memory_plan;
- const preset=profiles[profile==='automatico'?(plan?.preset||'teste_rapido'):profile]??profiles.equilibrado;
- const parameters={...preset.parameters,seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
+ const automatic=video?(data.recommendation?.video||plan?.preset||'amostra'):(data.recommendation?.image||'economico');
+ const preset=profiles[profile==='automatico'?automatic:profile]??profiles.equilibrado;
+ const parameters={...preset.parameters,...(profile==='automatico'&&data.recommendation?{threads:Math.min(preset.parameters.threads,data.recommendation.threads)}:{}),seed:-1,...options,task:tab,prompt,negative_prompt:negative,backend,allow_cpu_fallback:fallback,output_format:format};
  const singlePass=video&&parameters.cfg_scale===1;
  if(singlePass)parameters.negative_prompt='';
  const durationValue=Number(duration);
@@ -71,7 +72,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const recentVideos=assets.filter(asset=>asset.kind==='video').slice(0,4);
  const inst=model?.installation, progress=inst?.progress, installing=data.summary.installing.includes(model?.id);
  function select(mode){
-   setSuggestion('');setDuration(null);setTab(mode);setOptions({});setProfile(mode===IMAGE?'equilibrado':'automatico');setFormat(mode===IMAGE?'png':'mp4');
+   setSuggestion('');setDuration(null);setTab(mode);setOptions({});setProfile('automatico');setFormat(mode===IMAGE?'png':'mp4');
  }
  function setOption(k,v){if(k==='frames')setDuration(null);setOptions(o=>({...o,[k]:v}));}
  function install(extra={}){return act(async()=>{await api('/media/install',{...confirmBody,model_id:model.id,accept_license:true,...extra});setDialog('');});}
@@ -104,7 +105,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  <div className={video?'media-composer':undefined}>
  <label className="field media-prompt">Descreva {video?'o vídeo':'a imagem'}<textarea ref={promptField} value={prompt} onChange={e=>setPrompt(e.target.value)} rows={video?4:3} placeholder={video?'Descreva a cena, a ação e o movimento da câmera.':undefined}/></label>
  {video&&plan&&<p className={estimate>plan.available_mib?'warning':''}>Estimativa de RAM livre para vídeo · {estimate} MiB necessários · {plan.available_mib} MiB disponíveis. {estimate>plan.available_mib?'Libere memória antes de gerar. ':''}O modo automático pode pausar o chat gerenciado e retomar o perfil após a geração.</p>}
- <div className="parameter-grid"><label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}>{video&&<option value="automatico">Automático · {plan?.tier||8} GB · {profiles[plan?.preset]?.name||"Teste rápido"}</option>}{Object.entries(profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>
+ <div className="parameter-grid"><label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}><option value="automatico">Automático · {plan?.tier||8} GB · {profiles[automatic]?.name}</option>{Object.entries(profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>
  {video&&<label className="field">Duração desejada (s)<input type="number" min="0.1" step="0.1" value={duration??(parameters.frames/parameters.fps).toFixed(2)} onChange={e=>setDuration(e.target.value)} aria-invalid={!validDuration}/></label>}
  {video&&backendPicker}
  <label className="field">Formato<select value={format} onChange={e=>setFormat(e.target.value)}>{(video?['mp4','gif','webm','frames']:['png','jpg']).map(x=><option key={x}>{x}</option>)}</select></label></div>
@@ -148,7 +149,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {dialog==='setup'&&<Dialog className="media-dialog" title="Gerenciar modelo e armazenamento" onClose={()=>setDialog('')}><div className="actions">
  {model&&<button onClick={()=>{setDialog('');setPicker('import');}}>Importar pasta</button>}
  {model?.installed&&!installing&&<><button onClick={()=>install({verify_only:true})}>Verificar arquivos</button><button onClick={()=>setDialog('remove')}>Desinstalar</button></>}</div>{[['models_directory','Modelos'],['outputs_directory','Resultados']].map(([k,label])=><p key={k}>{label} · {data.config[k]} <button onClick={()=>{setDialog('');setPicker(k);}}>Escolher pasta de {label.toLowerCase()}</button></p>)}<p>{data.hardware.cpu} · RAM disponível · {bytes(data.hardware.ram_available)}</p>
- {data.hardware.gpus.map((gpu,i)=><p key={i}>{gpu.name} · VRAM dedicada · {bytes(gpu.dedicated_bytes)}</p>)}
+ {data.hardware.gpus.map((gpu,i)=><p key={i}>{gpu.name} · VRAM dedicada · {bytes(gpu.dedicated_bytes)}{gpu.shared_bytes!=null&&<> · limite compartilhado {bytes(gpu.shared_bytes)} (parte da RAM)</>}{gpu.probe_local_budget_bytes!=null&&<> · orçamento DXGI da sonda {bytes(gpu.probe_local_budget_bytes)} (pode diferir do motor)</>}</p>)}
  <p>Dispositivos do motor · {data.hardware.devices.map(d=>d.description).join(', ')||'CPU'}</p>
  <button disabled={busy} onClick={()=>act(()=>api('/media/diagnostic',confirmBody))}>Detectar hardware novamente</button>
  {video&&model?.installed&&<button disabled={busy} onClick={()=>act(async()=>{await api('/media/jobs',{...confirmBody,experimental:true,purpose:'diagnostic',model_id:model.id,auto_memory:video&&profile==="automatico",unload_text:unload,parameters:{...data.profiles.wan_leve.parameters,backend,allow_cpu_fallback:fallback,output_format:'mp4',prompt:'Um barco pequeno em um lago ensolarado'}});setDialog('');})}>Executar teste rápido de vídeo</button>}

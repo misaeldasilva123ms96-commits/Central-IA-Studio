@@ -6,6 +6,7 @@ import httpx
 import psutil
 from fastapi import HTTPException
 from .gguf import discover
+from .media_budget import hardware_profile
 from .media_catalog import _component, component_target
 from .media_downloads import download_component, verify_file, DownloadCancelled
 
@@ -31,7 +32,7 @@ def advice(hardware, available):
     if pending:
         reserve = max(reserve, 3072)
     ok = cores >= 2 and hardware.get('ram_total',0) >= 7*1024**3 and available >= reserve*1024**2
-    return dict(recommended=ok, probing=pending, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
+    return dict(profile=hardware_profile(hardware,available), recommended=ok, probing=pending, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
                 required_mib=reserve, size=CODER['size'])
 
 

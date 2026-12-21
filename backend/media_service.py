@@ -14,7 +14,7 @@ from .media_native import build_command,probe_engine,run_owned,detect_hardware,s
 from .media_windows_hardware import measure
 from .media_store import MediaStore,safe_output,ACTIVE,TERMINAL
 from .runtime import resource_root
-from .media_budget import budget, MIB
+from .media_budget import budget, MIB, hardware_profile
 from .domain import Profile
 
 RAM_CAPACITY = re.compile(
@@ -77,6 +77,11 @@ class MediaService:
         return checked.model_dump()
     def probe_available(self):
         config=self.config();errors={}
+        extra=measure(cpu=True)
+        if isinstance(extra,dict):
+            flags=set(self.hardware['instructions'])
+            flags.update(k for k in ('fma','f16c','bmi2') if extra.get(k) is True)
+            self.hardware['instructions']=sorted(flags)
         self.hardware['gpus']=measure() or []
         for backend in ('cpu','vulkan','cuda'):
             if self.closing.is_set():return
@@ -118,7 +123,8 @@ class MediaService:
                                status='installing' if busy else 'installed' if present else 'not-installed'))
         ram=psutil.virtual_memory()
         return dict(config=config.model_dump(),models=models,hardware=dict(self.hardware,ram_available=ram.available),
-                    memory_plan=budget(ram.total,ram.available),runtimes=self.components.status(config),
+                    memory_plan=budget(ram.total,ram.available),
+                    recommendation=hardware_profile(self.hardware,ram.available),runtimes=self.components.status(config),
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
                     ffmpeg=self.ffmpeg_probe,profiles=VIDEO_PRESETS,image_profiles=IMAGE_PRESETS,summary=self.summary())
     def summary(self):
@@ -338,12 +344,18 @@ class MediaService:
         last=[0.];phase=['loading'];tail=[]
         timings={}
         capacity_failure=None
+        capacity_detail=None
         stage_names={'loading tensors':'load_seconds','computing condition graph':'text_encoding_seconds',
                      'sampling':'sampling_seconds','computing vae decode graph':'decoding_seconds'}
         def line(text):
-            nonlocal capacity_failure
+            nonlocal capacity_failure,capacity_detail
             capacity_match=RAM_CAPACITY.search(text)
-            if capacity_match:capacity_failure=capacity_match
+            if capacity_match:
+                capacity_failure=capacity_match
+                kind,needed,remaining=capacity_match.groups()
+                capacity_detail=dict(stage=kind.lower(),requested_bytes=int(needed),
+                                     engine_available_bytes=int(remaining),
+                                     host_available_bytes=psutil.virtual_memory().available)
             logger.info(text);tail.append(text)
             if len(tail)>100:del tail[:-100]
             now=time.monotonic();lower=text.lower()
@@ -430,6 +442,8 @@ class MediaService:
                 finally:
                     self.native_pid=None
                     self.live_sample=None
+                if capacity_detail:
+                    native_result['allocation_failure']=capacity_detail
                 native_result.update(timings,peak_vram_bytes=peak_vram[0])
                 self.db.change_job(job['id'],metrics=dict(native=native_result,vram_peak_bytes=None))
                 if native_result.get('low_memory'):

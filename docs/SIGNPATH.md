@@ -1,6 +1,6 @@
 # Code signing policy · proposta para avaliação do SignPath Foundation
 
-**Parecer preliminar** — a elegibilidade do instalador completo permanece em aberto. Não houve envio de solicitação, aprovação ou contratação. A [AGPL-3.0](https://opensource.org/license/agpl-3-0) é reconhecida pela OSI. Os [termos da Fundação](https://signpath.org/terms) também exigem manutenção, publicação anterior no formato solicitado, reputação verificável, política de assinatura, origem de compilação auditável, revisão e aprovação manual. Os instaladores [0.8.1](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.1) e [0.8.2](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.2) já são públicos. A Fundação deve confirmar se essas pré-releases atendem ao requisito de distribuição. A reputação ainda é limitada. Em 21/12/2026 o repositório tinha zero estrelas e zero forks.
+**Parecer preliminar** — a elegibilidade do instalador completo permanece em aberto. Não houve envio de solicitação, aprovação ou contratação. A [AGPL-3.0](https://opensource.org/license/agpl-3-0) é reconhecida pela OSI. Os [termos da Fundação](https://signpath.org/terms) também exigem manutenção, publicação anterior no formato solicitado, reputação verificável, política de assinatura, origem de compilação auditável, revisão e aprovação manual. Os instaladores [0.8.3](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.3), [0.8.1](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.1) e [0.8.2](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.2) já são públicos. A Fundação deve confirmar se essas pré-releases atendem ao requisito de distribuição. A reputação ainda é limitada. Em 21/12/2026 o repositório tinha zero estrelas e zero forks.
 
 O mantenedor [misaeldasilva123ms96-commits](https://github.com/misaeldasilva123ms96-commits) declarou ser o único responsável por commits, revisão e aprovação manual e usar MFA no GitHub. Confirmar com a Fundação se aceita o acúmulo de papéis. Não alegar revisão independente. Solicitar cadastro pelo [formulário oficial](https://signpath.org/apply) somente após o titular revisar os dados de contato, termos e escopo. Ativar MFA também na SignPath.
 
@@ -10,8 +10,21 @@ O mantenedor [misaeldasilva123ms96-commits](https://github.com/misaeldasilva123m
 |---|---|---|
 |0.8.1|a3de4de61d7d32082b3e6f47e6453df869a80463|2e45401365545597a51857db9d35b8a93bceefb68e7496d374c92ddd3e19d494|
 |0.8.2|d461413cd2c094a83890c07df66b05059902480d|fbd6d359ca5edec548f61e4b4bdb8bb4e3adcf2418f25dfa56fd4e747999f57e|
+|0.8.3|f40d72a1da4d8059030eecbcfa60b7ba36578235|e0e0769586e392e475458fd391a7d86fde2b2445088b0f4e34dcc21659e78340|
 
 Descrever na página de download o chat local, as extensões e a geração multimídia. Informar que o Studio pode consultar o GitHub para verificar atualizações e documentar a opção de desativar a consulta. Revisar o aviso de privacidade no Setup e as conexões de provedores, extensões e downloads antes do envio.
+
+## Dados para o cadastro pelo titular
+
+- Projeto [Central IA Studio](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio), AGPL-3.0-or-later. [Fontes e testes da 0.8.3](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/50900523931).
+- [Canal privado para incidentes](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new), [política de segurança](../SECURITY.md), [origens e licenças](LICENCAS_E_ORIGENS.md).
+- O titular informa diretamente no formulário nome, e-mail de contato, função, perfil GitHub e dados de organização, se aplicáveis. Deve confirmar identidade, MFA, autoridade para representar o projeto e condições do serviço. Não inserir esses dados no repositório.
+- Escopo inicial de revisão restrito aos três PEs próprios. O produto e a versão devem coincidir. A partir da 0.8.4 o build verifica os metadados antes de gerar o Setup. Não solicitar assinatura retroativa das versões publicadas.
+- Informar distribuição experimental recente e equipe de uma pessoa. Perguntar se é necessário revisor adicional. Anexar evidências verificáveis de adoção quando disponíveis. Não declarar elegibilidade previamente.
+
+### Draft for the application
+
+Central IA Studio is an AGPL-3.0-or-later Windows application for local AI chat, document assistance and experimental media generation. We have shipped three public experimental x64 installers with corresponding sources, SHA-256 digests and GitHub Actions build records. The sole maintainer uses GitHub MFA and intends to review each signing request manually. Please confirm whether this approval model and the available release history meet your requirements. We request initial review of CentralDesktop.exe, CentralIAStudio.exe and StudioUpdate.exe only. Please advise on packaging the Microsoft WebView2 runtime and SDK, Apache-licensed Qwen model weights and the separately built upstream engines. We will preserve original vendor signatures and do not request signing third-party binaries.
 
 ## Escopo sugerido
 
@@ -42,13 +55,9 @@ Um [certificado comercial com proteção de chave](https://knowledge.digicert.co
 
 ## Code signing policy
 
-O [mantenedor do repositório](https://github.com/misaeldasilva123ms96-commits) administra a proposta e revisa o código. O responsável independente pela aprovação de assinatura ainda precisa ser designado e identificado publicamente. Nenhuma entidade está autorizada a assinar hoje. Após autorização, exigir MFA, aprovação independente por versão, tag protegida, revisão das alterações e dos workflows, conferência de testes e proveniência, registro de versão, hash, aprovador e carimbo. Rejeitar arquivos inesperados ou metadados PE divergentes. Suspender o fluxo em caso de incidente e seguir o [procedimento de recuperação](ATUALIZACOES_0_8.md). Publicar a atribuição da Fundação e os links dos responsáveis somente após aceitação.
+O [mantenedor do repositório](https://github.com/misaeldasilva123ms96-commits) administra a proposta e revisa o código. O mesmo mantenedor propõe aprovar as solicitações, sujeito à avaliação da Fundação. Nenhuma entidade está autorizada a assinar hoje. Após autorização, exigir MFA, aprovação manual por versão, tag protegida, revisão das alterações e dos workflows, conferência de testes e proveniência, registro de versão, hash, aprovador e carimbo. Rejeitar arquivos inesperados ou metadados PE divergentes. Suspender o fluxo em caso de incidente e seguir o [procedimento de recuperação](ATUALIZACOES_0_8.md). Publicar a atribuição da Fundação e os links dos responsáveis somente após aceitação.
 
-Na consulta às [releases](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases), as cinco versões até v0.4.0 não listavam ativos .exe diretos. Falta comprovar distribuição pública anterior do Setup, reputação suficiente e elegibilidade de todos os componentes. Os termos consultados não asseguram aceitação a desenvolvedores brasileiros. A seleção é individual por projeto. Confirmar a ausência de licenciamento duplo do projeto e conferir nome e versão dos recursos PE de cada executável.
-
-## Integração preparada e inativa
-
-A [ação local](../.github/actions/signpath/action.yml) não tem chamador. Após aceitação e autorização, instalar o aplicativo GitHub autorizado pela Fundação e configurar o [build confiável](https://docs.signpath.io/trusted-build-systems/github). Definir artefato raiz zip-file com lista fechada de PEs próprios. Produzir os binários de uma tag protegida em runner GitHub hospedado, com ações revisadas e fixadas por SHA. Transferir o ID do upload da mesma execução para artifact. Usar um job manual protegido por desktop-signing e revisores, com actions read e contents read. Mapear organization, project e policy aos identificadores aprovados e token exclusivamente ao segredo de ambiente SIGNPATH_API_TOKEN. Só habilitar SIGNPATH_ENABLED após revisão. Validar assinaturas e carimbos em work/signpath-reviewed, reempacotar e tratar desinstalador e Setup em etapas aprovadas separadas. Nunca dar o token ao build de PR. O caminho existente de certificado próprio é independente.
+O job de revisão da [ação local](../.github/actions/signpath/action.yml) existe no workflow Windows. Permanece inativo até aprovação e configuração pelo titular. O fluxo alternativo de SignTool é separado. Restringir o aplicativo GitHub ao repositório e a configuração do artefato aos PEs indicados.
 
 Regenerar [inventário](dependencies.json) com python scripts/dependency_inventory.py no ambiente limpo após instalar requirements-dev.txt e npm ci. Inclui ferramentas e pacotes opcionais do lock, inclusive de outras plataformas. Conferir o conteúdo realmente distribuído com os relatórios de build, fontes, NOTICES e os dois arquivos THIRD_PARTY. Complementar com WebView2 SDK 1.0.2903.40, runtime offline, .NET Framework 4.8, PyInstaller e motores nativos do artefato específico. Revisar manualmente termos e compatibilidade antes de submeter.
 
@@ -66,9 +75,9 @@ O pedido continua em preparação. Apresentar como evidência o histórico de [a
 
 Antes de enviar, preencher a lista com links públicos auditáveis.
 
-- [ ] Identificar integrantes, funções e substitutos da equipe mantenedora e o aprovador independente com MFA.
+- [ ] Identificar integrantes, funções e substitutos da equipe mantenedora e esclarecer a necessidade de outro aprovador com MFA.
 - [ ] Apresentar histórico de distribuição do instalador e evidências de uso e reputação. Pré-releases recentes não garantem aceitação.
 - [ ] Confirmar direitos, ausência de licenciamento comercial duplo e elegibilidade de cada componente, incluindo a exceção do runtime WebView2 e o empacotamento dos pesos. Qwen2.5 Coder 1,5B é opcional e externo. O modelo oficial tem [licença Apache 2.0](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF).
 - [ ] Anexar SBOM, fontes, configurações de build, versões PE, hashes e relação fechada dos executáveis próprios. Resolver exceções com a Fundação antes da assinatura.
-- [ ] Revisar a política de privacidade e publicar o contato de segurança. Proteger tags e ambiente com revisores e concluir a integração do build confiável após aprovação.
+- [ ] Revisar a política de privacidade e confirmar o contato privado de segurança. Proteger tags e ambiente com revisores e concluir a integração do build confiável após aprovação.
 - [ ] Obter aprovação expressa para envio da candidatura. Não instalar aplicativo externo nem enviar dados da equipe sem ela.

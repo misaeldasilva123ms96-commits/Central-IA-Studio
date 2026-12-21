@@ -3,7 +3,7 @@ import math
 
 DEFAULT_SYSTEM_PROMPT = (
     'Responda em português brasileiro ou no idioma solicitado. Siga o formato pedido. '
-    'Responda diretamente, sem repetir a pergunta. Preserve nomes e números. Se faltar informação, peça o dado necessário. Não invente fatos. Use blocos Markdown para código.'
+    'Responda diretamente, sem repetir a pergunta. Preserve nomes e números. Em cálculos, confira as operações e as unidades antes de responder. Se faltar informação, peça o dado necessário. Não invente fatos. Use blocos Markdown para código.'
 )
 
 def backend_timings(value):

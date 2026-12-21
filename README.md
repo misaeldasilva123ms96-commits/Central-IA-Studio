@@ -5,6 +5,12 @@ Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
 Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
 
+## Desktop 0.8.4 · candidata experimental
+
+[Manual e requisitos](docs/MANUAL_0_8_4.md) · [Notas da versão](docs/NOTAS_0_8_4.md) · [Segurança e privacidade](SECURITY.md) · [Assinatura de código](docs/SIGNPATH.md) · [Licenças](docs/LICENCAS_E_ORIGENS.md)
+
+O núcleo testado inclui chat local, histórico, anexos, GGUF externo e controle de permissões. O Setup Desktop, a atualização incremental e a geração de imagens e vídeos permanecem experimentais. O canal estável não oferece essas pré-releases. O Setup ainda não tem Authenticode. Confira o SHA-256 na página de downloads e respeite bloqueios do Windows.
+
 ## Studio Multimídia experimental
 
 O Studio integra instalação assistida, fila local e galeria de imagens e vídeos.
@@ -14,7 +20,7 @@ e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
 
 ## Instalação no Windows x64
 
-Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.3-x64.exe** e abra **Central IA Studio**
+Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.4-x64.exe** e abra **Central IA Studio**
 no menu Iniciar. A instalação é por usuário. O instalador inclui o runtime
 offline do WebView2, a interface, o serviço Python e os motores locais.
 O Windows precisa do .NET Framework 4.8. O Setup inclui o Qwen 2.5 0.5B Instruct Q4_K_M para o chat local em perfis novos. Modelos adicionais ficam externos.

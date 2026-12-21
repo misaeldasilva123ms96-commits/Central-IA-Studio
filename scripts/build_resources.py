@@ -41,6 +41,8 @@ def prepare(root=ROOT):
     if len(number)!=4:raise ValueError('Versão precisa seguir major.minor.patch.')
     text="VSVersionInfo(ffi=FixedFileInfo(filevers="+repr(number)+",prodvers="+repr(number)+",mask=0x3f,flags=0x0,OS=0x40004,fileType=0x1,subtype=0x0,date=(0,0)),kids=[StringFileInfo([StringTable('040904B0',[StringStruct('CompanyName','Central IA Studio'),StringStruct('FileDescription','Central IA Studio'),StringStruct('FileVersion',"+repr(version)+"),StringStruct('InternalName','CentralIAStudio'),StringStruct('OriginalFilename','CentralIAStudio.exe'),StringStruct('ProductName','Central IA Studio'),StringStruct('ProductVersion',"+repr(version)+"),StringStruct('Comments',"+repr('Commit '+commit)+")])]),VarFileInfo([VarStruct('Translation',[1033,1200])])])"
     (out/'windows-version.txt').write_text(text,encoding='utf-8')
+    updater=text.replace('CentralIAStudio','StudioUpdate')
+    (out/'updater-version.txt').write_text(updater,encoding='utf-8')
     for mode in ['onedir','onefile']:
         folder=out/mode;folder.mkdir()
         (folder/'build-info.json').write_text(json.dumps(base|{'distribution':mode},indent=2),encoding='utf-8')

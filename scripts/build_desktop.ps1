@@ -1,10 +1,10 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $stage = 'work/desktop-stage/CentralIAStudio'
-$setup = 'work/desktop-output/CentralIAStudio-Setup-0.8.3-x64.exe'
+$setup = 'work/desktop-output/CentralIAStudio-Setup-0.8.4-x64.exe'
 Expand-Archive -LiteralPath Central-IA-Studio-Windows-x64.zip -DestinationPath work/desktop-stage
 $metadata = Get-Content "$stage/_internal/build-info.json" -Raw | ConvertFrom-Json
-if ($metadata.version -ne '0.8.3' -or $metadata.commit -ne (git rev-parse HEAD)) { throw 'Versão ou commit incorreto' }
+if ($metadata.version -ne '0.8.4' -or $metadata.commit -ne (git rev-parse HEAD)) { throw 'Versão ou commit incorreto' }
 $starter = New-Item -ItemType Directory -Path "$stage/starter"
 $name = 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
 $revision = '9217f5db79a29953eb74d5343926648285ec7e67'
@@ -23,8 +23,14 @@ if ($LASTEXITCODE) { throw 'Conversão do ícone do Studio falhou' }
 dotnet publish desktop/CentralDesktop.csproj -c Release -o work/desktop-ui
 if ($LASTEXITCODE) { throw 'Compilação da janela falhou' }
 Copy-Item work/desktop-ui/* $stage -Recurse -Force
-python -m PyInstaller --paths . --onefile --windowed --noupx --name StudioUpdate --distpath $stage --specpath work/update-spec --workpath work/update-build scripts/studio_updater.py
+python -m PyInstaller --paths . --onefile --windowed --noupx --version-file ([IO.Path]::GetFullPath('work/freeze-resources/updater-version.txt')) --name StudioUpdate --distpath $stage --specpath work/update-spec --workpath work/update-build scripts/studio_updater.py
 if ($LASTEXITCODE -or !(Test-Path "$stage/StudioUpdate.exe")) { throw 'Falha ao compilar o atualizador' }
+foreach ($name in 'CentralDesktop.exe','CentralIAStudio.exe','StudioUpdate.exe') {
+    $pe = (Get-Item -LiteralPath "$stage/$name").VersionInfo
+    if ($pe.ProductName -cne 'Central IA Studio' -or $pe.ProductVersion -cne $metadata.version) {
+        throw "Metadados de produto divergentes em $name"
+    }
+}
 $runtime = 'work/WebView2-x64.exe'
 Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124701' -OutFile $runtime
 $signature = Get-AuthenticodeSignature $runtime

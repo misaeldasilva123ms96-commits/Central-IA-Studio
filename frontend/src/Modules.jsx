@@ -29,10 +29,19 @@ function ChatSuggestion({scan,notify,models,choose}){
    notify(result.reused?'Modelo encontrado na biblioteca. Nenhuma cópia criada.':'Modelo validado e instalado na biblioteca.');
   }catch(e){notify(e.message,true)}finally{setBusy(false)}
  };
+ const hw=info.profile;
  const local=models.find(m=>m.size===info.size && m.name.toLowerCase().endsWith('qwen2.5-coder-1.5b-instruct-q4_k_m.gguf') && m.metadata?.['general.architecture']);
+ const external=models.filter(m=>m.metadata?.['general.architecture']&&m.size>0&&m!==local&&!m.name.toLowerCase().startsWith('qwen2.5-0.5b-instruct-'));
  return <section className="panel">
   <h3>{info.recommended?'Recomendado agora · Qwen2.5 Coder 1,5B':'Recomendado agora · Qwen2.5 0,5B'}</h3>
   <p>{info.cores} núcleos · {info.free_mib} MiB livres · {info.probing?'GPU em verificação':info.gpu?'GPU detectada'+(info.dedicated_mib?' · '+info.dedicated_mib+' MiB dedicados':''):'CPU como referência'}. Para o Coder, recomendamos ao menos {info.required_mib} MiB livres, 8 GB de RAM e dois núcleos.</p>
+  {hw&&<details><summary>Perfil de hardware · {hw.below_minimum?'abaixo de 8':hw.tier} GB · {{cpu:'CPU',shared:'GPU compartilhada ou limitada',dedicated:'GPU dedicada'}[hw.graphics]}</summary>
+   <p>{hw.cpu} · {hw.instructions.join(', ')||'instruções não identificadas'}. Dispositivos de mídia detectados: {hw.backends.join(', ')||'sem GPU confirmada'}.</p>
+   {hw.unconfirmed_cpu?.length>0&&<p className="warning">Instruções do motor integrado ainda não confirmadas · {hw.unconfirmed_cpu.join(', ')}. Confira a compatibilidade antes de iniciar.</p>}
+   <p>Para começar, use {hw.threads} threads e contexto de {hw.context} tokens. Ajustes manuais são preservados.</p>
+   <p>Estimativa conservadora para GGUF externo · até {hw.max_gguf_mib} MiB por arquivo. O consumo varia com a arquitetura e o contexto.</p>
+   {external.length>0&&<ul>{external.map(m=><li key={m.path}>{m.name} · {m.size<=hw.max_gguf_mib*1048576?'dentro da estimativa':'acima da estimativa atual'}</li>)}</ul>}
+  </details>}
   <p>O Coder 1,5B Q4_K_M é opcional. O modelo inicial e os seus GGUFs permanecem disponíveis.</p>
   {downloading?<><progress max={info.size} value={info.progress.received||0}/> {bytes(info.progress.received||0)} de {bytes(info.size)} <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button></>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
    <p>Ao baixar, você aceita a licença Apache 2.0. Origem oficial Qwen no Hugging Face. O Studio confere o SHA-256 antes de instalar.</p>

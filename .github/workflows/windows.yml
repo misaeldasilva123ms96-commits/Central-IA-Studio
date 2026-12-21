@@ -121,6 +121,8 @@ jobs:
           cmake --build work/hardware-build --config Release
           if ($LASTEXITCODE -ne 0) { throw 'CompilaÃ§Ã£o do diagnÃ³stico falhou' }
           Copy-Item work/hardware-build/Release/central-media-hardware.exe work/media-runtime/
+          $cpu = & work/media-runtime/central-media-hardware.exe --cpu
+          if ($LASTEXITCODE -ne 0 -or ($cpu | ConvertFrom-Json).bmi2 -isnot [bool]) { throw 'Diagnóstico da CPU inválido' }
           $json = & work/media-runtime/central-media-hardware.exe
           if ($LASTEXITCODE -ne 0) { throw 'EnumeraÃ§Ã£o DXGI falhou' }
           $null = ConvertFrom-Json -InputObject $json
@@ -230,7 +232,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: CentralIAStudio-Setup-0.8.3-x64
+          name: CentralIAStudio-Setup-0.8.4-x64
           path: work/desktop-output/
           if-no-files-found: error
           retention-days: 30

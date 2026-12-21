@@ -85,16 +85,23 @@ def detect_hardware(directory):
     directory=Path(directory).resolve()
     while not directory.exists() and directory!=directory.parent:directory=directory.parent
     ram=psutil.virtual_memory()
+    cpu=platform.processor()
     instructions=[]
     if os.name=='nt':
         import ctypes
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0') as key:
+                cpu=winreg.QueryValueEx(key,'ProcessorNameString')[0].strip()
+        except OSError:
+            pass
         for feature,name in [(6,'sse'),(10,'sse2'),(39,'avx'),(40,'avx2')]:
             if ctypes.windll.kernel32.IsProcessorFeaturePresent(feature):instructions.append(name)
     elif Path('/proc/cpuinfo').is_file():
         text=Path('/proc/cpuinfo').read_text(errors='replace')
         match=re.search(r'^flags\s*:\s*(.*)$',text,re.M)
-        if match:instructions=sorted(set(match.group(1).split()) & {'sse','sse2','sse4_1','sse4_2','avx','avx2','avx512f','fma'})
-    return dict(cpu=platform.processor(),system=platform.platform(),cpu_logical=psutil.cpu_count(),
+        if match:instructions=sorted(set(match.group(1).split()) & {'sse','sse2','sse4_1','sse4_2','avx','avx2','avx512f','fma','f16c','bmi2'})
+    return dict(cpu=cpu,system=platform.platform(),cpu_logical=psutil.cpu_count(),
                 cpu_physical=psutil.cpu_count(logical=False),instructions=instructions,
                 ram_total=ram.total,ram_available=ram.available,disk_free=shutil.disk_usage(directory).free,
                 disk_path=str(directory),devices=[],vram_total=None,vram_available=None,
