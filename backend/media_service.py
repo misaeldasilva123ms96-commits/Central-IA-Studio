@@ -326,7 +326,7 @@ class MediaService:
         plan=budget(ram.total,ram.available,p.width,p.height,p.frames)
         if p.task=='text-to-video' and not plan['sufficient']:
             self.db.change_job(job['id'],runtime=dict(job['runtime'],memory_plan=plan))
-            raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
+            raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Faltam {plan['deficit_mib']} MiB, incluindo a reserva de {plan['reserve_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
         return plan
 
     def _execute(self,job,event):
@@ -378,6 +378,14 @@ class MediaService:
                 if not package:raise ValueError('Modelo não instalado')
                 # Avoid reading multi-GiB weights on a machine already under pressure.
                 # The second check just before launch handles concurrent changes.
+                # The OS may release the just-stopped engine's pages asynchronously.
+                # Only wait near the threshold, and never launch on a transient estimate.
+                if self.resume_chat and p.task=='text-to-video':
+                    for _ in range(8):
+                        ram=psutil.virtual_memory()
+                        gap=budget(ram.total,ram.available,p.width,p.height,p.frames)['deficit_mib']
+                        if not 0 < gap <= 512:break
+                        if stopped() or event.wait(.25):raise DownloadCancelled()
                 self._check_memory(job,p)
                 for component in model['components']:
                     if stopped():raise DownloadCancelled()
@@ -396,11 +404,11 @@ class MediaService:
                 if p.seed==-1:p.seed=secrets.randbelow(2**31)
                 plan=self._check_memory(job,p)
                 command=build_command(str(engine),model,package['paths'],p,observed['capabilities'])
-                if p.task=='text-to-video' and plan['sequential']:
+                if plan['sequential'] and (p.task=='text-to-video' or model['family']=='sd15'):
                     options=observed['capabilities'].get('options',[])
                     if 'disable-prefetch' in options and '--disable-prefetch' not in command:
                         command.append('--disable-prefetch')
-                    if 'conditioning-cache-size' in options:
+                    if p.task=='text-to-video' and 'conditioning-cache-size' in options:
                         command.extend(['--conditioning-cache-size','0'])
                     self.db.log(job['id'],'Memória limitada. Pré-busca e cache de condicionamento reduzidos quando disponíveis.')
                 if stopped():raise DownloadCancelled()

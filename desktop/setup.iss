@@ -5,7 +5,7 @@ SignedUninstaller=yes
 #endif
 AppId=CentralIAStudio.Desktop
 AppName=Central IA Studio
-AppVersion=0.8.2
+AppVersion=0.8.3
 DefaultDirName={localappdata}\Programs\Central IA Studio
 DisableDirPage=no
 DisableWelcomePage=no
@@ -17,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\work\desktop-output
-OutputBaseFilename=CentralIAStudio-Setup-0.8.2-x64
+OutputBaseFilename=CentralIAStudio-Setup-0.8.3-x64
 UninstallDisplayIcon={app}\CentralDesktop.exe
 SetupIconFile=..\work\central.ico
 Compression=lzma2/normal

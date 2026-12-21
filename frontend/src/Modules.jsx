@@ -32,7 +32,7 @@ function ChatSuggestion({scan,notify,models,choose}){
  const local=models.find(m=>m.size===info.size && m.name.toLowerCase().endsWith('qwen2.5-coder-1.5b-instruct-q4_k_m.gguf') && m.metadata?.['general.architecture']);
  return <section className="panel">
   <h3>{info.recommended?'Recomendado agora · Qwen2.5 Coder 1,5B':'Recomendado agora · Qwen2.5 0,5B'}</h3>
-  <p>{info.cores} núcleos · {info.free_mib} MiB livres · {info.gpu?'GPU detectada'+(info.dedicated_mib?' · '+info.dedicated_mib+' MiB dedicados':''):'CPU como referência'}. Para o Coder, recomendamos ao menos {info.required_mib} MiB livres, 8 GB de RAM e dois núcleos.</p>
+  <p>{info.cores} núcleos · {info.free_mib} MiB livres · {info.probing?'GPU em verificação':info.gpu?'GPU detectada'+(info.dedicated_mib?' · '+info.dedicated_mib+' MiB dedicados':''):'CPU como referência'}. Para o Coder, recomendamos ao menos {info.required_mib} MiB livres, 8 GB de RAM e dois núcleos.</p>
   <p>O Coder 1,5B Q4_K_M é opcional. O modelo inicial e os seus GGUFs permanecem disponíveis.</p>
   {downloading?<><progress max={info.size} value={info.progress.received||0}/> {bytes(info.progress.received||0)} de {bytes(info.size)} <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button></>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
    <p>Ao baixar, você aceita a licença Apache 2.0. Origem oficial Qwen no Hugging Face. O Studio confere o SHA-256 antes de instalar.</p>

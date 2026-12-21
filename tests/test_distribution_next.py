@@ -132,3 +132,12 @@ def test_queue_respects_ownership_and_restores_after_error(tmp_path,monkeypatch,
             assert events==expected
         finally:await svc.close()
     asyncio.run(exercise())
+
+def test_official_key_and_conservative_recommendation():
+    assert hashlib.sha256(bundle.PUBLIC_KEY).hexdigest() == '4f81c856d5d06c971867f5668f6f242e14e811b2b45d4e13a6d37afe1aa9ecb3'
+    hw = dict(cpu_logical=2, ram_total=8000*MIB, gpus=[], gpu_detection='pending-native-probe')
+    assert not chat.advice(hw,4000*MIB)['recommended']
+    probing = chat.advice(dict(hw,cpu_physical=2),3000*MIB)
+    assert probing['probing'] and not probing['recommended']
+    plan = budget(8000*MIB,3723*MIB,256,256,5)
+    assert plan['deficit_mib']==plan['minimum_mib']-3723 and plan['reserve_mib']==768

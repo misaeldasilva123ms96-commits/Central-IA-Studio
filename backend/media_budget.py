@@ -11,6 +11,6 @@ def budget(total, available, width=192, height=192, frames=5):
     # buffers and temporal/spatial growth. Never treat shared VRAM as free RAM.
     graph = math.ceil(256 * (width * height / 192**2) * ((frames+3)//4) / 2)
     required = 3072 + 768 + graph
-    return dict(tier=tier, preset=preset, available_mib=available//MIB,
+    return dict(graph_mib=graph, deficit_mib=max(0,required-available//MIB), tier=tier, preset=preset, available_mib=available//MIB,
                 minimum_mib=required, sufficient=available>=required*MIB,
                 reserve_mib=768, sequential=tier==8 or available<6*1024*MIB)

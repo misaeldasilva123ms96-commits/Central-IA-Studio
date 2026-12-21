@@ -23,7 +23,7 @@ def fixture(root, number):
     (root/'starter/test.gguf').write_bytes(b'x'*1048576)
 
 
-@pytest.mark.parametrize('fault', ['full','delta','tamper','signature','truncated','disk','probe','locked','restart'])
+@pytest.mark.parametrize('fault', ['full','delta','disconnect','tamper','signature','truncated','disk','probe','locked','restart'])
 def test_generation(tmp_path, monkeypatch, fault):
     old, new, feed = [tmp_path/n for n in ('old','new','feed')]
     fixture(old,'0.8.1')
@@ -39,6 +39,9 @@ def test_generation(tmp_path, monkeypatch, fault):
 
     class Stream(httpx.AsyncByteStream):
         async def __aiter__(self):
+            if fault == 'disconnect' and self.name.endswith('.zip'):
+                yield self.data[:16]
+                raise httpx.ReadError('connection lost')
             yield self.data
 
     def respond(request):
@@ -46,6 +49,7 @@ def test_generation(tmp_path, monkeypatch, fault):
         name = Path(request.url.path).name
         requested.append(name)
         stream = Stream()
+        stream.name = name
         stream.data = (feed/name).read_bytes()
         if name.endswith('.zip'):
             if fault == 'tamper':
@@ -68,6 +72,12 @@ def test_generation(tmp_path, monkeypatch, fault):
     if fault == 'disk':
         monkeypatch.setattr(shutil,'disk_usage',lambda path: type('Disk',(),dict(free=0)))
     pointer = old/'active.txt'
+    if fault == 'disconnect':
+        with pytest.raises(httpx.ReadError):
+            asyncio.run(stage())
+        assert not pointer.exists() and not list((old/'versions').glob('gen-*'))
+        requested.clear()
+        fault = 'delta'
     if fault in ('signature','tamper','truncated','disk'):
         with pytest.raises(ValueError):
             asyncio.run(stage())
@@ -76,7 +86,7 @@ def test_generation(tmp_path, monkeypatch, fault):
     generation = asyncio.run(stage())
     assert any(n.startswith('studio-component') for n in requested) == (fault=='full')
     m = bundle.authenticated(raw,signature,updates.PUBLIC_KEY,'0.8.1','experimental','v0.8.2')
-    for v,c in [('0.8.2','experimental'),('0.8.1','stable')]:
+    for v,c in [('0.8.3','experimental'),('0.8.2','experimental'),('0.8.1','stable')]:
         with pytest.raises(ValueError):
             bundle.authenticated(raw,signature,updates.PUBLIC_KEY,v,c,'v0.8.2')
     if fault == 'restart':

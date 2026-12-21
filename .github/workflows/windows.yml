@@ -8,6 +8,10 @@ on:
         type: choice
         options: [experimental, stable]
         default: experimental
+      request_signpath:
+        description: Solicitar assinatura apenas dos três executáveis próprios em tag protegida
+        type: boolean
+        default: false
       prepare_signed:
         type: boolean
         default: false
@@ -19,6 +23,8 @@ concurrency:
 jobs:
   windows:
     needs: media-vulkan
+    outputs:
+      unsigned_id: ${{ steps.own_binaries.outputs.artifact-id }}
     concurrency:
       group: windows-app-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -107,16 +113,16 @@ jobs:
         with:
           name: Central-Media-Engine-Vulkan-f93d45b
           path: work/media-runtime/vulkan
-      - name: Compilar diagnóstico DXGI e contadores de memória do Windows
+      - name: Compilar diagnÃ³stico DXGI e contadores de memÃ³ria do Windows
         shell: pwsh
         run: |
           cmake -S media_engine/hardware -B work/hardware-build -A x64
-          if ($LASTEXITCODE -ne 0) { throw 'Configuração do diagnóstico falhou' }
+          if ($LASTEXITCODE -ne 0) { throw 'ConfiguraÃ§Ã£o do diagnÃ³stico falhou' }
           cmake --build work/hardware-build --config Release
-          if ($LASTEXITCODE -ne 0) { throw 'Compilação do diagnóstico falhou' }
+          if ($LASTEXITCODE -ne 0) { throw 'CompilaÃ§Ã£o do diagnÃ³stico falhou' }
           Copy-Item work/hardware-build/Release/central-media-hardware.exe work/media-runtime/
           $json = & work/media-runtime/central-media-hardware.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Enumeração DXGI falhou' }
+          if ($LASTEXITCODE -ne 0) { throw 'EnumeraÃ§Ã£o DXGI falhou' }
           $null = ConvertFrom-Json -InputObject $json
       - name: Preparar CPU Vulkan e FFmpeg para os dois formatos
         env:
@@ -131,13 +137,13 @@ jobs:
           repository: FFmpeg/FFmpeg
           ref: 945159fc5ba05803b630b64bfe62ace6d50b85ad
           path: work/media-ffmpeg-src
-      - name: Obter receitas da compilação LGPL distribuída
+      - name: Obter receitas da compilaÃ§Ã£o LGPL distribuÃ­da
         uses: actions/checkout@v4
         with:
           repository: FFmpeg-Builds/FFmpeg-Builds
           ref: c749f2e6531ef8ff4b83c5babe7af739d5243aa6
           path: work/media-ffmpeg-recipes
-      - name: Arquivar fontes para distribuição com o aplicativo
+      - name: Arquivar fontes para distribuiÃ§Ã£o com o aplicativo
         shell: pwsh
         run: |
           New-Item -Force -ItemType Directory work/media-sources | Out-Null
@@ -157,7 +163,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Navegador de teste indisponivel' }
           python -m PyInstaller --noconfirm --clean --onefile --console --noupx --name mcp-fixture --distpath work/smoke-tools --workpath work/mcp-fixture-build --specpath work/mcp-fixture-spec examples/extensions/central-demo/server.py
           if ($LASTEXITCODE -ne 0) { throw 'Fixture MCP independente falhou' }
-      - name: Validar inferência pelo Studio nas distribuições reais
+      - name: Validar inferÃªncia pelo Studio nas distribuiÃ§Ãµes reais
         if: steps.package_request.outputs.model_proof == 'true'
         run: python scripts/test_frozen_media_generation.py
       - uses: actions/upload-artifact@v4
@@ -192,7 +198,7 @@ jobs:
       - name: Compilar instalador Desktop x64
         shell: pwsh
         run: |
-          if ('${{ steps.package_request.outputs.model_proof }}' -ne 'true') { throw 'Validação de mídia obrigatória' }
+          if ('${{ steps.package_request.outputs.model_proof }}' -ne 'true') { throw 'ValidaÃ§Ã£o de mÃ­dia obrigatÃ³ria' }
           ./scripts/build_desktop.ps1
       - name: Instalar, abrir, reinstalar e desinstalar
         shell: pwsh
@@ -208,11 +214,11 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
-      - name: Preparar componentes da edição Desktop
+      - name: Preparar componentes da ediÃ§Ã£o Desktop
         if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne ('v' + (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version)) { throw 'A tag deve corresponder à versão testada.' }
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne ('v' + (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version)) { throw 'A tag deve corresponder Ã  versÃ£o testada.' }
           Copy-Item work/central.ico work/desktop-stage/
           Copy-Item work/WebView2-x64.exe work/desktop-stage/
       - uses: actions/upload-artifact@v4
@@ -224,7 +230,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: CentralIAStudio-Setup-0.8.2-x64
+          name: CentralIAStudio-Setup-0.8.3-x64
           path: work/desktop-output/
           if-no-files-found: error
           retention-days: 30
@@ -312,6 +318,44 @@ jobs:
           name: Evidencia-Wan-CPU-real
           retention-days: 14
           path: work/media-validation-evidence/
+
+  signpath-review:
+    if: github.event_name == 'workflow_dispatch' && inputs.request_signpath && !inputs.prepare_signed && github.ref_type == 'tag' && github.ref_protected && github.repository == 'misaeldasilva123ms96-commits/Central-IA-Studio'
+    needs: [windows, media-vulkan, media-proof]
+    environment: signpath-review
+    runs-on: windows-2022
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/signpath
+        with:
+          token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization: ${{ vars.SIGNPATH_ORGANIZATION }}
+          project: ${{ vars.SIGNPATH_PROJECT }}
+          policy: ${{ vars.SIGNPATH_POLICY }}
+          artifact: ${{ needs.windows.outputs.unsigned_id }}
+      - name: Conferir editor, carimbo de tempo e escopo
+        shell: pwsh
+        env:
+          EXPECTED: ${{ vars.SIGNPATH_CERT_SHA256 }}
+        run: |
+          $files = @(Get-ChildItem work/signpath-reviewed -Force -ErrorAction Stop)
+          if ($files.Count -ne 3 -or $env:EXPECTED -notmatch '^[0-9a-fA-F]{64}$') { throw 'Escopo inválido' }
+          foreach ($file in $files) {
+            if ($file.PSIsContainer -or $file.LinkType -or $file.Name -cnotin 'CentralDesktop.exe','CentralIAStudio.exe','StudioUpdate.exe') { throw 'Arquivo inesperado' }
+            $sig = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate -or $sig.SignerCertificate.GetCertHashString('SHA256') -ne $env:EXPECTED) { throw 'Assinatura não aprovada' }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signpath-reviewed
+          path: work/signpath-reviewed/
+          if-no-files-found: error
+          retention-days: 2
 
   sign-desktop:
     if: github.event_name == 'workflow_dispatch' && inputs.prepare_signed && github.ref_type == 'tag' && github.repository == 'misaeldasilva123ms96-commits/Central-IA-Studio'

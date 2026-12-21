@@ -51,7 +51,7 @@ def inventory(install):
                        'hashes': [{'alg': 'SHA-256', 'content': digest(runtime)}]})
     write('SBOM.cdx.json', {'bomFormat': 'CycloneDX', 'specVersion': '1.5', 'version': 1,
                             'metadata': {'component': {'type': 'application', 'name': 'Central IA Studio',
-                                                       'version': '0.8.2'}}, 'components': components})
+                                                       'version': '0.8.3'}}, 'components': components})
     write('components.json', {'installed_payload_bytes': sum(sizes.values()), 'payload_files_bytes': sizes,
                               'webview2_redistributable_bytes': runtime.stat().st_size,
                               'starter': {'source': SOURCE, 'sha256': EXPECTED, 'license': 'Apache-2.0'}})
@@ -149,7 +149,7 @@ def finalize():
     build = read('BUILD_REPORT.json')
     tests = read('TEST_RESULTS.json')
     desktop = read(OUT / 'desktop-report.json')
-    setup = OUT / 'CentralIAStudio-Setup-0.8.2-x64.exe'
+    setup = OUT / 'CentralIAStudio-Setup-0.8.3-x64.exe'
     if (build['commit'] != desktop['commit'] or tests['commit'] != desktop['commit']
             or digest(setup) != desktop['sha256'] or not tests['passed']):
         raise ValueError('Divergência entre relatórios e instalador')

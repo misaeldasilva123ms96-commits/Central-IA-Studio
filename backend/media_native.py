@@ -69,8 +69,8 @@ def build_command(executable, model, components, parameters, capabilities):
     # Disable automatic device reassignment: selecting Vulkan must not silently
     # turn into an unapproved CPU run. Parameter offload is an explicit choice.
     add('auto-fit','off')
-    # The Wan encoder can map its GGUF weights instead of allocating them all in RAM.
-    if video and 'mmap' in options:add('mmap')
+    # Map supported Wan and SD 1.5 weights on demand without changing precision.
+    if 'mmap' in options and (video or model['family']=='sd15'):add('mmap')
     if video and p.cfg_scale==1 and 'disable-prefetch' in options:
         add('disable-prefetch')
     if p.offload_to_cpu:add('offload-to-cpu')

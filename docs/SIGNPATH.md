@@ -1,6 +1,17 @@
 # Code signing policy · proposta para avaliação do SignPath Foundation
 
-**Parecer preliminar** — a elegibilidade do instalador completo permanece em aberto. Não houve envio de solicitação, aprovação ou contratação. A [AGPL-3.0](https://opensource.org/license/agpl-3-0) é reconhecida pela OSI. Os [termos da Fundação](https://signpath.org/terms) também exigem manutenção, publicação anterior no formato solicitado, reputação verificável, política de assinatura, origem de compilação auditável, revisão e aprovação manual. A distribuição de um Setup experimental dentro de um PR não basta para demonstrar histórico público desse formato.
+**Parecer preliminar** — a elegibilidade do instalador completo permanece em aberto. Não houve envio de solicitação, aprovação ou contratação. A [AGPL-3.0](https://opensource.org/license/agpl-3-0) é reconhecida pela OSI. Os [termos da Fundação](https://signpath.org/terms) também exigem manutenção, publicação anterior no formato solicitado, reputação verificável, política de assinatura, origem de compilação auditável, revisão e aprovação manual. Os instaladores [0.8.1](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.1) e [0.8.2](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.2) já são públicos. A Fundação deve confirmar se essas pré-releases atendem ao requisito de distribuição. A reputação ainda é limitada. Em 21/12/2026 o repositório tinha zero estrelas e zero forks.
+
+O mantenedor [misaeldasilva123ms96-commits](https://github.com/misaeldasilva123ms96-commits) declarou ser o único responsável por commits, revisão e aprovação manual e usar MFA no GitHub. Confirmar com a Fundação se aceita o acúmulo de papéis. Não alegar revisão independente. Solicitar cadastro pelo [formulário oficial](https://signpath.org/apply) somente após o titular revisar os dados de contato, termos e escopo. Ativar MFA também na SignPath.
+
+### Evidências para o formulário
+
+|Setup x64|Commit de origem|SHA-256 do executável|
+|---|---|---|
+|0.8.1|a3de4de61d7d32082b3e6f47e6453df869a80463|2e45401365545597a51857db9d35b8a93bceefb68e7496d374c92ddd3e19d494|
+|0.8.2|d461413cd2c094a83890c07df66b05059902480d|fbd6d359ca5edec548f61e4b4bdb8bb4e3adcf2418f25dfa56fd4e747999f57e|
+
+Descrever na página de download o chat local, as extensões e a geração multimídia. Informar que o Studio pode consultar o GitHub para verificar atualizações e documentar a opção de desativar a consulta. Revisar o aviso de privacidade no Setup e as conexões de provedores, extensões e downloads antes do envio.
 
 ## Escopo sugerido
 
@@ -17,7 +28,7 @@ Solicitar primeiro análise dos binários próprios CentralDesktop.exe, CentralI
 
 ## Integração proposta
 
-Usar a [integração GitHub Actions do SignPath](https://docs.signpath.io/trusted-build-systems/github) com organização, projeto, política e configuração de artefato fornecidos pela Fundação. Restringir o app GitHub ao repositório oficial. A etapa de build produz um artefato imutável por commit e o job autorizado envia seu identificador. Revisores independentes conferem origem e aprovam manualmente. Baixar o resultado assinado, validar editor e carimbo, reconstruir o pacote somente com componentes autorizados e conferir novamente os hashes finais. O fluxo atual usa SignTool e um runner protegido. Ele não autentica no SignPath nem simula a autorização da Fundação.
+Usar a [integração GitHub Actions do SignPath](https://docs.signpath.io/trusted-build-systems/github) com organização, projeto, política e configuração de artefato fornecidos pela Fundação. Restringir o app GitHub ao repositório oficial. A etapa de build produz um artefato imutável por commit e o job autorizado envia seu identificador. Exigir aprovação manual conforme a política aceita pela Fundação. Baixar o resultado assinado, validar editor e carimbo, reconstruir o pacote somente com componentes autorizados e conferir novamente os hashes finais. O job separado signpath-review em windows.yml requer execução manual com request_signpath, tag protegida e os três jobs de testes aprovados. Manter prepare_signed desligado, pois ele seleciona a rota anterior com SignTool. Configurar o ambiente signpath-review com aprovador obrigatório, tags restritas, segredo SIGNPATH_API_TOKEN e variáveis SIGNPATH_ORGANIZATION, SIGNPATH_PROJECT, SIGNPATH_POLICY e SIGNPATH_CERT_SHA256 (impressão do certificado em hexadecimal). Ativar SIGNPATH_ENABLED=true somente após aprovação. Na configuração padrão do projeto SignPath, permitir exclusivamente os três nomes próprios, validar origem, impedir assinaturas aninhadas e exigir aprovação manual. Não enviar DLLs, motores, pesos, WebView2 ou Setup. O resultado é um artefato de revisão com validade de dois dias, sem publicação. O instalador e o desinstalador precisam de avaliação adicional e nova homologação depois de assinados.
 
 ## Minuta de solicitação
 

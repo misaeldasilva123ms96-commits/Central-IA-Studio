@@ -131,7 +131,7 @@ def test_installed_package_runs_the_real_service_command_builder(
         assert args('backend') == 'te=cpu,vae=cpu,diffusion=cpu'
         assert args('prompt') == 'Uma bola vermelha'
         assert not cancelled()
-        assert ('--mmap' in command) == (mode == 'vid_gen')
+        assert command.count('--mmap') == 1  # Both Wan and SD 1.5 advertise support here.
         if ram_failure:
             line('[I] Conditioner model weights: 3479.75 MiB')
             line('[E] RAM weight capacity exceeded. Requested 3648778240 bytes, 615014400 bytes available, 0 bytes resident')

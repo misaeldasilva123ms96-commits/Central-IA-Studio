@@ -23,8 +23,15 @@ def advice(hardware, available):
     dedicated = max((int(g.get('dedicated_bytes') or 0) for g in adapters), default=0)
     # Shared GPU memory is not additional RAM. Use CPU measurements as the floor.
     reserve = 3072 if gpu and dedicated < 2*1024**3 else 2816
+    # A logical pair can be a single physical core. Avoid promising the larger model
+    # until the CPU topology and, on Windows, the graphics probe are known.
+    if hardware.get('cpu_physical') is None:
+        cores = max(1, cores // 2)
+    pending = 'gpus' in hardware and hardware.get('gpu_detection') in (None, 'pending-native-probe') and not gpu
+    if pending:
+        reserve = max(reserve, 3072)
     ok = cores >= 2 and hardware.get('ram_total',0) >= 7*1024**3 and available >= reserve*1024**2
-    return dict(recommended=ok, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
+    return dict(recommended=ok, probing=pending, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
                 required_mib=reserve, size=CODER['size'])
 
 
