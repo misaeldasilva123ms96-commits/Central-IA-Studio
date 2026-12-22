@@ -29,6 +29,10 @@ def prepare(root=ROOT):
     for path in engine.iterdir():
         if path.name in required or path.suffix.lower()=='.dll':shutil.copy2(path,common/'engine'/path.name)
     (common/'licencas').mkdir()
+    for name in ('dependency-evidence.json','THIRD_PARTY_RUNTIME.txt'):
+        shutil.copy2(root/'work/license-evidence'/name, common/'licencas'/name)
+    for name in ('PRIVACIDADE.md','DISTRIBUICAO_090.md','MANUAL_090.md'):
+        shutil.copy2(root/'docs'/name, common/'licencas'/name)
     for name in ['LICENSE','NOTICES.md','THIRD_PARTY_FRONTEND.txt','THIRD_PARTY_PYTHON.txt']:shutil.copy2(root/name,common/'licencas'/name)
     for name in ['LICENSE','NOTICES.md','central-ia-studio-source.zip']:shutil.copy2(root/name,common/name)
     commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()

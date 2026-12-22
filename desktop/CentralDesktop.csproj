@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <Version>0.8.4</Version>
+    <Version>0.9.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <InformationalVersion>$(Version)</InformationalVersion>
     <Product>Central IA Studio</Product>
@@ -15,5 +15,9 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/LICENSE.txt" Link="licencas/WebView2-LICENSE.txt" CopyToPublishDirectory="Always" />
+    <None Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/NOTICE.txt" Link="licencas/WebView2-NOTICE.txt" CopyToPublishDirectory="Always" />
   </ItemGroup>
 </Project>

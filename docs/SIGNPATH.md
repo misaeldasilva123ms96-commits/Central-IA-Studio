@@ -11,6 +11,11 @@ O mantenedor [misaeldasilva123ms96-commits](https://github.com/misaeldasilva123m
 |0.8.1|a3de4de61d7d32082b3e6f47e6453df869a80463|2e45401365545597a51857db9d35b8a93bceefb68e7496d374c92ddd3e19d494|
 |0.8.2|d461413cd2c094a83890c07df66b05059902480d|fbd6d359ca5edec548f61e4b4bdb8bb4e3adcf2418f25dfa56fd4e747999f57e|
 |0.8.3|f40d72a1da4d8059030eecbcfa60b7ba36578235|e0e0769586e392e475458fd391a7d86fde2b2445088b0f4e34dcc21659e78340|
+|0.8.4|158fb48813477c95c0803543cc07ca705820fcb9|79e25c1f09c8063f1cc001849a5ede59ea5cae0bd0c539cc33e252c06477f52b|
+
+[Última pré-release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4) · [Compilação](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/50947878038) · [Privacidade](PRIVACIDADE.md) · [Auditoria](DISTRIBUICAO_090.md)
+
+No formulário, informar nome real e e-mail do responsável, função de mantenedor, organização se aplicável, links do projeto e do código, versão e formato já publicados. Anexar a minuta abaixo com os papéis e o processo de revisão. Pedir decisão explícita sobre o mantenedor único, dependências Microsoft e pesos. Revisar os termos antes de enviar. Configurar MFA na SignPath e limitar o acesso do aplicativo GitHub a este repositório após aprovação. Não fornecer senhas, chaves ou tokens no formulário.
 
 Descrever na página de download o chat local, as extensões e a geração multimídia. Informar que o Studio pode consultar o GitHub para verificar atualizações e documentar a opção de desativar a consulta. Revisar o aviso de privacidade no Setup e as conexões de provedores, extensões e downloads antes do envio.
 
@@ -24,7 +29,7 @@ Descrever na página de download o chat local, as extensões e a geração multi
 
 ### Draft for the application
 
-Central IA Studio is an AGPL-3.0-or-later Windows application for local AI chat, document assistance and experimental media generation. We have shipped three public experimental x64 installers with corresponding sources, SHA-256 digests and GitHub Actions build records. The sole maintainer uses GitHub MFA and intends to review each signing request manually. Please confirm whether this approval model and the available release history meet your requirements. We request initial review of CentralDesktop.exe, CentralIAStudio.exe and StudioUpdate.exe only. Please advise on packaging the Microsoft WebView2 runtime and SDK, Apache-licensed Qwen model weights and the separately built upstream engines. We will preserve original vendor signatures and do not request signing third-party binaries.
+Central IA Studio is an AGPL-3.0-or-later Windows application for local AI chat, document assistance and experimental media generation. We have shipped four public experimental x64 installers with corresponding sources, SHA-256 digests and GitHub Actions build records. The sole maintainer uses GitHub MFA and intends to review each signing request manually. Please confirm whether this approval model and the available release history meet your requirements. We request initial review of CentralDesktop.exe, CentralIAStudio.exe and StudioUpdate.exe only. Can a subsequent signing policy cover the Inno Setup installer and its embedded uninstaller, using a separately approved signing step before assembly? Please advise on packaging the Microsoft WebView2 runtime and SDK, Apache-licensed Qwen model weights and the separately built upstream engines. We will preserve original vendor signatures and do not request signing third-party binaries.
 
 ## Escopo sugerido
 

@@ -1,9 +1,11 @@
 # Central IA Studio
 
-Central IA Studio 0.8 Desktop Edition, em validação: aplicativo de IA local em português brasileiro.
+**0.9.0 em preparação, sem lançamento estável.** [Manual e recuperação](docs/MANUAL_090.md) · [Privacidade](docs/PRIVACIDADE.md) · [Auditoria de distribuição](docs/DISTRIBUICAO_090.md) · [Notas](docs/NOTAS_090.md)
+
+Central IA Studio Desktop Edition é um aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
 compatibilidade com KoboldCpp externo.
-Sem Electron, Docker, Node.js em produção, telemetria ou downloads automáticos.
+Dispensa Electron, Docker e Node.js em produção. Consulte a política de privacidade sobre verificações de atualização e conexões opcionais.
 
 ## Desktop 0.8.4 · candidata experimental
 

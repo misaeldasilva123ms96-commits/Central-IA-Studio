@@ -247,6 +247,18 @@ internal sealed partial class Studio : Form
                     var args = Environment.GetCommandLineArgs();
                     if (args.Length == 3 && args[1] == "--updated" && Regex.IsMatch(args[2], "^[a-f0-9]{32}$"))
                     {
+                        // Require a fresh, authenticated round trip from this WebView.
+                        await core.ExecuteScriptAsync(
+                            "window.__studioHealthy=false;fetch('/api/bootstrap',{cache:'no-store'})" +
+                            ".then(r=>r.ok?r.json():null).then(b=>{window.__studioHealthy=!!(b&&b.runtime&&b.token)})" +
+                            ".catch(()=>{});void 0");
+                        for (int attempt = 0; attempt < 50; attempt++)
+                        {
+                            await Task.Delay(200);
+                            if (closing || server.HasExited) return;
+                            if (await core.ExecuteScriptAsync("window.__studioHealthy===true") == "true") break;
+                            if (attempt == 49) throw new IOException("Sem comunicação com o serviço atualizado.");
+                        }
                         var readyFolder = new DirectoryInfo(root).Parent.FullName;
                         File.WriteAllText(Path.Combine(readyFolder, "ready-" + args[2]), "ok");
                     }

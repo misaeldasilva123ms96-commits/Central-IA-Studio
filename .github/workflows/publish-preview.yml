@@ -42,13 +42,13 @@ jobs:
           test "$BUILD_SHA" = "$EXPECTED_COMMIT"
       - name: Baixar artefatos e conferir hashes
         run: |
-          gh run download "$ARTIFACT_RUN" -n CentralIAStudio-Setup-0.8.4-x64 -D assets
+          gh run download "$ARTIFACT_RUN" -n CentralIAStudio-Setup-0.9.0-x64 -D assets
           cd assets
-          test "$RELEASE_TAG" = v0.8.4
+          test "$RELEASE_TAG" = v0.9.0
           test "$(jq -r .commit desktop-report.json)" = "$EXPECTED_COMMIT"
           jq -e '.installed and .reinstalled and .uninstalled' desktop-report.json
           sha256sum --check SHA256SUMS.txt
-          test "$(sha256sum CentralIAStudio-Setup-0.8.4-x64.exe | cut -d' ' -f1)" = "$(jq -r .sha256 desktop-report.json)"
+          test "$(sha256sum CentralIAStudio-Setup-0.9.0-x64.exe | cut -d' ' -f1)" = "$(jq -r .sha256 desktop-report.json)"
       - name: Anexar ao rascunho autorizado
         run: |
-          gh release upload "$RELEASE_TAG" assets/CentralIAStudio-Setup-0.8.4-x64.exe assets/SHA256SUMS.txt assets/desktop-report.json
+          gh release upload "$RELEASE_TAG" assets/CentralIAStudio-Setup-0.9.0-x64.exe assets/SHA256SUMS.txt assets/desktop-report.json

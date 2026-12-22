@@ -4,6 +4,8 @@ import ctypes
 import json
 import os
 import re
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import time
@@ -61,8 +63,8 @@ def trial(root, manifest):
                 raise ValueError('A nova janela não iniciou.')
             time.sleep(.25)
         try:
-            if child.wait(timeout=15):
-                raise ValueError('A nova versão encerrou inesperadamente.')
+            child.wait(timeout=15)
+            raise ValueError('A nova versão encerrou durante a confirmação.')
         except subprocess.TimeoutExpired:
             pass
         return child
@@ -75,10 +77,41 @@ def trial(root, manifest):
         marker.unlink(missing_ok=True)
 
 
+def compatible(directory, schema):
+    """Never let an older build modify a migrated or damaged database."""
+    db = directory / 'central.sqlite3'
+    if not db.is_file() or db.resolve() != db:
+        return False
+    try:
+        with closing(sqlite3.connect(db.as_uri() + '?mode=ro', uri=True)) as conn:
+            return (conn.execute('PRAGMA user_version').fetchone()[0] == schema
+                    and conn.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+                    and conn.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('settings','conversations','messages')").fetchone()[0] == 3)
+    except sqlite3.Error:
+        return False
+
+
+def recover(root, base, previous, schema):
+    pointer = base / 'active.txt'
+    if (pointer.read_text(encoding='ascii') if pointer.exists() else None) != previous:
+        raise ValueError('A versão ativa mudou durante a recuperação.')
+    directory = Path(os.environ.get('CENTRAL_DATA_DIR') or
+                     Path(os.environ['LOCALAPPDATA']) / 'CentralIAStudio').expanduser().resolve()
+    if not compatible(directory, schema):
+        raise ValueError('Base incompatível. Preserve a origem e restaure uma cópia do backup.')
+    if previous:
+        target, manifest = load(base, previous, '0.0.0')
+        if target != root:
+            raise ValueError('Destino de recuperação divergente.')
+        bundle.verify(target, manifest)
+    launch(root, '--recovered')
+
+
 def main(root, mode):
     base = locate(root)
     pointer = base/'active.txt'
-    current = json.loads((root/'_internal/build-info.json').read_text(encoding='utf-8'))['version']
+    build = json.loads((root/'_internal/build-info.json').read_text(encoding='utf-8'))
+    current = build['version']
     previous = pointer.read_text(encoding='ascii') if pointer.exists() else None
     if mode == 'open':
         target, manifest = load(base, previous, current)
@@ -88,17 +121,17 @@ def main(root, mode):
     if mode != 'apply' or (previous and root != base/'versions'/previous/'app'):
         raise ValueError('Versão em uso mudou.')
     ticket = base/'pending.json'
-    request = json.loads(ticket.read_bytes())
-    ticket.unlink()
     running = []
     try:
+        request = json.loads(ticket.read_bytes())
+        ticket.unlink()
         target, manifest = load(base, request['generation'], current, request['channel'])
         bundle.activate(base, request['generation'], manifest, lambda path: running.append(trial(path, manifest)))
     except Exception:
         if running and running[0].poll() is None:
             running[0].terminate()
             running[0].wait(20)
-        launch(root, '--recovered')
+        recover(root, base, previous, build['schema'])
         raise
 
 
@@ -106,5 +139,5 @@ if __name__ == '__main__':
     try:
         main(Path(sys.executable).resolve().parent, sys.argv[1])
     except Exception:
-        ctypes.windll.user32.MessageBoxW(None, 'Não foi possível validar ou iniciar a atualização. Seus dados foram preservados.', 'Central IA Studio', 16)
+        ctypes.windll.user32.MessageBoxW(None, 'Não foi possível validar ou iniciar a atualização. Se a versão anterior não abrir, mantenha a base e consulte o guia de recuperação do backup-update no manual.', 'Central IA Studio', 16)
         sys.exit(1)

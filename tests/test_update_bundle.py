@@ -118,20 +118,20 @@ def test_unsafe_path(name):
     with pytest.raises(ValueError):
         bundle.safe(name)
 
-@pytest.mark.parametrize('failure', ['early', 'late', 'healthy'])
+@pytest.mark.parametrize('failure', ['early', 'late', 'clean_exit', 'healthy'])
 def test_real_window_trial(tmp_path, monkeypatch, failure):
     from scripts import studio_updater as worker
     root = tmp_path/'app'
     root.mkdir()
     class Window:
         def poll(self):
-            return 1 if failure in ('early', 'late') else None
+            return 0 if failure == 'clean_exit' else 1 if failure in ('early', 'late') else None
 
         def wait(self, timeout):
             assert timeout == 15
             if failure == 'healthy':
                 raise worker.subprocess.TimeoutExpired('window', timeout)
-            return 1
+            return 0 if failure == 'clean_exit' else 1
 
         def terminate(self):
             pass

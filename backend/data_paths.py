@@ -86,6 +86,13 @@ def migrate(source,target):
                 if exe and Path(exe).resolve()==expected.resolve():
                     settings['executable']='';db.execute("UPDATE settings SET value=? WHERE key='settings'",(json.dumps(settings),))
             db.commit()
+        # Complete schema upgrades before publishing the destination.
+        from .storage import Store
+        from .media_store import MediaStore
+        MediaStore(Store(stage))
+        with closing(sqlite3.connect(stage/'central.sqlite3')) as db:
+            if db.execute('PRAGMA foreign_key_check').fetchone() is not None:
+                raise ValueError('Vínculos inconsistentes na cópia migrada. Origem preservada.')
         report={'status':'migrated','source':str(source),'destination':str(target),'created':time.time(),'gguf_not_copied':skipped,'source_preserved':True,'backup':'backups/'+backup}
         (stage/'migration.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
         if target.exists():target.rmdir()  # only an empty destination, never user files

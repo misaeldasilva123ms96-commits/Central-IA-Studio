@@ -7,3 +7,5 @@ A linha Desktop 0.8.x é experimental. Priorize o pacote mais recente do canal e
 ## Privacidade e permissões
 
 O chat integrado processa os dados localmente. Conversas, anexos e backups podem conter informações pessoais. Restrinja o acesso ao perfil do Windows. A consulta automática de versões é opcional, desativada por padrão e usa o GitHub. Downloads de modelos consultam seus provedores. Pesquisas, leitura de páginas e serviços MCP podem enviar consultas e conteúdo para terceiros. Revise destinos, fontes e permissões antes de ativá-los. O WebView2 segue as políticas da Microsoft. Não instale extensões desconhecidas. Mantenha a solicitação de aprovação do agente para operações que alterem arquivos ou executem comandos.
+
+Para a candidata 0.9.0, consulte o [procedimento de recuperação em pasta nova](docs/MANUAL_090.md) e a [política de privacidade](docs/PRIVACIDADE.md). Em caso de falha, preserve a instalação original e os backups. Não envie bases, tokens ou dados pessoais em relatos.
