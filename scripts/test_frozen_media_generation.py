@@ -51,6 +51,13 @@ def compare_profile(app, page, mode, baseline, baseline_path):
     params = dict(presets[profile]['parameters'], prompt=baseline['parameters']['prompt'],
                   negative_prompt=baseline['parameters']['negative_prompt'], seed=42,
                   backend='cpu', output_format='mp4' if video else 'png')
+    # The UI selects a host-dependent thread count. Validate that choice first,
+    # then keep it fixed when varying only resolution and diffusion steps.
+    suggested = studio['recommendation']
+    auto = presets[suggested['video' if video else 'image']]['parameters']
+    threads = baseline['runtime']['resolved_parameters']['threads']
+    assert threads == min(auto['threads'], suggested['threads'])
+    params['threads'] = threads
     name = 'wan-amostra' if video else 'sd15-economico'
     width, steps = (192, 8) if video else (384, 16)
     assert (params['width'], params['height'], params['steps']) == (width, width, steps)
