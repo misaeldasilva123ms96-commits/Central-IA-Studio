@@ -36,3 +36,18 @@ CentralIAStudio/engine. As fontes do aplicativo continuam sem binários. A CLI e
 rotas do motor são código novo sob MIT (engine/NOTICE.md); o motor é separado do
 aplicativo AGPL e usa HTTP local. O KoboldCpp continua sendo alternativa externa.
 As descrições anteriores sobre ausência de motor referem-se à entrega 0.1.0.
+
+## Vídeo na beta 0.9.0
+
+O Studio executa FFmpeg e ffprobe como processos separados. A compilação para
+Windows usa bibliotecas compartilhadas do FFmpeg sob LGPL-2.1-or-later.
+A pasta media/ffmpeg/licenses inclui avisos do FFmpeg, zlib, libaom e libvpx.
+O arquivo Central-IA-Studio-Fontes-e-Documentacao.zip da mesma distribuição
+inclui em Multimidia as revisões, código, configuração, hashes e receita.
+A receita scripts/build_video_windows.sh utiliza Ubuntu 24.04 e MinGW-w64.
+Para testar uma versão modificada, selecione o ffmpeg.exe externo nas
+configurações avançadas e mantenha ffprobe.exe e suas DLLs na mesma pasta.
+O projeto permite modificar e depurar essas bibliotecas conforme suas licenças.
+O código do FFmpeg está disponível em https://ffmpeg.org/ e as fontes da
+distribuição acompanham o aplicativo em
+https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases .

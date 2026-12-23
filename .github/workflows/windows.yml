@@ -21,8 +21,28 @@ concurrency:
   group: windows-build-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  video-codecs:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 nasm yasm
+          bash scripts/build_video_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codecs-with-sources
+          path: |
+            work/video-build/runtime/
+            work/video-build/sources/
+          if-no-files-found: error
   windows:
-    needs: media-vulkan
+    needs: [media-vulkan, video-codecs]
     outputs:
       unsigned_id: ${{ steps.own_binaries.outputs.artifact-id }}
     concurrency:
@@ -126,6 +146,10 @@ jobs:
           $json = & work/media-runtime/central-media-hardware.exe
           if ($LASTEXITCODE -ne 0) { throw 'EnumeraÃ§Ã£o DXGI falhou' }
           $null = ConvertFrom-Json -InputObject $json
+      - uses: actions/download-artifact@v4
+        with:
+          name: codecs-with-sources
+          path: work/video-build
       - name: Preparar CPU Vulkan e FFmpeg para os dois formatos
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,26 +157,6 @@ jobs:
         run: python scripts/prepare_media_runtime.py
       - run: python -m pytest -q --junitxml=work/backend-tests.xml
       - run: python scripts/python_notices.py
-      - name: Obter fontes correspondentes do FFmpeg
-        uses: actions/checkout@v4
-        with:
-          repository: FFmpeg/FFmpeg
-          ref: 945159fc5ba05803b630b64bfe62ace6d50b85ad
-          path: work/media-ffmpeg-src
-      - name: Obter receitas da compilaÃ§Ã£o LGPL distribuÃ­da
-        uses: actions/checkout@v4
-        with:
-          repository: FFmpeg-Builds/FFmpeg-Builds
-          ref: c749f2e6531ef8ff4b83c5babe7af739d5243aa6
-          path: work/media-ffmpeg-recipes
-      - name: Arquivar fontes para distribuiÃ§Ã£o com o aplicativo
-        shell: pwsh
-        run: |
-          New-Item -Force -ItemType Directory work/media-sources | Out-Null
-          git -C work/media-ffmpeg-src archive --format=zip --output=../media-sources/FFmpeg-945159f.zip HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Fontes FFmpeg incompletas' }
-          git -C work/media-ffmpeg-recipes archive --format=zip --output=../media-sources/FFmpeg-Builds-c749f2e.zip HEAD
-          if ($LASTEXITCODE -ne 0) { throw 'Receitas FFmpeg incompletas' }
       - run: python scripts/package_source.py
       - shell: pwsh
         run: ./scripts/build_windows.ps1

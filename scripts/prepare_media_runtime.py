@@ -10,13 +10,52 @@ from backend.media_exports import probe_ffmpeg
 
 def git_artifact(run,name,destination):
     subprocess.run(['gh','run','download',str(run),'-n',name,'-D',str(destination)],cwd=ROOT,check=True)
+def install_video_runtime(root):
+    from PIL import Image
+    from tempfile import TemporaryDirectory
+    from types import SimpleNamespace
+    from backend.media_exports import export_video
+    build = ROOT/'work/video-build'
+    sources = build/'sources'
+    dest = root/'ffmpeg'
+    revisions = {}
+    for row in (sources/'revisions.txt').read_text().splitlines():
+        project, url, rev = row.split()
+        revisions[project] = rev
+    if set(revisions) != {'ffmpeg','vpx','aom','zlib'} or revisions['ffmpeg'] != RUNTIME_SPECS['ffmpeg']['revision']:
+        raise ValueError('Fontes dos codecs incompletas')
+    for folder, listing, expected in [
+        (sources, 'SHA256SUMS.txt', {f'{name}-{rev}.zip' for name,rev in revisions.items()}),
+        (build/'runtime', 'binaries.sha256', {p.name for p in (build/'runtime').glob('*') if p.suffix in {'.exe','.dll'}})
+    ]:
+        hashes = dict(line.split()[::-1] for line in (folder/listing).read_text().splitlines())
+        if set(hashes) != expected or any(file_sha(folder/name) != sha for name,sha in hashes.items()):
+            raise ValueError('Falha de integridade dos codecs')
+    shutil.copytree(sources,ROOT/'work/media-sources')
+    shutil.copytree(build/'runtime',dest)
+    exe = dest/'ffmpeg.exe'
+    probe = probe_ffmpeg(exe)
+    if not {'libaom-av1','libvpx-vp9'} <= set(probe['encoders']) or 'Lesser General Public License' not in probe['license']:
+        raise ValueError('FFmpeg sem LGPL ou codecs obrigatórios')
+    (dest/'component.json').write_text(json.dumps(dict(kind='ffmpeg',revision=revisions['ffmpeg'],
+        sources=revisions,license='LGPL-2.1-or-later',files=hashes)),encoding='utf8')
+    with TemporaryDirectory() as tmp:
+        frames = []
+        for i in range(5):
+            frames.append(Path(tmp)/f'frame_{i:06d}.png')
+            Image.new('RGB',(128,128),(i*40,70,90)).save(frames[-1])
+        for suffix, encoder in [('mp4','libaom-av1'),('webm','libvpx-vp9')]:
+            export_video(exe,dest/'ffprobe.exe',tmp,Path(tmp)/('probe.'+suffix),
+                         SimpleNamespace(width=128,height=128,fps=8,frames=5),encoder,print)
+    return exe
+
 def main():
     root=ROOT/'work/media-runtime';root.mkdir(parents=True,exist_ok=True)
     config=MediaConfig(models_directory=str(ROOT/'work/no-models'),outputs_directory=str(ROOT/'work/no-outputs'),components_directory=str(root))
     manager=RuntimeComponents(None)
     with httpx.Client(timeout=httpx.Timeout(90,connect=30),trust_env=False) as client:
         cpu=manager.ensure(config,'cpu',client,authorized=True)
-        ffmpeg=manager.ensure(config,'ffmpeg',client,authorized=True)
+        ffmpeg=install_video_runtime(root)
         vk=root/'vulkan'
         if not (vk/'sd-cli.exe').is_file():raise ValueError('Build Vulkan da mesma execução ausente')
         data=manager.verify(vk/'sd-cli.exe')
