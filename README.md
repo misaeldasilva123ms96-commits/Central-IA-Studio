@@ -1,176 +1,86 @@
+<div align="center">
+<img src="site/assets/mark.png" width="84" alt="Central IA Studio">
+
 # Central IA Studio
 
-**0.9.0 em preparação, sem lançamento estável.** [Manual e recuperação](docs/MANUAL_090.md) · [Privacidade](docs/PRIVACIDADE.md) · [Auditoria de distribuição](docs/DISTRIBUICAO_090.md) · [Notas](docs/NOTAS_090.md)
+**IA local em português para Windows x64**
 
-Central IA Studio Desktop Edition é um aplicativo de IA local em português brasileiro.
-Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
-compatibilidade com KoboldCpp externo.
-Dispensa Electron, Docker e Node.js em produção. Consulte a política de privacidade sobre verificações de atualização e conexões opcionais.
+Converse offline, consulte documentos e use seus modelos GGUF sem movê-los.
 
-## Desktop 0.8.4 · candidata experimental
+[![Baixar o Setup experimental para Windows x64](site/assets/download.svg)](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.8.4/CentralIAStudio-Setup-0.8.4-x64.exe)
 
-[Manual e requisitos](docs/MANUAL_0_8_4.md) · [Notas da versão](docs/NOTAS_0_8_4.md) · [Segurança e privacidade](SECURITY.md) · [Assinatura de código](docs/SIGNPATH.md) · [Licenças](docs/LICENCAS_E_ORIGENS.md)
+[Ver a release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4) · [Instalar](#instalação) · [English](#english) · [Comunidade](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Contribuir](CONTRIBUTING.md)
 
-O núcleo testado inclui chat local, histórico, anexos, GGUF externo e controle de permissões. O Setup Desktop, a atualização incremental e a geração de imagens e vídeos permanecem experimentais. O canal estável não oferece essas pré-releases. O Setup ainda não tem Authenticode. Confira o SHA-256 na página de downloads e respeite bloqueios do Windows.
+</div>
 
-## Studio Multimídia experimental
+> **Pré-release 0.8.4 · 975,5 MB · sem Authenticode.** Confira o hash antes de executar. Se o Windows bloquear a instalação, interrompa. A 0.9.0 é uma candidata interna. A PR #13 não substitui a versão publicada.
 
-O Studio integra instalação assistida, fila local e galeria de imagens e vídeos.
-O Wan 2.1 Q4 já produziu MP4 e GIF em CPU no Windows. A validação da Radeon RX 550
-depende de um teste na placa. Consulte o [guia de instalação e primeiro vídeo](docs/MULTIMIDIA_0_7.md)
-e a [auditoria da arquitetura](docs/AUDITORIA_MULTIMIDIA_0_7.md).
+[![O Qwen responde a uma pergunta em português na tela de conversa](site/assets/chat.png)](site/assets/demo.webm)
 
-## Instalação no Windows x64
+[Assistir à demonstração real de 22 segundos](site/assets/demo.webm) · [Plugins e habilidades](site/assets/plugins.png) · [Studio Multimídia](site/assets/studio.png)
 
-Durante a homologação, ONEFILE e ONEDIR permanecem disponíveis. Para testar a edição Desktop, execute **CentralIAStudio-Setup-0.8.4-x64.exe** e abra **Central IA Studio**
-no menu Iniciar. A instalação é por usuário. O instalador inclui o runtime
-offline do WebView2, a interface, o serviço Python e os motores locais.
-O Windows precisa do .NET Framework 4.8. O Setup inclui o Qwen 2.5 0.5B Instruct Q4_K_M para o chat local em perfis novos. Modelos adicionais ficam externos.
-Em Modelos, selecione seus GGUF. Para mídia, importe uma pasta com o pacote
-completo ou autorize a instalação pela biblioteca enquanto estiver conectado.
+Capturas da interface web empacotada na candidata 0.9.0 em perfil de teste. Na gravação sem áudio, o Qwen responde “Paris” e a navegação mostra o catálogo de extensões e a área de mídia.
 
-A janela se comunica com o serviço em uma porta local atribuída pelo Windows.
-Feche a janela para encerrar o serviço. Dados em `%LOCALAPPDATA%\CentralIAStudio`
-são preservados na desinstalação. Consulte [migração](docs/MIGRACAO_DE_DADOS.md)
-e [validação do Desktop](docs/DESKTOP_0_8.md). Os guias de ONEFILE e ONEDIR
-documentam as distribuições anteriores e os testes internos de compatibilidade.
+## O que você pode fazer
 
-## Executar a entrega de fontes no Windows
+| Recurso | Como começar |
+|---|---|
+| Chat local | Qwen2.5 0,5B Q4 acompanha o Setup. Veja a resposta enquanto é gerada e interrompa quando precisar. |
+| Biblioteca | Aponte para uma pasta GGUF existente. Qwen Coder 1,5B é opcional e depende de recursos livres. |
+| Documentos | Anexe TXT, PDF ou PNG. Confira as respostas no documento original. |
+| Agente e extensões | Revise ações e permissões. Use apenas plugins, habilidades e servidores MCP de confiança. |
+| Imagens e vídeos | Experimentais. Exigem pesos adicionais. [Exemplo real do Wan no CI, cinco quadros](site/assets/wan.mp4). |
 
-1. No ZIP técnico, extraia também `Fontes/central-ia-studio-source.zip` em uma pasta gravável. Instale Python **3.12 x64** se necessário.
-2. Execute `PREPARAR_WINDOWS.cmd` uma vez e autorize nele o download de dependências.
-3. Abra `INICIAR_CENTRAL_IA_STUDIO.cmd`. O navegador abrirá em `http://127.0.0.1:8765`.
-4. Em **Configurações**, confira o Central Engine detectado no pacote, ou indique um KoboldCpp externo.
-5. Em **Modelos**, adicione sua pasta (sugestão: `D:\MODELO LOCAL`), selecione um GGUF,
-   ajuste o perfil e clique **Iniciar**. Se outro modelo estiver ativo, pare o motor gerenciado primeiro.
-6. Converse. Para interromper, use o botão do chat. Para sair, feche o gerenciador com Ctrl+C na janela do console.
+## Instalação
 
-O frontend já vem compilado. Não é necessário npm no computador de uso.
-O ZIP de fontes **não é um executável Windows autossuficiente**. O workflow manual
-`.github/workflows/windows.yml` prepara esse pacote em runner Windows, sem publicar release.
-O CI valida o pacote Windows em cada PR, sem publicar automaticamente. Consulte [instalação](docs/INSTALACAO_WINDOWS.md).
+1. Feche o Studio e faça backup da pasta de dados. [Migração de versões anteriores](docs/MIGRACAO_DE_DADOS.md).
+2. Baixe o instalador único da [pré-release experimental 0.8.4](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4). Os ZIPs de componentes são usados pelo atualizador. ONEFILE e ONEDIR continuam disponíveis para testes e compatibilidade.
+3. Na pasta do download, rode no PowerShell e compare o resultado com o valor abaixo.
 
-## Funcionalidades entregues
-
-- Descoberta recursiva e leitura limitada de metadados GGUF, sem copiar modelos.
-- Início/parada do motor próprio, porta ocupada, logs, perfis por caminho do modelo.
-- Chat streaming, sistema, histórico pesquisável, edição, regeneração, continuação, Markdown/código e cópia.
-- Saída numérica acima de 2048, contagem pelo template do backend, limites explícitos, aviso de truncamento.
-- Pedidos de thinking por modo/template; raciocínio separado quando retornado pelo motor.
-- Benchmarks opt-in, resultado integral, comparação, CSV/JSON, métricas reais do sistema.
-- SQLite com integridade referencial, backup, importação/exportação de perfis, tema claro/escuro.
-
-## Desenvolver na nuvem/Linux
-
-```sh
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt pytest==8.3.5
-npm ci --prefix frontend
-npm run build --prefix frontend
-.venv/bin/python -m pytest -q
-.venv/bin/python run.py --no-browser
+```powershell
+Get-FileHash .\CentralIAStudio-Setup-0.8.4-x64.exe -Algorithm SHA256
 ```
 
-No Windows, use `.venv\Scripts\python.exe`. Não execute o EXE Windows em Linux.
-`python scripts/package_source.py` gera o ZIP de fontes. Para preparar o pacote
-Windows, consulte o script PowerShell e a documentação de instalação.
+```text
+79e25c1f09c8063f1cc001849a5ede59ea5cae0bd0c539cc33e252c06477f52b
+```
 
-## Limites desta entrega
+4. Se o hash conferir e o Windows permitir, execute o Setup. Abra o aplicativo e aguarde a conexão com o modelo local. [Manual completo](docs/MANUAL_0_8_4.md).
 
-O CI testa inferência com um GGUF minúsculo de pesos aleatórios, sem treinamento. Não é um benchmark dos GGUFs reais do usuário. Compatibilidade das famílias
-Qwen, DeepSeek, MiniCPM, Granite, Ministral e LFM não foi certificada por nome.
-O parser informa o que consta no arquivo; o carregamento real decide a compatibilidade.
-O desempenho no i5-7200U/8 GB e o duplo clique Windows **aguardam validação no hardware**.
-Nenhuma promessa de contexto ilimitado. Comece com 1,5–3B quantizado, contexto 4096,
-2 threads e GPU layers 0; estas são sugestões, não resultados medidos.
+## Atualização
 
-Personagens, cenários, World Info, ferramentas, MCP e multimodalidade constam no
-[mapa de paridade](docs/MAPA_FUNCIONALIDADES.md), sem telas falsas.
-Veja [resultados de testes](docs/RESULTADO_TESTES.md), [pendências](docs/PENDENCIAS.md)
-e [engenharia reversa](docs/ENGENHARIA_REVERSA.md).
+Em Configurações, selecione **Experimental** para receber pré-releases. O canal estável não as oferece. O botão circular abre as novidades e o tamanho da transferência. Selecione **Atualizar agora** e aguarde a verificação, o backup e a reinicialização. Não é necessário login no GitHub. Se a rede limitar consultas, tente mais tarde.
 
-Licença AGPL-3.0-or-later. Consulte LICENSE, NOTICES.md e docs/LICENCAS_E_ORIGENS.md.
+No teste isolado da 0.8.3 para a 0.8.4, o Studio baixou quatro dos 13 componentes, 191,2 MiB. A economia varia conforme a versão de origem. [Procedimento de recuperação](docs/MANUAL_090.md#recuperação-controlada).
 
-## Central Engine — motor próprio sobre llama.cpp
+## Requisitos e desempenho
 
-O desenvolvimento atual inclui `engine/`, nosso motor C++ de inferência CPU,
-sem dependência de KoboldCpp. A inferência usa llama.cpp MIT com revisão fixada,
-créditos preservados e fontes correspondentes incluídas. Não reivindicamos a criação
-dos kernels de inferência. Consulte [motor](engine/README.md) e
-[integração](docs/CENTRAL_ENGINE.md). O pacote validado no CI inclui o motor;
-a release v0.1.0 antiga não é alterada retroativamente.
+Windows x64 build 17763 ou posterior, .NET Framework 4.8 e WebView2. O motor integrado exige AVX2, FMA, F16C e BMI2. Comece com 8 GB de RAM e dois núcleos. Recomendamos Windows 11 com suporte, SSD, quatro núcleos e 16 GB para mais margem. Reserve espaço para modelos, backup e instalação anterior.
 
-## Atualização 0.3.0
+**Dell Inspiron 5566, Core i5-7200U, 8 GB, Intel HD 620.** Na 0.8.4, o pico observado durante uma resposta foi de 1.093 MiB de RSS somado e 339 MiB de memória residente exclusiva. O vídeo ficou bloqueado por memória insuficiente. [Método, limites e matriz de hardware](docs/community/HARDWARE.md) · [Testes Windows](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51026917791) · [Testes Linux](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51026917755).
 
-A interface passa a priorizar a conversa, com histórico lateral pesquisável,
-renomeação e exclusão com confirmação. Os ajustes da sessão ficam no botão
-**Ajustes**, e o seletor no cabeçalho leva à biblioteca para trocar de modelo.
-**Modelos → Selecionar pasta** abre um navegador de diretórios locais: entre na
-pasta e clique em **Usar esta pasta**, depois **Adicionar pasta**. Você também
-pode continuar digitando o caminho completo. Não há upload nem cópia dos GGUF.
+## Perguntas frequentes
 
-Os parâmetros completos incluem controles do cache do Central Engine 0.2.0.
-Consulte [a documentação do motor](engine/README.md) e
-[o relatório da atualização](docs/ATUALIZACAO_0_3_0.md). As releases anteriores
-continuam disponíveis. A publicação só ocorre após validar os pacotes da versão.
+**Preciso de internet?** O chat integrado funciona offline. Atualizações, busca, serviços externos e downloads usam rede. [Privacidade](docs/PRIVACIDADE.md).
 
-## Atualização 0.4.0 em validação
+**O histórico é apagado ao atualizar?** O Studio mantém os dados fora da instalação por padrão. Preserve backups e não mescle bancos manualmente.
 
-A interface segue a referência escolhida, com marca, textos maiores, conversa mais
-larga e ações junto às respostas. O botão **+** aceita documentos e imagens; também
-funcionam arrastar/soltar e colar imagens. Originais, vínculos e revisões ficam no
-SQLite e entram no backup. Tipos: texto/código, CSV, PDF com texto, DOCX, XLSX,
-PNG/JPEG/WebP/GIF/BMP. Até seis arquivos de 8 MiB por envio. PDFs sem texto precisam
-de OCR externo ou de páginas como imagens enviadas a um modelo de visão.
-
-**Agente**, abaixo de Conversas, tem histórico independente. Escolha o projeto e
-use **Plan** para leitura/planejamento ou **Build** para propor edições e comandos.
-As permissões ficam visíveis no compositor: **Solicitar aprovação**, **Aprovar por
-mim** e **Acesso completo**. Plan não recebe ferramentas de escrita/comandos em
-nenhuma opção. Alterações guardam a versão anterior e podem ser desfeitas pela
-interface, se o arquivo não tiver sido modificado depois.
-
-**Internet** oferece busca pública e leitura de páginas, com resultados no histórico
-de ferramentas e links para fontes. Buscas/URLs são enviadas a Bing, DuckDuckGo ou
-Jina Reader quando necessário. Arquivos anexados não são enviados automaticamente
-como arquivos a esses serviços; consultas propostas pelo modelo podem conter texto
-da conversa. Ativar Internet autoriza buscas e leituras sem confirmação adicional,
-inclusive em Solicitar aprovação. Desativar remove essas ferramentas. O botão controla as
-ferramentas web, não uma firewall: comandos são programas reais com suas permissões
-e podem ter rede própria. A pasta do projeto não é uma sandbox.
-
-Imagens exigem um modelo de visão e seu **mmproj compatível**, configurado nos
-parâmetros e carregado pelo motor. Não basta selecionar um modelo apenas textual.
-O Studio informa a capacidade carregada e não simula reconhecimento visual.
-[Guia e limites da 0.4](docs/ATUALIZACAO_0_4_0.md). A release publicada permanece
-separada desta versão de teste até sua aprovação.
-
-
-## Plugins e Habilidades — atualização 0.5
-
-A navegação principal reúne Conversas, Agente e **Plugins e Habilidades**. Modelos,
-Parâmetros, Benchmarks, Monitoramento, Configurações e tema ficam no menu do rodapé.
-
-O marketplace local inicial traz **8 plugins e 8 habilidades**. Os itens vêm no app;
-instalar registra e ativa a extensão no computador, sem baixar código de terceiros.
-Use pesquisa/categorias e o filtro de instalados para gerenciar o conjunto. Depois de
-instalar uma habilidade, escolha até três no compositor da conversa ou do agente.
-Plugins ativos continuam sujeitos a Internet, Plan/Build e às permissões escolhidas.
-
-[Catálogo, comportamento e limites](docs/ATUALIZACAO_0_5_0.md).
-
-
-A atualização também importa **SKILL.md** e ZIPs nos layouts **plugin.json** portátil
-ou **.codex-plugin/plugin.json** legado. Habilidades podem ser carregadas pelo modelo
-sob demanda, com controles geral e individual em Plugins e Habilidades. Referências
-são lidas por trechos; scripts exigem Agente Build e a aprovação correspondente.
-
-Em **Conexões MCP**, cadastre STDIO ou Streamable HTTP, autorize a conexão e escolha
-as ferramentas. Bearer/variáveis de sessão são próprios de cada serviço; não há
-transferência automática de conta ou OAuth do ChatGPT. Servidores e scripts externos
-podem precisar de Python, Node ou outro programa instalado; a inferência local segue
-incluída no EXE. Veja os limites e componentes suportados no guia da atualização.
+**Preciso de placa dedicada?** O chat pode usar CPU. Geração de vídeo depende de RAM livre, backend, orçamento de memória e modelo. Não force o limite.
 
 ## Code signing policy
 
-O Desktop está em avaliação. Veja a [política de assinatura, responsáveis e privacidade](docs/SIGNPATH.md), o [inventário de dependências](docs/dependencies.json) e os [procedimentos de atualização e recuperação](docs/ATUALIZACOES_0_8.md). Builds experimentais da PR não têm assinatura oficial do Windows.
+Windows installers are currently **not signed with Authenticode**. Central IA Studio is not certified by SignPath. The updater verifies Ed25519 manifests and component hashes. A signed Git commit does not authenticate a Windows executable.
+
+O mantenedor revisa as distribuições. A chave privada permanece fora do repositório. [Política de assinatura](docs/SIGNPATH.md) · [Segurança](SECURITY.md) · [Licença AGPL-3.0-or-later](LICENSE) · [Atribuições](NOTICES.md) · [Revisão de redistribuição em andamento](docs/DISTRIBUICAO_090.md).
+
+## English
+
+Central IA Studio is an open-source Windows x64 app with a Brazilian Portuguese interface. Run Qwen2.5 0.5B offline, bring existing GGUF files, attach documents and review agent actions. Image and video generation are experimental. Linux runs automated tests. The desktop installer targets Windows.
+
+[Download 0.8.4](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4), back up your data and verify the installer hash above. Stop if Windows blocks it. Choose the experimental channel for pre-releases. No GitHub login is needed. [Report a problem](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues) · [Ask a question](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions).
+
+## Participar
+
+[Primeira contribuição](CONTRIBUTING.md) · [Código de conduta](CODE_OF_CONDUCT.md) · [Guia técnico e histórico](DEVELOPMENT.md) · [Relato voluntário de hardware](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Falhas de segurança em privado](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new).
+
+[Distribuição, relatórios e comunidade](docs/community/README.md)

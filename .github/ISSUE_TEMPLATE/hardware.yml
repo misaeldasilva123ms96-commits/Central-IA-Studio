@@ -1,0 +1,51 @@
+name: "Compatibilidade de hardware"
+description: "Relato público e voluntário. Qualquer campo de hardware pode ser omitido."
+title: "[hardware] "
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este formulário é público. Não envie conversas, anexos, identificadores, caminhos, credenciais ou logs brutos. Para vulnerabilidades use o [canal privado](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new).
+  - type: textarea
+    id: field0
+    attributes:
+      label: "Versão, formato e tarefa de teste"
+    validations:
+      required: true
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Sistema operacional"
+    validations:
+      required: false
+  - type: textarea
+    id: field2
+    attributes:
+      label: "CPU e núcleos"
+    validations:
+      required: false
+  - type: textarea
+    id: field3
+    attributes:
+      label: "GPU e memória de vídeo"
+    validations:
+      required: false
+  - type: textarea
+    id: field4
+    attributes:
+      label: "RAM total e livre"
+    validations:
+      required: false
+  - type: textarea
+    id: field5
+    attributes:
+      label: "Modelo, quantização, contexto e backend"
+    validations:
+      required: false
+  - type: textarea
+    id: field6
+    attributes:
+      label: "Resultado, tempo e forma de medição"
+    validations:
+      required: false

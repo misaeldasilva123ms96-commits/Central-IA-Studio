@@ -1,0 +1,63 @@
+{
+  "utc": "2026-12-22T21:02:25+00:00",
+  "repo": "misaeldasilva123ms96-commits/Central-IA-Studio",
+  "default_branch": "main",
+  "stars": 0,
+  "forks": 0,
+  "watchers": 0,
+  "contributors_other_than_owner": 1,
+  "issues_open": 0,
+  "issues_completed": 0,
+  "issues_closed_other": 0,
+  "discussions": 0,
+  "hardware_reports": 0,
+  "independent_references": null,
+  "releases": {
+    "v0.8.4": {
+      "prerelease": true,
+      "downloads": 32,
+      "setup": 1
+    },
+    "v0.8.3": {
+      "prerelease": true,
+      "downloads": 28,
+      "setup": 1
+    },
+    "v0.8.2": {
+      "prerelease": true,
+      "downloads": 26,
+      "setup": 3
+    },
+    "v0.8.1": {
+      "prerelease": true,
+      "downloads": 20,
+      "setup": 1
+    },
+    "v0.4.0": {
+      "prerelease": false,
+      "downloads": 6,
+      "setup": 0
+    },
+    "v0.3.0": {
+      "prerelease": false,
+      "downloads": 4,
+      "setup": 0
+    },
+    "v0.2.1": {
+      "prerelease": false,
+      "downloads": 4,
+      "setup": 0
+    },
+    "v0.2.0": {
+      "prerelease": true,
+      "downloads": 4,
+      "setup": 0
+    },
+    "v0.1.0": {
+      "prerelease": true,
+      "downloads": 4,
+      "setup": 0
+    }
+  },
+  "external_candidates": 0
+}

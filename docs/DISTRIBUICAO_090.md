@@ -23,3 +23,5 @@ Referências [Python](https://docs.python.org/3/license.html), [FFmpeg](https://
 O [alerta do Pillow](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) afeta operações de ImageMath. A versão 13.0.0 permanece sinalizada pelo pip-audit. O Studio não usa essas operações. A compilação exclui PIL.ImageMath e PIL._imagingmath e verifica separadamente o conteúdo congelado ONEFILE e ONEDIR. Repetir a auditoria e atualizar a dependência quando houver versão corrigida. A mitigação no empacotamento não corrige ambientes Python externos.
 
 A inspeção do FFmpeg da 0.8.4 encontrou 43 opções --enable-lib*. Há receitas candidatas para as 43, incluindo openapv e oneVPL. É preciso conferir os fontes correspondentes e as licenças dos artefatos efetivos da 0.9.0. Se necessário, recompilar FFmpeg com o conjunto mínimo de codecs que passe nos testes de exportação, preservando os formatos atuais.
+
+[Revisão dos artefatos e limites da distribuição](community/REPORT.md)

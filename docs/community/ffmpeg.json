@@ -1,0 +1,475 @@
+[
+  {
+    "component": "libxml2",
+    "matching_recipe": [
+      "scripts.d/25-libxml2.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/GNOME/libxml2.git",
+      "COMMIT": "21c8223ac091b81d5914c52eb20b1b063e29cb92"
+    }
+  },
+  {
+    "component": "libvmaf",
+    "matching_recipe": [
+      "scripts.d/45-vmaf.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/Netflix/vmaf.git",
+      "COMMIT": "cf677baaa039723876fff8c2677164f25102e684"
+    }
+  },
+  {
+    "component": "libharfbuzz",
+    "matching_recipe": [
+      "scripts.d/45-fonts/45-harfbuzz.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/harfbuzz/harfbuzz.git",
+      "COMMIT": "8f1a4e0634a35182e5dd04401edcf57acf5eb12e"
+    }
+  },
+  {
+    "component": "libfreetype",
+    "matching_recipe": [
+      "scripts.d/45-fonts/25-freetype.sh",
+      "scripts.d/45-fonts/50-freetype.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://gitlab.freedesktop.org/freetype/freetype.git",
+      "COMMIT": "dbb00e529e69a2be629a9ef98498e4f9b188aab1"
+    }
+  },
+  {
+    "component": "libfribidi",
+    "matching_recipe": [
+      "scripts.d/25-fribidi.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/fribidi/fribidi.git",
+      "COMMIT": "15393e4937aa95bcf865d92143735746aeb654fa"
+    }
+  },
+  {
+    "component": "libshaderc",
+    "matching_recipe": [
+      "scripts.d/47-vulkan/50-shaderc.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/google/shaderc.git",
+      "COMMIT": "05814952134d09f8b54ae925afe578fc341cf6c1"
+    }
+  },
+  {
+    "component": "libdav1d",
+    "matching_recipe": [
+      "scripts.d/50-dav1d.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://code.videolan.org/videolan/dav1d.git",
+      "COMMIT": "6c7bee685677fd997a431302be4fea8ea4017606"
+    }
+  },
+  {
+    "component": "libvorbis",
+    "matching_recipe": [
+      "scripts.d/45-libvorbis.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/xiph/vorbis.git",
+      "COMMIT": "1b75110b5a2754ba1931d82dd83cb822b266a21d"
+    }
+  },
+  {
+    "component": "librav1e",
+    "matching_recipe": [
+      "scripts.d/50-rav1e.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/xiph/rav1e.git",
+      "COMMIT": "31435de9d76fddd38f6dcc31d4014574cebb2092"
+    }
+  },
+  {
+    "component": "librsvg",
+    "matching_recipe": [
+      "scripts.d/50-librsvg/99-librsvg.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/GNOME/librsvg.git",
+      "COMMIT": "a6ab2529560de5e17551a9ca3ed9e8a9b9bc9a2e"
+    }
+  },
+  {
+    "component": "liblcevc-dec",
+    "matching_recipe": [
+      "scripts.d/50-lcevcdec.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/v-novaltd/LCEVCdec.git",
+      "COMMIT": "e295d8438ba554bc541fb269baa9cbd567b626a8"
+    }
+  },
+  {
+    "component": "libaom",
+    "matching_recipe": [
+      "scripts.d/50-aom.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://aomedia.googlesource.com/aom",
+      "COMMIT": "aac27b8f291ed449fac576bcce0ad0ca189be851"
+    }
+  },
+  {
+    "component": "libgme",
+    "matching_recipe": [
+      "scripts.d/50-gme.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/libgme/game-music-emu.git",
+      "COMMIT": "8238afd9503a59ffcec0e2685584d5ce819ad7c6"
+    }
+  },
+  {
+    "component": "libkvazaar",
+    "matching_recipe": [
+      "scripts.d/50-kvazaar.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/ultravideo/kvazaar.git",
+      "COMMIT": "ec7562da7f5971f9fa3f984db358371e74bf3c7d"
+    }
+  },
+  {
+    "component": "libaribb24",
+    "matching_recipe": [
+      "scripts.d/50-libaribb24.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/nkoriyama/aribb24.git",
+      "COMMIT": "5e9be272f96e00f15a2f3c5f8ba7e124862aec38"
+    }
+  },
+  {
+    "component": "libaribcaption",
+    "matching_recipe": [
+      "scripts.d/50-libaribcaption.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/xqq/libaribcaption.git",
+      "COMMIT": "d59c9d6403645dd7e8098b02b887a6723b15259b"
+    }
+  },
+  {
+    "component": "libass",
+    "matching_recipe": [
+      "scripts.d/50-libass.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/libass/libass.git",
+      "COMMIT": "21b5a54fceff49c126c201d4b51c6445287a5072"
+    }
+  },
+  {
+    "component": "libbluray",
+    "matching_recipe": [
+      "scripts.d/50-libbluray.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://code.videolan.org/videolan/libbluray.git",
+      "COMMIT": "4613535451af402c6d72665e8cd88be1b29c9158"
+    }
+  },
+  {
+    "component": "libjxl",
+    "matching_recipe": [
+      "scripts.d/50-libjxl/50-libjxl.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/libjxl/libjxl.git",
+      "COMMIT": "a14f4e0ff32c07cbd19eae144c850e8bbfee2261"
+    }
+  },
+  {
+    "component": "libmp3lame",
+    "matching_recipe": [
+      "scripts.d/50-libmp3lame.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://svn.code.sf.net/p/lame/svn/trunk/lame"
+    }
+  },
+  {
+    "component": "libopus",
+    "matching_recipe": [
+      "scripts.d/50-libopus.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/xiph/opus.git",
+      "COMMIT": "f1afc4222aff7c5456d27581ec618ae64158fbe1"
+    }
+  },
+  {
+    "component": "libplacebo",
+    "matching_recipe": [
+      "scripts.d/50-libplacebo.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://code.videolan.org/videolan/libplacebo.git",
+      "COMMIT": "e608e5b799b6515af2689fddbbed66ffae7b724c"
+    }
+  },
+  {
+    "component": "librist",
+    "matching_recipe": [
+      "scripts.d/50-librist/50-librist.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://code.videolan.org/rist/librist.git",
+      "COMMIT": "a911bee8904d88beb1ccd3349ff9a3de1cadc1a6"
+    }
+  },
+  {
+    "component": "libssh",
+    "matching_recipe": [
+      "scripts.d/50-libssh.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://gitlab.com/libssh/libssh-mirror.git",
+      "COMMIT": "5138d46fd3b844d525b05938bf55a6d0d924c8d2"
+    }
+  },
+  {
+    "component": "libtheora",
+    "matching_recipe": [
+      "scripts.d/50-libtheora.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/xiph/theora.git",
+      "COMMIT": "28fd5ec77f0ad0e07a371cef1047828116f6bd8a"
+    }
+  },
+  {
+    "component": "libvpx",
+    "matching_recipe": [
+      "scripts.d/50-libvpx.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://chromium.googlesource.com/webm/libvpx",
+      "COMMIT": "7e000a41a7727d5b9477dbbe5727431560d6a16c"
+    }
+  },
+  {
+    "component": "libwebp",
+    "matching_recipe": [
+      "scripts.d/50-libwebp.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://chromium.googlesource.com/webm/libwebp",
+      "COMMIT": "67b8354c37d21f36d6d5cdd027ca0bcf94d3243d"
+    }
+  },
+  {
+    "component": "libzmq",
+    "matching_recipe": [
+      "scripts.d/50-libzmq.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/zeromq/libzmq.git",
+      "COMMIT": "46493370217ac135246617fa2f6ac819d8b61bfc"
+    }
+  },
+  {
+    "component": "libvpl",
+    "matching_recipe": [
+      "scripts.d/50-onevpl.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/intel/libvpl.git",
+      "COMMIT": "412c5cffe3022d5ebb8a955c3b30afe7bd2e3929"
+    }
+  },
+  {
+    "component": "liboapv",
+    "matching_recipe": [
+      "scripts.d/50-openapv.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/AcademySoftwareFoundation/openapv.git",
+      "COMMIT": "3f0291391dbb1fbc27229b2543aad4ce778b0d72"
+    }
+  },
+  {
+    "component": "libopencore-amrnb",
+    "matching_recipe": [
+      "scripts.d/50-opencore-amr.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://git.code.sf.net/p/opencore-amr/code",
+      "COMMIT": "7dba8c32238418ce0b316a852b2224df586ca896"
+    }
+  },
+  {
+    "component": "libopencore-amrwb",
+    "matching_recipe": [
+      "scripts.d/50-opencore-amr.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://git.code.sf.net/p/opencore-amr/code",
+      "COMMIT": "7dba8c32238418ce0b316a852b2224df586ca896"
+    }
+  },
+  {
+    "component": "libopenh264",
+    "matching_recipe": [
+      "scripts.d/50-openh264.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/cisco/openh264.git",
+      "COMMIT": "1bca62311e447fd9c39fc93de2c4b96cd5ce971c"
+    }
+  },
+  {
+    "component": "libopenjpeg",
+    "matching_recipe": [
+      "scripts.d/50-openjpeg.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/uclouvain/openjpeg.git",
+      "COMMIT": "8314119b067c0fc77834731168daaebd379fdb12"
+    }
+  },
+  {
+    "component": "libopenmpt",
+    "matching_recipe": [
+      "scripts.d/50-openmpt.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/OpenMPT/openmpt.git",
+      "COMMIT": "ad7ba02b3fd1212e65cca02c41476af4368491ce"
+    }
+  },
+  {
+    "component": "libsnappy",
+    "matching_recipe": [
+      "scripts.d/50-snappy.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/google/snappy.git",
+      "COMMIT": "946606459314e55d029c85f9a8c46f8809467f0f"
+    }
+  },
+  {
+    "component": "libsoxr",
+    "matching_recipe": [
+      "scripts.d/50-soxr.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://git.code.sf.net/p/soxr/code",
+      "COMMIT": "945b592b70470e29f917f4de89b4281fbbd540c0"
+    }
+  },
+  {
+    "component": "libsrt",
+    "matching_recipe": [
+      "scripts.d/50-srt.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/Haivision/srt.git",
+      "COMMIT": "23af65f7dafb0f65b80312b859f80aeece557924"
+    }
+  },
+  {
+    "component": "libsvtav1",
+    "matching_recipe": [
+      "scripts.d/50-svtav1.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/AOMediaCodec/SVT-AV1.git",
+      "COMMIT": "5fdf6b2f373bd96256bb6b45f892077b1b4431d9"
+    }
+  },
+  {
+    "component": "libtwolame",
+    "matching_recipe": [
+      "scripts.d/50-twolame.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/njh/twolame.git",
+      "COMMIT": "6fced852d4d5cfad58cf9dbe3ea619b08e87d398"
+    }
+  },
+  {
+    "component": "libuavs3d",
+    "matching_recipe": [
+      "scripts.d/50-uavs3d.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/uavs3/uavs3d.git",
+      "COMMIT": "0e20d2c291853f196c68922a264bcd8471d75b68"
+    }
+  },
+  {
+    "component": "libvvenc",
+    "matching_recipe": [
+      "scripts.d/50-vvenc.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/fraunhoferhhi/vvenc.git",
+      "COMMIT": "7804c92e133983e5d81c88d0ae642201d73ee457"
+    }
+  },
+  {
+    "component": "libzimg",
+    "matching_recipe": [
+      "scripts.d/50-zimg.sh"
+    ],
+    "corresponding_source_verified": false,
+    "recipe_metadata": {
+      "REPO": "https://github.com/sekrit-twc/zimg.git",
+      "COMMIT": "67e0603271c080e22c8429856dd4a8a56587e61e"
+    }
+  }
+]

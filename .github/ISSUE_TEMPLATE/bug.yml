@@ -1,0 +1,33 @@
+name: "Erro reproduzível"
+description: "Descreva um problema sem publicar dados pessoais."
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este formulário é público. Não envie conversas, anexos, identificadores, caminhos, credenciais ou logs brutos. Para vulnerabilidades use o [canal privado](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new).
+  - type: textarea
+    id: field0
+    attributes:
+      label: "Versão, formato e sistema"
+    validations:
+      required: true
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Passos com dados fictícios"
+    validations:
+      required: true
+  - type: textarea
+    id: field2
+    attributes:
+      label: "Resultado esperado"
+    validations:
+      required: true
+  - type: textarea
+    id: field3
+    attributes:
+      label: "Resultado observado"
+    validations:
+      required: true

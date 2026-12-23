@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central IA Studio · IA local para Windows</title>
+<meta name="description" content="Chat offline com Qwen, arquivos GGUF e ferramentas locais. Veja os testes no Dell de 8 GB e baixe a edição experimental Windows x64.">
+<link rel="canonical" href="https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/"><link rel="alternate" hreflang="pt-BR" href="https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/"><link rel="alternate" hreflang="en" href="https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/en/">
+<meta property="og:title" content="Central IA Studio · IA local"><meta property="og:image" content="https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/assets/chat.png">
+<link rel="icon" href="./assets/mark.png"><link rel="stylesheet" href="./style.css"><script src="./site.js"></script>
+</head><body>
+<header><a class="logo" href="#top"><img alt="" src="./assets/mark.png">Central IA Studio</a>
+<nav><a href="#tools">Recursos</a><a href="#screens">Telas</a><a href="#hardware">Hardware</a><a href="#docs">Guias</a><a href="#faq">FAQ</a></nav>
+<div class="row"><a href="en/index.html" lang="en">EN</a><button id="theme" hidden aria-label="Alternar tema">◐</button><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio">GitHub ↗</a></div></header>
+<main id="top">
+<section class="hero"><div><span class="label">Windows x64 &nbsp; / &nbsp; AGPL-3.0-or-later</span>
+<h1>IA local.<br><span>No seu PC.</span></h1>
+<p>Converse sem internet com o Qwen integrado, consulte documentos e use seus modelos GGUF direto da pasta onde já estão.</p>
+<div class="row"><a class="button" href="#download">↓ Baixar para Windows</a><a href="#hardware">Requisitos</a></div>
+<small>0.8.4 · Experimental · Sem Authenticode</small></div>
+<figure><div class="stage"><video controls playsinline preload="none" poster="./assets/chat.png" src="./assets/demo.webm" aria-label="Demonstração sem áudio"></video></div>
+<figcaption>Gravação real · 0.9.0 interna · Dell com 8 GB · Sem áudio</figcaption>
+<details><summary>Descrição do vídeo</summary><p>O Qwen responde “Paris” à pergunta sobre a capital da França. A gravação mostra o catálogo de extensões, o Studio Multimídia e o retorno à conversa.</p></details></figure></section>
+<section id="tools"><span class="label">01 / Recursos</span><h2>Do chat ao projeto</h2><div class="cols">
+<div><b>01</b><h3>Converse offline</h3><p>Comece com Qwen 0,5B. Anexe TXT, PDF ou PNG e interrompa a resposta quando quiser. O Coder 1,5B é opcional.</p></div>
+<div><b>02</b><h3>Revise cada ação</h3><p>Escolha a pasta do agente, revise permissões e conecte apenas servidores MCP, plugins e habilidades de confiança.</p></div>
+<div><b>03</b><h3>Experimente a mídia</h3><p>Imagens e vídeos exigem pesos adicionais. O Wan pode recusar a tarefa se faltar memória. <a href="./assets/wan.mp4">Amostra de 5 quadros no CI</a></p></div></div></section>
+<section id="screens"><span class="label">02 / Capturas reais · 0.9.0 interna</span><div class="gallery">
+<div class="tabs"><a href="#chat">Chat</a><a href="#plugins">Plugins</a><a href="#studio">Multimídia</a></div>
+<figure id="chat"><a href="./assets/chat.png"><img class="shot" loading="lazy" src="./assets/chat.png" alt="Resposta do Qwen em português"></a></figure>
+<figure id="plugins"><a href="./assets/plugins.png"><img class="shot" loading="lazy" src="./assets/plugins.png" alt="Catálogo de extensões"></a></figure>
+<figure id="studio"><a href="./assets/studio.png"><img class="shot" loading="lazy" src="./assets/studio.png" alt="Configuração de vídeo experimental"></a></figure></div></section>
+<section id="hardware" class="two"><div><span class="label">03 / Hardware</span><h2>Cabe no meu PC?</h2><p>Windows x64 (17763+), .NET Framework 4.8, WebView2, AVX2, FMA, F16C, BMI2. Mínimo de referência para chat: 2 núcleos e 8 GB. Recomendado: Windows 11, 4 núcleos, SSD e 16 GB ou mais.</p></div>
+<div><h3>Teste físico · Dell Inspiron 5566</h3><p>Na 0.8.4 com i5-7200U, 8 GB e HD 620, o chat com Qwen 0,5B atingiu 1.093 MiB de RSS somado durante a resposta. Pode incluir memória compartilhada em duplicidade. O vídeo foi bloqueado por memória insuficiente.</p><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/blob/feat/desktop-0.8/docs/community/HARDWARE.md">Matriz de testes ↗</a></div></section>
+<section id="download" class="two"><div><span class="label">04 / Download</span><h2>Windows x64</h2><p>Pré-release 0.8.4 · 975,5 MB. O instalador não tem Authenticode. Respeite os alertas e interrompa se o Windows bloquear.</p>
+<a class="button" href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.8.4/CentralIAStudio-Setup-0.8.4-x64.exe">↓ Baixar instalador 0.8.4</a>
+<small><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4">Notas, fontes e arquivos ↗</a></small></div>
+<div><h3>Confira o SHA-256</h3><p>No PowerShell, na pasta do download, execute o comando e compare todos os caracteres. Se houver diferença, não execute o arquivo.</p>
+<code>Get-FileHash .\CentralIAStudio-Setup-0.8.4-x64.exe -Algorithm SHA256</code><br><code>79e25c1f09c8063f1cc001849a5ede59ea5cae0bd0c539cc33e252c06477f52b</code></div></section>
+<section id="docs"><h2>Primeiros passos</h2><div class="cols">
+<div><h3>Instalação</h3><p>Faça backup, feche o Studio, confira o arquivo e execute o Setup. Abra o chat e aguarde o Qwen.</p><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/blob/v0.8.4/docs/MANUAL_0_8_4.md">Manual ↗</a></div>
+<div><h3>Atualizações</h3><p>Ative o canal experimental em Configurações. Use o botão circular para revisar novidades e baixar os componentes alterados. Os manifestos usam Ed25519.</p><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases">Changelog ↗</a></div>
+<div><h3>Privacidade</h3><p>Chat local por padrão. Busca, extensões e downloads podem acessar terceiros. O site guarda apenas o tema no navegador, sem análise de uso própria.</p><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/blob/feat/desktop-0.8/docs/PRIVACIDADE.md">Política de privacidade ↗</a></div></div></section>
+<section id="faq" class="two"><div><h2>Dúvidas frequentes</h2><details><summary>Preciso de uma conta?</summary><p>Não para o chat local nem para baixar versões públicas. A API pública do GitHub pode limitar consultas temporariamente.</p></details><details><summary>Preciso de GPU dedicada?</summary><p>Não para o chat integrado. Os requisitos de mídia variam por modelo e memória livre.</p></details><details><summary>O Setup é certificado?</summary><p>Não. A verificação Ed25519 é do atualizador. O Setup não é certificado pela SignPath.</p></details></div>
+<div><span class="label">Comunidade</span><h2>Como foi no seu PC?</h2><p>Compartilhe voluntariamente hardware e resultados. Não publique chats, documentos nem dados pessoais.</p><div class="row"><a class="button" href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions">Participar ↗</a><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues">Relatar erro</a></div></div></section></main>
+<footer>Central IA Studio · AGPL-3.0-or-later<div class="row"><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new">Segurança</a><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/blob/feat/desktop-0.8/docs/DISTRIBUICAO_090.md">Licenças</a><a href="https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/blob/feat/desktop-0.8/CONTRIBUTING.md">Contribuir</a></div></footer></body></html>

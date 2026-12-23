@@ -1,0 +1,27 @@
+name: "Sugestão"
+description: "Proponha uma melhoria com um exemplo de uso."
+title: "[idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este formulário é público. Não envie conversas, anexos, identificadores, caminhos, credenciais ou logs brutos. Para vulnerabilidades use o [canal privado](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new).
+  - type: textarea
+    id: field0
+    attributes:
+      label: "O que você precisa fazer?"
+    validations:
+      required: true
+  - type: textarea
+    id: field1
+    attributes:
+      label: "Qual é a dificuldade atual?"
+    validations:
+      required: true
+  - type: textarea
+    id: field2
+    attributes:
+      label: "Como saberíamos que a mudança resolveu o problema?"
+    validations:
+      required: true
