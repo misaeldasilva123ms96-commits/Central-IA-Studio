@@ -7,13 +7,13 @@
 
 Converse offline, consulte documentos e use seus modelos GGUF sem movê-los.
 
-[![Baixar o Setup experimental para Windows x64](site/assets/download.svg)](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.8.4/CentralIAStudio-Setup-0.8.4-x64.exe)
+[![Baixar o Setup experimental para Windows x64](site/assets/download.svg)](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.0/CentralIAStudio-Setup-0.9.0-x64.exe)
 
-[Ver a release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4) · [Instalar](#instalação) · [English](#english) · [Comunidade](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Contribuir](CONTRIBUTING.md)
+[Ver a release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0) · [Instalar](#instalação) · [English](#english) · [Comunidade](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Contribuir](CONTRIBUTING.md)
 
 </div>
 
-> **Pré-release 0.8.4 · 975,5 MB · sem Authenticode.** Confira o hash antes de executar. Se o Windows bloquear a instalação, interrompa. A 0.9.0 é uma candidata interna. A PR #13 não substitui a versão publicada.
+> **0.9.0 — Beta Oficial · sem Authenticode.** Instale somente após a publicação da pré-release v0.9.0. Confira o hash do instalador e interrompa se o Windows bloquear.
 
 [![O Qwen responde a uma pergunta em português na tela de conversa](site/assets/chat.png)](site/assets/demo.webm)
 
@@ -34,18 +34,15 @@ Capturas da interface web empacotada na candidata 0.9.0 em perfil de teste. Na g
 ## Instalação
 
 1. Feche o Studio e faça backup da pasta de dados. [Migração de versões anteriores](docs/MIGRACAO_DE_DADOS.md).
-2. Baixe o instalador único da [pré-release experimental 0.8.4](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4). Os ZIPs de componentes são usados pelo atualizador. ONEFILE e ONEDIR continuam disponíveis para testes e compatibilidade.
-3. Na pasta do download, rode no PowerShell e compare o resultado com o valor abaixo.
+2. Baixe o instalador único da [Beta Oficial 0.9.0](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0). Os ZIPs de componentes são usados pelo atualizador. ONEFILE e ONEDIR continuam disponíveis para testes e compatibilidade.
+3. Na pasta do download, rode no PowerShell e compare o resultado com a linha do instalador em [SHA256SUMS.txt](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.0/SHA256SUMS.txt).
 
 ```powershell
-Get-FileHash .\CentralIAStudio-Setup-0.8.4-x64.exe -Algorithm SHA256
+Get-FileHash .\CentralIAStudio-Setup-0.9.0-x64.exe -Algorithm SHA256
 ```
 
-```text
-79e25c1f09c8063f1cc001849a5ede59ea5cae0bd0c539cc33e252c06477f52b
-```
 
-4. Se o hash conferir e o Windows permitir, execute o Setup. Abra o aplicativo e aguarde a conexão com o modelo local. [Manual completo](docs/MANUAL_0_8_4.md).
+4. Se o hash conferir e o Windows permitir, execute o Setup. Abra o aplicativo e aguarde a conexão com o modelo local. [Manual completo](docs/MANUAL_090.md).
 
 ## Atualização
 
@@ -77,10 +74,12 @@ O mantenedor revisa as distribuições. A chave privada permanece fora do reposi
 
 Central IA Studio is an open-source Windows x64 app with a Brazilian Portuguese interface. Run Qwen2.5 0.5B offline, bring existing GGUF files, attach documents and review agent actions. Image and video generation are experimental. Linux runs automated tests. The desktop installer targets Windows.
 
-[Download 0.8.4](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.8.4), back up your data and verify the installer hash above. Stop if Windows blocks it. Choose the experimental channel for pre-releases. No GitHub login is needed. [Report a problem](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues) · [Ask a question](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions).
+[Download 0.9.0 Beta](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0), back up your data and verify the installer hash against SHA256SUMS.txt. The beta installer has no Authenticode signature. Stop if Windows blocks it. Choose the experimental channel for pre-releases. No GitHub login is needed. [Report a problem](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues) · [Ask a question](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions).
 
 ## Participar
 
 [Primeira contribuição](CONTRIBUTING.md) · [Código de conduta](CODE_OF_CONDUCT.md) · [Guia técnico e histórico](DEVELOPMENT.md) · [Relato voluntário de hardware](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Falhas de segurança em privado](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new).
 
 [Distribuição, relatórios e comunidade](docs/community/README.md)
+
+[Notas e testes da beta / Beta testing](docs/BETA_090.md)

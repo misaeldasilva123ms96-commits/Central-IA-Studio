@@ -41,7 +41,7 @@ As descrições anteriores sobre ausência de motor referem-se à entrega 0.1.0.
 
 O Studio executa FFmpeg e ffprobe como processos separados. A compilação para
 Windows usa bibliotecas compartilhadas do FFmpeg sob LGPL-2.1-or-later.
-A pasta media/ffmpeg/licenses inclui avisos do FFmpeg, zlib, libaom e libvpx.
+A pasta media/ffmpeg/licenses inclui avisos do FFmpeg, zlib, libaom, libvpx e winpthreads (MinGW-w64).
 O arquivo Central-IA-Studio-Fontes-e-Documentacao.zip da mesma distribuição
 inclui em Multimidia as revisões, código, configuração, hashes e receita.
 A receita scripts/build_video_windows.sh utiliza Ubuntu 24.04 e MinGW-w64.

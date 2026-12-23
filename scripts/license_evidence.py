@@ -45,7 +45,30 @@ def generate(out):
             raise ValueError('Caminho npm inesperado')
         if folder.is_dir() and json.loads((folder/'package.json').read_bytes())['version'] != pkg['version']:
             raise ValueError('Versão npm divergente '+key)
-        record('npm', key, pkg['version'], folder.glob('*'), folder.is_dir())
+        files = list(folder.glob('*'))
+        parent_notice = None
+        native_parent = {
+            'node_modules/@esbuild/win32-x64': 'esbuild',
+            'node_modules/@rollup/rollup-win32-x64-gnu': 'rollup',
+            'node_modules/@rollup/rollup-win32-x64-msvc': 'rollup',
+        }.get(key)
+        if native_parent and folder.is_dir():
+            parent = ROOT/'frontend/node_modules'/native_parent
+            tool = json.loads((parent/'package.json').read_bytes())
+            binary = json.loads((folder/'package.json').read_bytes())
+            package_name = binary['name']
+            repo = lambda obj: (obj['repository']['url'] if isinstance(obj['repository'], dict)
+                                else obj['repository']).removeprefix('git+').removesuffix('.git')
+            if not (key == 'node_modules/'+package_name and
+                    tool.get('optionalDependencies', {}).get(package_name) == binary['version'] == tool['version']
+                    and repo(tool) == repo(binary) and tool['license'] == binary['license'] == 'MIT'
+                    and (parent/'LICENSE.md').is_file()):
+                raise ValueError('Revisar licença da ferramenta nativa '+key)
+            parent_notice = native_parent
+            files.append(parent/'LICENSE.md')
+        record('npm', key, pkg['version'], files, folder.is_dir())
+        if parent_notice:
+            evidence[-1].update(parent_notice=parent_notice, purpose='build-tool')
     out.mkdir(exist_ok=True, parents=True)
     (out/'dependency-evidence.json').write_text(json.dumps(evidence,indent=2),encoding='utf8')
     (out/'THIRD_PARTY_RUNTIME.txt').write_text('\n\n'.join(texts),encoding='utf8')

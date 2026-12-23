@@ -34,6 +34,15 @@ def install_video_runtime(root):
     shutil.copytree(sources,ROOT/'work/media-sources')
     shutil.copytree(build/'runtime',dest)
     exe = dest/'ffmpeg.exe'
+    # A developer PATH may supply DLLs absent on a clean user installation.
+    import pefile
+    for binary in expected:
+        with pefile.PE(str(dest/binary), fast_load=True) as pe:
+            pe.parse_data_directories([pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_IMPORT']])
+            for imported in pe.DIRECTORY_ENTRY_IMPORT:
+                name = imported.dll.decode('ascii')
+                if not (dest/name).is_file() and not (Path(os.environ['SystemRoot'])/'System32'/name).is_file():
+                    raise ValueError(f'DLL ausente em {binary}: {name}')
     probe = probe_ffmpeg(exe)
     if not {'libaom-av1','libvpx-vp9'} <= set(probe['encoders']) or 'Lesser General Public License' not in probe['license']:
         raise ValueError('FFmpeg sem LGPL ou codecs obrigatórios')

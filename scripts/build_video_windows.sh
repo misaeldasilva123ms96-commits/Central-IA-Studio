@@ -29,6 +29,15 @@ for project in ffmpeg zlib aom vpx; do
 done
 cp sources/revisions.txt runtime/licenses/
 mkdir -p "$prefix/include" "$prefix/lib"
+# Keep the MinGW threads runtime local even on machines with Git in PATH.
+pthread=$("${cross}gcc" -print-file-name=libwinpthread.a)
+test -s "$pthread"
+cp "$pthread" "$prefix/lib/libwinpthread.a"
+cp "$pthread" "$prefix/lib/libpthread.a"
+cp ../../desktop/winpthreads-COPYING.txt runtime/licenses/
+cp /usr/share/doc/mingw-w64-x86-64-dev/copyright runtime/licenses/mingw-copyright.txt
+dpkg-query -W mingw-w64-x86-64-dev > sources/toolchain.txt
+sha256sum "$pthread" >> sources/toolchain.txt
 make -C zlib -j"$jobs" -f win32/Makefile.gcc PREFIX="$cross" libz.a
 cp zlib/libz.a "$prefix/lib/"
 cp zlib/{zlib,zconf}.h "$prefix/include/"
@@ -63,6 +72,11 @@ cmake --install av1
     make install
 )
 cp "$prefix/bin/"{ffmpeg.exe,ffprobe.exe,*.dll} runtime/
+"${cross}objdump" -p runtime/*.exe runtime/*.dll > sources/imports.txt
+if grep -Ei 'DLL Name: (libwinpthread|libgcc|libstdc)' sources/imports.txt; then
+    echo 'Unexpected MinGW runtime required by codecs' >&2
+    exit 1
+fi
 cp ffmpeg/{config.h,config_components.h} sources/
 cp ../../scripts/build_video_windows.sh sources/
 (cd sources && sha256sum *.zip > SHA256SUMS.txt)

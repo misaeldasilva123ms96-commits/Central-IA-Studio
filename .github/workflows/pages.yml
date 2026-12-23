@@ -1,0 +1,46 @@
+name: Site da beta verificada
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Conferir a pré-release publicada e o instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(git rev-list -1 v0.9.0)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.9.0" > "$RUNNER_TEMP/release.json"
+          jq -e '.prerelease and (.draft|not)' "$RUNNER_TEMP/release.json"
+          gh release download v0.9.0 -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+          file=CentralIAStudio-Setup-0.9.0-x64.exe
+          hash=$(awk -v name="$file" '$2==name {print $1}' "$RUNNER_TEMP/SHA256SUMS.txt")
+          [[ "$hash" =~ ^[a-f0-9]{64}$ ]]
+          jq -e --arg name "$file" --arg h "sha256:$hash" '.assets[]|select(.name==$name and .digest==$h)' "$RUNNER_TEMP/release.json"
+          for page in site/index.html site/en/index.html; do
+            grep -Fq "releases/download/v0.9.0/$file" "$page"
+            sed -i "s|</code><br><a href=|</code><br><code>$hash</code><br><a href=|" "$page"
+            grep -Fq "$hash" "$page"
+          done
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: site
+  publish:
+    needs: site
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
