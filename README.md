@@ -13,6 +13,8 @@ Converse offline, consulte documentos e use seus modelos GGUF sem movê-los.
 
 </div>
 
+> **0.9.1 Beta · atualização de segurança em preparação.** Veja as [notas e instruções para o canal experimental](docs/BETA_091.md). Os links de instalação abaixo continuam apontando para a versão estável até a confirmação da publicação.
+
 > **0.9.0 — Beta Oficial · canal estável · sem Authenticode.** [Site oficial](https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/). Confira o hash do instalador e interrompa se o Windows bloquear.
 
 [![O Qwen responde a uma pergunta em português na tela de conversa](site/assets/chat.png)](site/assets/demo.webm)

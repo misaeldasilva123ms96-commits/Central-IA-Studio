@@ -367,6 +367,6 @@ def test_stop_disconnects_waiting_stream_for_both_engines(tmp_path,kind):
 ])
 def test_internet_toggle_and_web_approval(access,kind,name,args):
     action=prepare_action(name,args,kind,'plan','',True,access)
-    assert action['approval'] == (name == 'web_fetch' and access != 'full')
+    assert action['approval'] == (access != 'full')
     with pytest.raises(ValueError,match='não disponível'):
         prepare_action(name,args,kind,'plan','',False,access)

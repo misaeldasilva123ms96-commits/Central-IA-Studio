@@ -11,13 +11,34 @@ import httpx
 MAX_WEB=1024*1024
 
 
+def public_address(value):
+    ip = ipaddress.ip_address(value)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not (ip.is_multicast or ip.is_reserved or ip.is_loopback
+                                 or ip.is_link_local or ip.is_unspecified)
+
+
 async def public_target(url):
+    if not url or len(url) > 2048 or any(c.isspace() or ord(c) < 32 or c == '\\' for c in url):
+        raise ValueError('URL inválida.')
     u=urlsplit(url)
-    if u.scheme not in ['http','https'] or not u.hostname or u.username or u.password or u.fragment:
+    if u.scheme not in ['http','https'] or not u.hostname or u.username is not None or u.password is not None or u.fragment or '%' in u.netloc:
         raise ValueError('Use uma URL pública HTTP(S), sem credenciais ou fragmento.')
-    port=u.port or (443 if u.scheme=='https' else 80)
+    port=u.port if u.port is not None else (443 if u.scheme=='https' else 80)
     if port not in [80,443]:raise ValueError('A navegação usa somente as portas públicas 80 e 443.')
     host=u.hostname.encode('idna').decode()
+    if host.rstrip('.').lower().endswith(('.local', '.localhost')) or host.rstrip('.').lower() == 'localhost':
+        raise ValueError('A ferramenta Internet não acessa endereços locais.')
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        literal = None
+    if literal is not None and not public_address(literal):
+        raise ValueError('A ferramenta Internet não acessa endereços locais, privados ou reservados.')
+    parsed = httpx.URL(url)
+    if parsed.raw_host.decode().lower() != host.lower():
+        raise ValueError('Endereço ambíguo.')
     try:
         addresses=await asyncio.wait_for(asyncio.get_running_loop().getaddrinfo(host,port,type=socket.SOCK_STREAM),3)
         ips=list(dict.fromkeys(a[4][0] for a in addresses))
@@ -26,10 +47,10 @@ async def public_target(url):
         _,_,answer=await service_get('https://dns.google/resolve?'+urlencode({'name':host,'type':'A'}))
         import json
         ips=[a['data'] for a in json.loads(answer).get('Answer',[]) if a.get('type') in [1,28]]
-    if not ips or any(not ipaddress.ip_address(ip).is_global for ip in ips):
+    if not ips or any(not public_address(ip) for ip in ips):
         raise ValueError('A ferramenta Internet não acessa endereços locais, privados ou reservados.')
     # Connect to the validated IP, while preserving TLS name/certificate verification.
-    return httpx.URL(url).copy_with(host=ips[0]),host,host+(':'+str(u.port) if u.port else '')
+    return parsed.copy_with(host=ips[0]),host,('['+host+']' if ':' in host else host)+(':'+str(u.port) if u.port else '')
 
 
 class ReadableHTML(HTMLParser):

@@ -29,7 +29,8 @@ def test_web_consent(monkeypatch, tmp_path, mode, access, context, native, name,
                    attachment_ids=documents, internet=context != "offline")
     tools = agent_tools.definitions("agent", mode, workspace, options["internet"], bool(documents))
     options["trusted_urls"] = {value} if context in ("trusted", "offline") else set()
-    required = name == "web_fetch" and context not in ("trusted", "offline") and access != "full"
+    options["typed_query"] = value if context == "trusted" else None
+    required = context not in ("trusted", "offline") and access != "full"
     args = {key: value}
 
     class Engine:
@@ -200,7 +201,7 @@ def test_search_then_redirect(monkeypatch, access, allow):
 
     async def check():
         broker = agent_tools.ApprovalBroker()
-        options = dict(kind="agent", agent_mode="plan", internet=True, access=access, workspace="")
+        options = dict(kind="agent", agent_mode="plan", internet=True, access=access, workspace="", typed_query="test")
         tools = agent_tools.definitions("agent", "plan", "", True)
         approvals = []
         async for event, data in run_turn(Engine(), None, broker, "test", [], Profile(),
@@ -212,5 +213,39 @@ def test_search_then_redirect(monkeypatch, access, allow):
                 broker.decide(data["approval_id"], allow)
         assert approvals == ([] if access == "full" else [destination])
         assert resolved == calls == ([start, destination] if allow or access == "full" else [start])
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Pesquise Python documentação oficial", "Python documentação oficial"),
+    ("Buscar: modelos locais", "modelos locais"),
+    ("Qual a previsão?", "Qual a previsão?"),
+    ("", None),
+    ("Pesquise:\nsegunda linha", None),
+])
+def test_only_explicit_search_text_is_authorized(text, expected):
+    typed = agent_tools.user_query(text)
+    assert typed == expected
+    for query in ("Python documentação oficial", "modelos locais", "Qual a previsão?", "Qual a previsão? hoje"):
+        action = agent_tools.prepare_action("web_search", {"query": query}, "chat", "plan",
+                                            "", True, "auto", typed_query=typed)
+        assert action["approval"] == (query != expected)
+
+
+@pytest.mark.parametrize("url", [
+    "http://localhost/", "http://printer.local/", "http://[::1]/", "http://127.0.0.1/",
+    "https://example.org:0/", "https://user@example.org/", "http://224.0.0.1/",
+    "http://[::ffff:127.0.0.1]/", "http://[fe80::1]/", "http://10.0.0.1/",
+])
+def test_nonpublic_destination_rejected_before_resolution(monkeypatch, url):
+    from backend import web
+
+    async def check():
+        resolve = AsyncMock(side_effect=AssertionError("unexpected resolution"))
+        monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", resolve)
+        with pytest.raises(ValueError):
+            await web.public_target(url)
+        resolve.assert_not_called()
 
     asyncio.run(check())

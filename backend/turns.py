@@ -108,7 +108,8 @@ async def run_turn(engine,store,broker,cid,messages,profile,payload,tools,native
                     action=await asyncio.to_thread(
                         prepare_action, function['name'], arguments, options['kind'], options['agent_mode'],
                         options['workspace'], options['internet'], options['access'],
-                        options.get('attachment_ids', []), trusted_urls=trusted_urls)
+                        options.get('attachment_ids', []), trusted_urls=trusted_urls,
+                        typed_query=options.get('typed_query'))
                 for hop in range(4):
                     activity.update(public_action(action))
                     if action['approval']:

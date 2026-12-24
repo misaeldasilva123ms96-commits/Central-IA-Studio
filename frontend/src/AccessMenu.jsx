@@ -3,8 +3,8 @@ import Dialog from './Dialog';
 import {createPortal} from 'react-dom';
 import {Hand,ShieldCheck,ShieldAlert,Check} from 'lucide-react';
 export const accessOptions=[
- ['ask','Solicitar aprovação','Confirmar edições, comandos e acesso fora do projeto. Com Internet ativa, buscas são livres. URLs fora das digitadas ou retornadas pela busca pedem confirmação.',Hand],
- ['auto','Aprovar por mim','Permitir leitura, busca e edições comuns no projeto. Confirmar comandos, itens sensíveis e URLs fora das digitadas ou retornadas pela busca.',ShieldCheck],
+ ['ask','Solicitar aprovação','Confirmar edições, comandos e acesso fora do projeto. Confirmar pesquisas geradas pelo agente e URLs fora das digitadas ou retornadas pela busca.',Hand],
+ ['auto','Aprovar por mim','Permitir leitura e edições comuns no projeto. Confirmar comandos, itens sensíveis, pesquisas geradas e URLs fora das digitadas ou retornadas pela busca.',ShieldCheck],
  ['full','Acesso completo','Usar as ferramentas sem confirmação. No Agente Build, inclui comandos e arquivos fora do projeto, com suas permissões. Comandos também podem usar rede própria.',ShieldAlert]
 ];
 export default function AccessMenu({value,onChange,disabled}){

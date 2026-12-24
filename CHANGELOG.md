@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 Beta — atualização de segurança (canal experimental)
+
+- Reforço das permissões de internet no Chat e no Agente, com revisão das consultas geradas e dos destinos de navegação.
+- Confirmação do acesso completo com aviso sobre os riscos para arquivos e dados pessoais.
+- Internet desligada por padrão em novas conversas. Mantidos os modos Plan e Build, o uso offline e as atualizações incrementais.
+- [Notas em português e inglês](docs/BETA_091.md).
+
 ## 0.5.0 — em validação
 
 Modelos, Parâmetros, Benchmarks e Monitoramento no menu do rodapé; tema sem

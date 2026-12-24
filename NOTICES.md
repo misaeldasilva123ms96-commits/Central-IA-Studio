@@ -37,7 +37,7 @@ rotas do motor são código novo sob MIT (engine/NOTICE.md); o motor é separado
 aplicativo AGPL e usa HTTP local. O KoboldCpp continua sendo alternativa externa.
 As descrições anteriores sobre ausência de motor referem-se à entrega 0.1.0.
 
-## Vídeo na beta 0.9.0
+## Vídeo na beta 0.9.1
 
 O Studio executa FFmpeg e ffprobe como processos separados. A compilação para
 Windows usa bibliotecas compartilhadas do FFmpeg sob LGPL-2.1-or-later.

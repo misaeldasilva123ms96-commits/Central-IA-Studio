@@ -107,7 +107,7 @@ export default function Updates(){
  }
  return <section className="panel">
    <h3>Atualizações do Studio</h3>
-   <p>Beta 0.9.0 sem Authenticode. Os manifestos de atualização usam Ed25519. Se o Windows bloquear a instalação, interrompa o processo.</p>
+   <p>Beta 0.9.1 sem Authenticode. Os manifestos de atualização usam Ed25519. Se o Windows bloquear a instalação, interrompa o processo.</p>
    <p>A consulta usa o GitHub. O download começa apenas quando você confirmar.</p>
    {prefs && <>
     <label className="field">Canal

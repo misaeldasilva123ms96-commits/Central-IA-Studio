@@ -81,6 +81,15 @@ def search_urls(result):
             if isinstance(item, dict) and isinstance(item.get('url'), str)}
 
 
+def user_query(text):
+    """Only the current raw user input can authorize a search without a prompt."""
+    text = text.strip()
+    if not text or len(text.splitlines()) != 1:
+        return None
+    return re.sub(r'^(?:pesquise|pesquisar|busque|buscar|search)(?:\s*:\s*|\s+)', '', text,
+                  count=1, flags=re.I) or None
+
+
 def conversation_urls(history, current_text):
     urls = set(USER_URL.findall(current_text))
     for message in history:
@@ -93,7 +102,7 @@ def conversation_urls(history, current_text):
     return urls
 
 
-def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=None,*,trusted_urls=()):
+def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=None,*,trusted_urls=(),typed_query=None):
     if name not in [t['function']['name'] for t in definitions(kind,mode,workspace,internet,bool(attachment_ids))]:
         raise ValueError('Ferramenta não disponível neste modo. Plan não edita arquivos nem executa comandos.')
     if not isinstance(args,dict):raise ValueError('Argumentos da ferramenta devem ser um objeto JSON.')
@@ -107,6 +116,8 @@ def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=
         value=args['query' if name=='web_search' else 'url']
         if not isinstance(value,str) or not value or len(value)>(400 if name=='web_search' else 2048):raise ValueError('Busca ou URL inválida.')
         action.update(summary=value, approval=False)
+        if name == 'web_search' and access != 'full' and value != typed_query:
+            action.update(approval=True, preview='A pesquisa enviará esta consulta ao provedor de busca. Confira se há dados privados.')
         if name == 'web_fetch':
             action['check_redirects'] = access != 'full'
             if action['check_redirects'] and value not in trusted_urls:
