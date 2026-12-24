@@ -1,4 +1,4 @@
-# Manual do Central IA Studio 0.9.0 para Windows x64
+# Manual do Central IA Studio 0.9.0 Beta Oficial para Windows x64
 
 ## Antes de instalar
 
@@ -15,12 +15,12 @@ Essas indicações não certificam todas as máquinas. GPU com menos de 2 GiB de
 ## Primeiro uso
 
 1. Faça backup em Configurações e feche todas as instâncias. Para versões antigas, siga o [guia de migração](MIGRACAO_DE_DADOS.md). Não sobrescreva uma base existente.
-2. Compare o resultado de `Get-FileHash .\CentralIAStudio-Setup-0.9.0-x64.exe -Algorithm SHA256` com o SHA-256 publicado. O Setup experimental ainda está sem Authenticode. Interrompa em caso de bloqueio.
+2. Compare o resultado de `Get-FileHash .\CentralIAStudio-Setup-0.9.0-x64.exe -Algorithm SHA256` com o SHA-256 publicado. O instalador da beta ainda está sem Authenticode. Interrompa em caso de bloqueio.
 3. Execute o Setup e abra o Studio. No perfil novo, aguarde a conexão com o Qwen integrado. Experimente uma conversa local antes de habilitar internet.
 4. Em Modelos, expanda Perfil de hardware. Os limites para GGUF estimam o tamanho do arquivo, sem garantia para arquiteturas, contextos ou quantizações diferentes. Adicione a pasta do modelo existente, selecione o arquivo e ajuste contexto e threads se necessário. O Coder é opcional e o download requer confirmação.
 5. Para anexar um documento, use o botão de arquivos. Verifique a resposta e as fontes. Para interromper a geração, use Parar. No agente, revise o plano antes de autorizar alterações. Importe apenas plugins confiáveis e confirme individualmente conexões MCP.
 6. Em Studio Multimídia, importe ou baixe os pesos com atenção às licenças. Comece pelo perfil automático. Escolher um perfil manual preserva o controle dos parâmetros. O gerenciamento automático pode pausar o modelo local e retomar a sessão. Não encerra um motor externo. Se a memória for insuficiente, feche aplicativos dispensáveis ou continue no chat. Confira o resultado na galeria.
-7. Em Configurações, escolha o canal de atualizações. O estável ignora pré-releases. Para homologação, selecione Experimental e ative a consulta automática ou verifique manualmente. Abra o botão circular, leia as notas, confirme o espaço e selecione Atualizar agora. Aguarde o backup, a verificação e o reinício. Uma nova tentativa pode baixar novamente os componentes.
+7. Para receber a 0.9.0 Beta Oficial a partir da 0.8.4, mantenha o canal estável em Configurações. Ative a consulta automática ou verifique manualmente. O canal experimental inclui também pré-lançamentos. Se já usa a 0.9.0, a mudança de canal não exige reinstalação. Abra o botão circular, leia as notas, confirme o espaço e selecione Atualizar agora. Aguarde o backup, a verificação e o reinício. Uma nova tentativa pode baixar novamente os componentes.
 8. Para remover o programa, feche-o e use Aplicativos instalados do Windows. Preserve o backup, a pasta de dados e os GGUFs externos. Não apague a origem de uma migração.
 
 ## O que permanece experimental

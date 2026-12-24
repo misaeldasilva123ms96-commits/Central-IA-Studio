@@ -1,5 +1,7 @@
 # Atualizações Desktop 0.8 e publicação
 
+A 0.9.0 Beta Oficial foi promovida ao canal estável. O instalador e a tag permanecem os mesmos. Os manifestos `desktop.json` e `studio.json` foram assinados novamente com a chave Ed25519 oficial e o campo `channel` definido como `stable`. O atualizador confere o canal da release com o canal assinado. Mudar apenas a classificação no GitHub causa rejeição nos dois canais. Veja o [manual](MANUAL_090.md).
+
 ## Situação
 
 O instalador b7e00dd não contém o novo atualizador. A instalação inicial de uma edição com a chave pública oficial será necessária para ingressar no canal integrado. A linha experimental a partir de 0.8.1 inclui uma raiz pública Ed25519. Impressão SHA-256 dos 32 bytes públicos — 4f81c856d5d06c971867f5668f6f242e14e811b2b45d4e13a6d37afe1aa9ecb3. Confirme o valor também por canal independente. A assinatura Git atesta o commit e o Authenticode do Windows ainda está pendente. A compra de certificado, a aprovação de assinatura, o merge e a publicação são decisões separadas do proprietário.

@@ -11,7 +11,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Conferir a pré-release publicada e o instalador
+      - name: Conferir a Beta Oficial do canal estável
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -19,13 +19,13 @@ jobs:
           test "$(git rev-parse refs/tags/v0.9.0)" = "cff9ae03275cb5d1ee1ed5d573d3d664b38d49fe"
           release_sha=$(git rev-parse 'refs/tags/v0.9.0^{commit}')
           git merge-base --is-ancestor "$release_sha" "$GITHUB_SHA"
-          git switch --detach "$release_sha"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.9.0" > "$RUNNER_TEMP/release.json"
-          jq -e '.prerelease and (.draft|not)' "$RUNNER_TEMP/release.json"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          python3 .github/scripts/check_pages_release.py "$RUNNER_TEMP/release.json"
           gh release download v0.9.0 -p SHA256SUMS.txt -D "$RUNNER_TEMP"
           file=CentralIAStudio-Setup-0.9.0-x64.exe
           hash=$(awk -v name="$file" '{sub(/\r$/, "")} $2==name {print $1}' "$RUNNER_TEMP/SHA256SUMS.txt")
-          [[ "$hash" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$hash" == "2f0916c0ba328640e3a6d1d0bbec64a1c2a1a89ab900e88e83ac3ca50706b0e1" ]]
           jq -e --arg name "$file" --arg h "sha256:$hash" '.assets[]|select(.name==$name and .digest==$h)' "$RUNNER_TEMP/release.json"
           for page in site/index.html site/en/index.html; do
             grep -Fq "releases/download/v0.9.0/$file" "$page"
