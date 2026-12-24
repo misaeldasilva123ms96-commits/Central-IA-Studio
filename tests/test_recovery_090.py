@@ -107,3 +107,29 @@ def test_failed_activation(tmp_path, monkeypatch, fault):
 def test_refuse_broken_db(tmp_path):
     (tmp_path/'central.sqlite3').write_bytes(b'broken')
     assert not worker.compatible(tmp_path, 1)
+
+
+def test_waits_for_backend_before_recovery(tmp_path, monkeypatch):
+    store = Store(tmp_path)
+    store.put('sentinel', 'kept')
+    monkeypatch.setenv('CENTRAL_DATA_DIR', str(tmp_path))
+    calls = []
+    lock = worker.DataLock(tmp_path)
+    with lock:
+        def release(_):
+            calls.append('released')
+            lock.__exit__(None, None, None)
+        monkeypatch.setattr(worker.time, 'sleep', release)
+        monkeypatch.setattr(worker, 'launch', lambda *_: calls.append('launch'))
+        worker.recover(tmp_path, tmp_path, None, 1)
+    assert calls == ['released', 'launch']
+    assert store.get('sentinel') == 'kept'
+
+
+def test_never_breaks_a_busy_profile_lock(tmp_path):
+    with worker.DataLock(tmp_path):
+        with pytest.raises(ValueError, match='continua em uso'):
+            worker.wait_for_shutdown(tmp_path, timeout=0)
+        with pytest.raises(ValueError):
+            with worker.DataLock(tmp_path):
+                pytest.fail('lock lost')

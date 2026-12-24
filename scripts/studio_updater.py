@@ -12,6 +12,7 @@ import time
 import uuid
 
 from backend import update_bundle as bundle
+from backend.data_paths import DataLock
 
 
 def locate(root):
@@ -91,12 +92,30 @@ def compatible(directory, schema):
         return False
 
 
+def wait_for_shutdown(directory, timeout=45):
+    """The WebView may exit several seconds before its backend releases SQLite."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if not directory.is_dir() or directory.resolve() != directory:
+            raise ValueError('Pasta de dados inválida para recuperação.')
+        try:
+            with DataLock(directory):
+                return
+        except ValueError as exc:
+            if not isinstance(exc.__cause__, OSError):
+                raise
+            if time.monotonic() >= deadline:
+                raise ValueError('A pasta de dados continua em uso. Aguarde o encerramento antes de reabrir.') from exc
+            time.sleep(.25)
+
+
 def recover(root, base, previous, schema):
     pointer = base / 'active.txt'
     if (pointer.read_text(encoding='ascii') if pointer.exists() else None) != previous:
         raise ValueError('A versão ativa mudou durante a recuperação.')
     directory = Path(os.environ.get('CENTRAL_DATA_DIR') or
                      Path(os.environ['LOCALAPPDATA']) / 'CentralIAStudio').expanduser().resolve()
+    wait_for_shutdown(directory)
     if not compatible(directory, schema):
         raise ValueError('Base incompatível. Preserve a origem e restaure uma cópia do backup.')
     if previous:

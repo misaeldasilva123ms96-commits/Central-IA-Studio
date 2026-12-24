@@ -247,10 +247,13 @@ internal sealed partial class Studio : Form
                     var args = Environment.GetCommandLineArgs();
                     if (args.Length == 3 && args[1] == "--updated" && Regex.IsMatch(args[2], "^[a-f0-9]{32}$"))
                     {
-                        // Require a fresh, authenticated round trip from this WebView.
+                        // Older updaters reopen immediately on a crash. Let startup probes
+                        // settle before announcing readiness and recheck the live backend.
+                        await Task.Delay(10000);
+                        if (closing || server.HasExited) return;
                         await core.ExecuteScriptAsync(
                             "window.__studioHealthy=false;fetch('/api/bootstrap',{cache:'no-store'})" +
-                            ".then(r=>r.ok?r.json():null).then(b=>{window.__studioHealthy=!!(b&&b.runtime&&b.token)})" +
+                            ".then(r=>r.ok?r.json():null).then(b=>{window.__studioHealthy=!!(b&&b.runtime&&b.token&&document.querySelector('.app-shell'))})" +
                             ".catch(()=>{});void 0");
                         for (int attempt = 0; attempt < 50; attempt++)
                         {
