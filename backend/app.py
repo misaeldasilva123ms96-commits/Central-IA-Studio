@@ -31,7 +31,7 @@ from .folders import browse_folders
 from . import chat_library
 from .generation_stats import DEFAULT_SYSTEM_PROMPT,backend_timings,estimate_seconds
 from .attachments import MAX_FILE,extract,public_attachment,model_message
-from .agent_tools import ApprovalBroker,definitions
+from .agent_tools import ApprovalBroker,definitions,conversation_urls
 from .extensions import catalog,change as change_extension,tools_for,apply_skills,resource_definition,automatic_skills,automatic_context,activation_definition
 from .turns import configure_messages,run_turn
 from .mcp_bridge import MCPBridge
@@ -583,7 +583,8 @@ def create_app(data_dir=None):
             tool_defs=[]
             if not plain_starter:
                 tool_defs=tools_for(store,definitions(value.kind,value.agent_mode,value.workspace,value.internet,bool(document_ids)))+activation_definition(eligible_skills)+resource_definition(store,value.skills+[s['id'] for s in eligible_skills],value.kind,value.agent_mode,value.workspace)+mcp.definitions(value.kind,value.agent_mode,value.internet)
-            tool_options=options | {'attachment_ids':document_ids,'mcp':mcp,'eligible_skills':[s['id'] for s in eligible_skills],'loaded_skills':list(value.skills)}
+            trusted_urls = conversation_urls(history, value.content if value.action == 'send' else '') if value.internet else set()
+            tool_options=options | {'attachment_ids':document_ids,'trusted_urls':trusted_urls,'mcp':mcp,'eligible_skills':[s['id'] for s in eligible_skills],'loaded_skills':list(value.skills)}
             native_tools=(await engine.status()).get('tools') is True if tool_defs else False
             messages=configure_messages(messages,tool_defs,native_tools,value.agent_mode if value.kind=='agent' else 'conversa')
             engine.request_key,engine.cancelled=uuid.uuid4().hex,False

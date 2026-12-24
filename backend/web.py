@@ -50,13 +50,20 @@ class ReadableHTML(HTMLParser):
         return '\n'.join(line.strip() for line in ''.join(self.parts).splitlines() if line.strip())
 
 
-async def _read_pinned(url):
+class RedirectRequired(Exception):
+    """Return control to the approval loop before resolving the next host."""
+
+
+async def _read_pinned(url, *, check_redirects=False):
     for _ in range(4):
         target,sni,host=await public_target(url)
         async with httpx.AsyncClient(trust_env=True,follow_redirects=False,timeout=12) as client:
             async with client.stream('GET',target,headers={'Host':host,'User-Agent':'CentralIAStudio/0.4','Accept-Encoding':'identity'},extensions={'sni_hostname':sni}) as response:
                 if response.status_code in [301,302,303,307,308]:
-                    url=urljoin(url,response.headers.get('location',''));continue
+                    url=urljoin(url,response.headers.get('location',''))
+                    if check_redirects:
+                        raise RedirectRequired(url)
+                    continue
                 response.raise_for_status()
                 mime=response.headers.get('content-type','').split(';')[0].lower()
                 if mime not in ['text/html','text/plain','application/json','application/rss+xml','application/xml','text/xml']:
@@ -89,18 +96,19 @@ async def service_get(url):
                 if len(data)>MAX_WEB:raise ValueError('Resposta do serviço excedeu 1 MiB.')
             return url,response.headers.get('content-type','text/plain').split(';')[0],data.decode(response.encoding or 'utf-8',errors='replace')
 
-async def read_public(url):
-    try:return await _read_pinned(url)
+async def read_public(url, *, check_redirects=False):
+    try:return await _read_pinned(url, check_redirects=check_redirects)
     except (httpx.ConnectError,httpx.ProxyError,httpx.ConnectTimeout):
-        if not urllib.request.getproxies():raise
+        # A remote reader can follow redirects without consulting the user.
+        if check_redirects or not urllib.request.getproxies():raise
         # Keep public-IP validation even when an enterprise proxy refuses IP CONNECT.
         await public_target(url)
         _,_,text=await service_get('https://r.jina.ai/'+url)
         return url,'text/x-central-reader',text
 
 
-async def fetch_page(url):
-    final,mime,body=await read_public(url)
+async def fetch_page(url, *, check_redirects=False):
+    final,mime,body=await read_public(url, check_redirects=check_redirects)
     title=final
     if body.startswith('Title:'):title=body.splitlines()[0][6:].strip() or final
     if mime=='text/html':

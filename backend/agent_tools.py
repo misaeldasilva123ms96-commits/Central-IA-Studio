@@ -71,7 +71,29 @@ def resolve_path(workspace,value):
     return root,target,outside,sensitive
 
 
-def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=None):
+# Only raw user messages and structured search results confer permission.
+# Preserve the entire token, including path, query, casing and percent escapes.
+USER_URL = re.compile(r"""(?<!\S)https?://[^\s]+|(?<=<)https?://[^\s<>]+(?=>)""", re.I)
+
+
+def search_urls(result):
+    return {item['url'] for item in result.get('results', [])
+            if isinstance(item, dict) and isinstance(item.get('url'), str)}
+
+
+def conversation_urls(history, current_text):
+    urls = set(USER_URL.findall(current_text))
+    for message in history:
+        if message['role'] == 'user':
+            urls.update(USER_URL.findall(message['content']))
+        elif message['role'] == 'assistant':
+            for activity in (message.get('stats') or {}).get('activities', []):
+                if activity.get('name') == 'web_search' and activity.get('status') == 'done':
+                    urls.update(search_urls(activity.get('result') or {}))
+    return urls
+
+
+def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=None,*,trusted_urls=()):
     if name not in [t['function']['name'] for t in definitions(kind,mode,workspace,internet,bool(attachment_ids))]:
         raise ValueError('Ferramenta não disponível neste modo. Plan não edita arquivos nem executa comandos.')
     if not isinstance(args,dict):raise ValueError('Argumentos da ferramenta devem ser um objeto JSON.')
@@ -84,8 +106,11 @@ def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=
     elif name in ['web_search','web_fetch']:
         value=args['query' if name=='web_search' else 'url']
         if not isinstance(value,str) or not value or len(value)>(400 if name=='web_search' else 2048):raise ValueError('Busca ou URL inválida.')
-        action.update(summary=value,approval=False)
-        action['preview']='Esta busca ou URL será enviada a serviços públicos de pesquisa/leitura (Bing, DuckDuckGo ou Jina Reader, quando necessário). Anexos não são enviados automaticamente.'
+        action.update(summary=value, approval=False)
+        if name == 'web_fetch':
+            action['check_redirects'] = access != 'full'
+            if action['check_redirects'] and value not in trusted_urls:
+                action.update(approval=True, preview='O acesso pode enviar dados a esse site. Confira o endereço completo antes de permitir.')
     elif name in UTILITY_NAMES:
         action.update(approval=False,summary='Ferramenta local de cálculo/dados')
     elif name=='run_command':
@@ -177,7 +202,7 @@ async def execute_action(action,store,cid,abort):
             if len(matches)>=5:break
         return {'name':row['name'],'query':query,'matches':matches,'warning':row['warning']}
     if name in ['web_search','web_fetch']:
-        task=asyncio.create_task(search_web(args['query']) if name=='web_search' else fetch_page(args['url']))
+        task=asyncio.create_task(search_web(args['query']) if name=='web_search' else fetch_page(args['url'], check_redirects=action.get('check_redirects', True)))
         cancel=asyncio.create_task(abort.wait())
         try:
             done,_=await asyncio.wait([task,cancel],return_when=asyncio.FIRST_COMPLETED)

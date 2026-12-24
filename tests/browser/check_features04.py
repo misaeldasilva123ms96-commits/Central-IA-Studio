@@ -351,13 +351,22 @@ async def check(port,project):
         await expect(host.locator('.approval-card')).to_have_count(0)
         await host.get_by_role('button',name='Permissões: Aprovar por mim').click()
         await page.get_by_role('menuitemradio',name='Acesso completo',exact=False).click()
+        warning=page.get_by_role('dialog',name='Ativar acesso completo?')
+        await expect(warning).to_contain_text('apagar ou vazar seus dados')
+        await warning.get_by_role('button',name='Cancelar').click()
+        await host.get_by_role('button',name='Permissões: Aprovar por mim').click()
+        await page.get_by_role('menuitemradio',name='Acesso completo',exact=False).click()
+        await warning.get_by_role('button',name='Ativar acesso completo',exact=True).click()
         await host.get_by_role('textbox',name='Mensagem',exact=True).fill('Execute o comando de teste')
         await host.get_by_role('button',name='Enviar',exact=True).click()
         await expect(host.get_by_role('button',name='Interromper',exact=True)).to_have_count(0)
         assert (project/'comando.txt').read_text()=='COMMAND_OK'
         await host.get_by_role('button',name='Permissões: Acesso completo').click()
         await page.get_by_role('menuitemradio',name='Solicitar aprovação',exact=False).click()
-        await host.get_by_role('button',name='Internet',exact=True).click()
+        internet=host.get_by_role('button',name='Internet',exact=True)
+        await expect(internet).to_have_attribute('aria-pressed','false')
+        await internet.click()
+        await expect(internet).to_have_attribute('aria-pressed','true')
         await host.get_by_role('textbox',name='Mensagem',exact=True).fill('Pesquise a documentação de Python')
         await host.get_by_role('button',name='Enviar',exact=True).click()
         await expect(host.get_by_role('button',name='Interromper',exact=True)).to_have_count(0,timeout=20000)
@@ -384,7 +393,7 @@ async def check(port,project):
         await page.screenshot(path=str(out/'conversa-referencia.png'))
         assert not errors,errors
         await browser.close()
-    print('v0.5 UI: marketplace, instalação/ativação, habilidades no pedido real, anexos, drag/drop, imagem e capacidade, Plan, Build com aprovação, acesso automático/completo, comandos reais, internet habilitada sem aprovação extra, rolagem lateral única, seis viewports: passaram.')
+    print('v0.5 UI: marketplace, instalação/ativação, habilidades no pedido real, anexos, drag/drop, imagem e capacidade, Plan, Build com aprovação, acesso automático/completo, comandos reais, Internet desligada por padrão e busca sem aprovação extra, rolagem lateral única, seis viewports: passaram.')
 
 with tempfile.TemporaryDirectory() as directory:
     base=Path(directory);project=base/'projeto';project.mkdir();(project/'readme.txt').write_text('Projeto de teste')

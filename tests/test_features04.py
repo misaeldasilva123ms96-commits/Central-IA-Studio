@@ -365,8 +365,8 @@ def test_stop_disconnects_waiting_stream_for_both_engines(tmp_path,kind):
     ('web_search',{'query':'Python documentação'}),
     ('web_fetch',{'url':'https://example.com'}),
 ])
-def test_internet_toggle_authorizes_web_without_extra_approval(access,kind,name,args):
+def test_internet_toggle_and_web_approval(access,kind,name,args):
     action=prepare_action(name,args,kind,'plan','',True,access)
-    assert not action['approval']
+    assert action['approval'] == (name == 'web_fetch' and access != 'full')
     with pytest.raises(ValueError,match='não disponível'):
         prepare_action(name,args,kind,'plan','',False,access)
