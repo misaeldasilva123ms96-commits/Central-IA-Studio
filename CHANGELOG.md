@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1 Beta — atualização de segurança (canal experimental)
+## 0.9.1 Beta — atualização de segurança (canal estável)
 
 - Reforço das permissões de internet no Chat e no Agente, com revisão das consultas geradas e dos destinos de navegação.
 - Confirmação do acesso completo com aviso sobre os riscos para arquivos e dados pessoais.

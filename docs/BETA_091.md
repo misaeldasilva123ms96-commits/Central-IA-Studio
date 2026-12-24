@@ -1,6 +1,6 @@
 # Central IA Studio 0.9.1 — Beta — Atualização de Segurança
 
-Windows x64 · canal experimental · sem Authenticode
+Windows x64 · canal estável · sem Authenticode
 
 ## O que muda
 
@@ -12,8 +12,8 @@ Continuam disponíveis o Qwen integrado, os modelos GGUF externos, anexos, plugi
 
 ## Atualização a partir da 0.9.0
 
-1. Faça backup e preserve os modelos externos. Em Configurações, escolha **Incluir experimentais**. O canal Estável não oferece pré-lançamentos.
-2. Quando a 0.9.1 estiver publicada, aguarde a consulta automática ou verifique manualmente. Abra o botão circular, confira a versão e o espaço necessário e selecione Atualizar agora.
+1. Faça backup e preserve os modelos externos. A atualização é oferecida tanto em **Estável** quanto em **Incluir experimentais**.
+2. Aguarde a consulta automática ou verifique manualmente. Abra o botão circular, confira a versão e o espaço necessário e selecione Atualizar agora.
 3. Aguarde a verificação Ed25519, o backup e a reinicialização. Confirme a versão e os dados. Se houver falha, preserve a instalação anterior e o backup. Evite abrir a mesma base com duas versões.
 4. Para instalação manual, compare o SHA-256 do instalador com SHA256SUMS.txt da mesma release. Se houver divergência ou bloqueio do Windows, interrompa a instalação. Não desative as proteções.
 
@@ -23,4 +23,4 @@ New conversations start with Internet off. In Ask and Auto, the app checks searc
 
 Offline chat, local models, attachments, plugins, skills, MCP and the gallery remain available. Image and video generation are experimental. Some proxy networks may prevent verified page reads.
 
-Back up your data. From 0.9.0, select **Incluir experimentais** (include pre-releases) and check for updates after publication. Use the circular update button, review the notes and select Update now. Wait for verification, backup and restart. This pre-release is not offered on the stable channel. The Windows x64 installer has no Authenticode signature. Verify its SHA-256 and stop if Windows blocks installation.
+Back up your data. From 0.9.0, check for updates on either channel. Use the circular update button, review the notes and select Update now. Wait for verification, backup and restart. This Beta is distributed on the stable channel. The Windows x64 installer has no Authenticode signature. Verify its SHA-256 and stop if Windows blocks installation.

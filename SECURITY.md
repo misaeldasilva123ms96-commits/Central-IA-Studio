@@ -2,7 +2,7 @@
 
 Relate vulnerabilidades pelo [canal privado do GitHub](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/security/advisories/new). Informe versão, origem do pacote, Windows, impacto e reprodução mínima com dados fictícios. Remova caminhos pessoais, tokens, conversas e documentos. Nunca anexe chaves privadas ou credenciais. O mantenedor avaliará a reprodução em isolamento, preparará correção e testes e coordenará a divulgação após disponibilizar uma versão segura.
 
-A 0.9.0 Beta Oficial está no canal estável. A atualização de segurança 0.9.1 Beta destina-se ao canal experimental. Priorize o pacote mais recente do canal escolhido. Versões antigas não recebem garantia de correções retroativas. Não ignore bloqueios do Windows. Compare o SHA-256 com a página da versão antes de executar. O instalador da beta não possui Authenticode. O atualizador valida manifestos Ed25519 e rejeita versão igual ou anterior. Em suspeita de comprometimento, suspenda a atualização, preserve a instalação anterior e consulte o [plano de revogação e recuperação](docs/ATUALIZACOES_0_8.md).
+A atualização de segurança 0.9.1 Beta está no canal estável. Priorize o pacote mais recente do canal escolhido. Versões antigas não recebem garantia de correções retroativas. Não ignore bloqueios do Windows. Compare o SHA-256 com a página da versão antes de executar. O instalador da beta não possui Authenticode. O atualizador valida manifestos Ed25519 e rejeita versão igual ou anterior. Em suspeita de comprometimento, suspenda a atualização, preserve a instalação anterior e consulte o [plano de revogação e recuperação](docs/ATUALIZACOES_0_8.md).
 
 ## Privacidade e permissões
 
@@ -22,4 +22,4 @@ A correção da aprovação web ainda não faz parte do instalador 0.9.0 publica
 
 Para a edição Desktop, consulte o [procedimento de recuperação em pasta nova](docs/MANUAL_090.md) e a [política de privacidade](docs/PRIVACIDADE.md). Em caso de falha, preserve a instalação original e os backups. Não envie bases, tokens ou dados pessoais em relatos.
 
-Os instaladores 0.8.4 e 0.9.0 Beta Oficial estão sem Authenticode. Confira o SHA-256 da versão exata. Se houver bloqueio, interrompa a instalação. [Verificações](docs/community/REPORT.md).
+Os instaladores 0.8.4, 0.9.0 e 0.9.1 Beta estão sem Authenticode. Confira o SHA-256 da versão exata. Se houver bloqueio, interrompa a instalação. [Verificações](docs/community/REPORT.md).

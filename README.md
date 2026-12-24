@@ -7,15 +7,15 @@
 
 Converse offline, consulte documentos e use seus modelos GGUF sem movê-los.
 
-[![Baixar o Setup da Beta Oficial para Windows x64](site/assets/download.svg)](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.0/CentralIAStudio-Setup-0.9.0-x64.exe)
+[![Baixar o Setup da Beta Oficial para Windows x64](site/assets/download.svg)](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.1/CentralIAStudio-Setup-0.9.1-x64.exe)
 
-[Ver a release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0) · [Instalar](#instalação) · [English](#english) · [Comunidade](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Contribuir](CONTRIBUTING.md)
+[Ver a release](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.1) · [Instalar](#instalação) · [English](#english) · [Comunidade](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions) · [Contribuir](CONTRIBUTING.md)
 
 </div>
 
-> **0.9.1 Beta · atualização de segurança em preparação.** Veja as [notas e instruções para o canal experimental](docs/BETA_091.md). Os links de instalação abaixo continuam apontando para a versão estável até a confirmação da publicação.
+> [Atualização de segurança](docs/BETA_091.md) · A busca pede confirmação para consultas reformuladas pelo modelo.
 
-> **0.9.0 — Beta Oficial · canal estável · sem Authenticode.** [Site oficial](https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/). Confira o hash do instalador e interrompa se o Windows bloquear.
+> **0.9.1 — Beta Oficial · canal estável · sem Authenticode.** [Site oficial](https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/). Confira o hash do instalador e interrompa se o Windows bloquear.
 
 [![O Qwen responde a uma pergunta em português na tela de conversa](site/assets/chat.png)](site/assets/demo.webm)
 
@@ -36,11 +36,11 @@ Capturas da interface web empacotada na candidata 0.9.0 em perfil de teste. Na g
 ## Instalação
 
 1. Feche o Studio e faça backup da pasta de dados. [Migração de versões anteriores](docs/MIGRACAO_DE_DADOS.md).
-2. Baixe o instalador único da [Beta Oficial 0.9.0](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0). Os ZIPs de componentes são usados pelo atualizador. ONEFILE e ONEDIR continuam disponíveis para testes e compatibilidade.
-3. Na pasta do download, rode no PowerShell e compare o resultado com a linha do instalador em [SHA256SUMS.txt](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.0/SHA256SUMS.txt).
+2. Baixe o instalador único da [Beta Oficial 0.9.1](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.1). Os ZIPs de componentes são usados pelo atualizador. ONEFILE e ONEDIR continuam disponíveis para testes e compatibilidade.
+3. Na pasta do download, rode no PowerShell e compare o resultado com a linha do instalador em [SHA256SUMS.txt](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/download/v0.9.1/SHA256SUMS.txt).
 
 ```powershell
-Get-FileHash .\CentralIAStudio-Setup-0.9.0-x64.exe -Algorithm SHA256
+Get-FileHash .\CentralIAStudio-Setup-0.9.1-x64.exe -Algorithm SHA256
 ```
 
 
@@ -48,7 +48,7 @@ Get-FileHash .\CentralIAStudio-Setup-0.9.0-x64.exe -Algorithm SHA256
 
 ## Atualização
 
-A 0.8.4 recebe a 0.9.0 pelo canal **Estável**. O canal **Experimental** também inclui pré-lançamentos. Quem já usa a 0.9.0 não precisa reinstalar. O botão circular abre as novidades e o tamanho da transferência. Selecione **Atualizar agora** e aguarde a verificação, o backup e a reinicialização. Não é necessário login no GitHub. Se a rede limitar consultas, tente mais tarde.
+A 0.9.0 recebe a 0.9.1 pelo canal **Estável**. O canal **Experimental** também inclui pré-lançamentos. Quem já usa a 0.9.1 não precisa reinstalar. O botão circular abre as novidades e o tamanho da transferência. Selecione **Atualizar agora** e aguarde a verificação, o backup e a reinicialização. Não é necessário login no GitHub. Se a rede limitar consultas, tente mais tarde.
 
 No teste isolado da 0.8.3 para a 0.8.4, o Studio baixou quatro dos 13 componentes, 191,2 MiB. A economia varia conforme a versão de origem. [Procedimento de recuperação](docs/MANUAL_090.md#recuperação-controlada).
 
@@ -76,7 +76,7 @@ O mantenedor revisa as distribuições. A chave privada permanece fora do reposi
 
 Central IA Studio is an open-source Windows x64 app with a Brazilian Portuguese interface. Run Qwen2.5 0.5B offline, bring existing GGUF files, attach documents and review agent actions. Image and video generation are experimental. Linux runs automated tests. The desktop installer targets Windows.
 
-[Download 0.9.0 Beta](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.0), back up your data and verify the installer hash against SHA256SUMS.txt. The beta installer has no Authenticode signature. Stop if Windows blocks it. The 0.9.0 Official Beta is available on the stable channel. Existing 0.9.0 installations need no reinstall. No GitHub login is needed. [Report a problem](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues) · [Ask a question](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions).
+[Download 0.9.1 Beta](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.1), back up your data and verify the installer hash against SHA256SUMS.txt. The beta installer has no Authenticode signature. Stop if Windows blocks it. The 0.9.1 Official Beta is available on the stable channel. Existing 0.9.1 installations need no reinstall. No GitHub login is needed. [Report a problem](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/issues) · [Ask a question](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/discussions).
 
 ## Participar
 

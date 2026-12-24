@@ -1,6 +1,6 @@
 # Guia técnico e histórico do Central IA Studio
 
-**[0.9.1 Beta](docs/BETA_091.md) em preparação para o canal experimental. A 0.9.0 continua no canal estável.** [Manual e recuperação](docs/MANUAL_090.md) · [Privacidade](docs/PRIVACIDADE.md) · [Auditoria de distribuição](docs/DISTRIBUICAO_090.md) · [Notas](docs/NOTAS_090.md)
+**[0.9.1 Beta](docs/BETA_091.md) no canal estável.** [Manual e recuperação](docs/MANUAL_090.md) · [Privacidade](docs/PRIVACIDADE.md) · [Auditoria de distribuição](docs/DISTRIBUICAO_090.md) · [Notas](docs/NOTAS_090.md)
 
 Central IA Studio Desktop Edition é um aplicativo de IA local em português brasileiro.
 Interface React compilada, API Python, SQLite, Central Engine CPU incluído e
