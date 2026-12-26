@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Teste exclusivo para runner descartável' }
-$setup = 'work/desktop-output/CentralIAStudio-Setup-0.9.1-x64.exe'
+$setup = 'work/desktop-output/CentralIAStudio-Setup-0.9.2-x64.exe'
 $install = Join-Path $env:RUNNER_TEMP 'Central Desktop Instalação'
 $data = Join-Path $env:RUNNER_TEMP 'Central Desktop Dados locais'
 if ((Test-Path $install) -or (Test-Path $data)) { throw 'O teste exige diretórios novos' }
@@ -49,7 +49,7 @@ Start-Sleep -Seconds 4
 if ((Test-Path "$install/CentralDesktop.exe") -or (Get-Content "$data/preserve.txt") -ne 'preservar') { throw 'Falha na desinstalação ou perda de dados' }
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
 "$hash  $(Split-Path $setup -Leaf)" | Set-Content work/desktop-output/SHA256SUMS.txt -Encoding ascii
-@{commit=(git rev-parse HEAD); version='0.9.1'; sha256=$hash; installed=$true; reinstalled=$true; uninstalled=$true} |
+@{commit=(git rev-parse HEAD); version='0.9.2'; sha256=$hash; installed=$true; reinstalled=$true; uninstalled=$true} |
     ConvertTo-Json | Set-Content work/desktop-output/desktop-report.json
 Copy-Item scripts/Homologar-Studio.ps1 work/desktop-output/
 Copy-Item docs/DESKTOP_0_8.md work/desktop-output/

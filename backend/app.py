@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from .domain import Profile, Settings, RESTART_FIELDS, bundled_engine, MODE_PRESETS
 from .engine import Engine
-from .desktop_starter import start_default, starter_path, verify_starter
+from .desktop_starter import start_default, starter_path, verify_starter, chat_profile
 from .context_memory import prepare_context,valid_checkpoint
 from .gguf import discover
 from .storage import Store
@@ -213,7 +213,14 @@ def create_app(data_dir=None):
         settings['executable']=canonical_executable(settings['executable'])
         if not settings['executable']:
             settings['executable'] = bundled_engine()
-        return {'token':token,'settings':settings,'profile':Profile().model_dump(),'mode_presets':MODE_PRESETS,'default_system_prompt':DEFAULT_SYSTEM_PROMPT,'restart_fields':RESTART_FIELDS,'warning':warning,'version':build['version'],'commit':build['commit'],'distribution':build['distribution'],'build':build,'runtime':{'data_directory':str(store.directory),'resources_directory':str(ROOT),'schema':DATA_SCHEMA,'pid':os.getpid(),**getattr(app.state,'runtime_details',{})},'extensions':catalog(store),'skill_automation':store.get('skill_automation',{'enabled':True})}
+        show_welcome = bool(fresh_profile and getattr(app.state, 'desktop_session', None)
+                            and not store.get('welcome_dismissed', False))
+        return {'show_welcome':show_welcome,'token':token,'settings':settings,'profile':Profile().model_dump(),'mode_presets':MODE_PRESETS,'default_system_prompt':DEFAULT_SYSTEM_PROMPT,'restart_fields':RESTART_FIELDS,'warning':warning,'version':build['version'],'commit':build['commit'],'distribution':build['distribution'],'build':build,'runtime':{'data_directory':str(store.directory),'resources_directory':str(ROOT),'schema':DATA_SCHEMA,'pid':os.getpid(),**getattr(app.state,'runtime_details',{})},'extensions':catalog(store),'skill_automation':store.get('skill_automation',{'enabled':True})}
+
+    @app.post('/api/welcome/dismiss')
+    def dismiss_welcome():
+        store.put('welcome_dismissed', True)
+        return {'ok': True}
 
     @app.put('/api/settings')
     def settings(value: Settings):
@@ -579,6 +586,8 @@ def create_app(data_dir=None):
                 and not (value.starter_tools or value.internet or value.skills or document_ids)
                 and engine.active_path and Path(engine.active_path) == starter_path()
             )
+            if plain_starter:
+                value = value.model_copy(update={'profile': chat_profile(value.profile)})
             eligible_skills=[] if plain_starter else automatic_skills(store,value.skills,value.auto_skills)
             messages=automatic_context(messages,eligible_skills)
             tool_defs=[]

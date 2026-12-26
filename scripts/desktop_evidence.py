@@ -13,10 +13,10 @@ import psutil
 WORK = Path('work')
 OUT = WORK / 'desktop-output'
 STAGE = WORK / 'desktop-stage/CentralIAStudio'
-MODEL = 'starter/qwen2.5-0.5b-instruct-q4_k_m.gguf'
-SOURCE = ('https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/'
-          '9217f5db79a29953eb74d5343926648285ec7e67/' + Path(MODEL).name)
-EXPECTED = '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+MODEL = 'starter/Qwen3.5-0.8B-Q4_K_M.gguf'
+SOURCE = ('https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/'
+          '6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/' + Path(MODEL).name)
+EXPECTED = 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517'
 
 
 def read(path):
@@ -51,7 +51,7 @@ def inventory(install):
                        'hashes': [{'alg': 'SHA-256', 'content': digest(runtime)}]})
     write('SBOM.cdx.json', {'bomFormat': 'CycloneDX', 'specVersion': '1.5', 'version': 1,
                             'metadata': {'component': {'type': 'application', 'name': 'Central IA Studio',
-                                                       'version': '0.9.1'}}, 'components': components})
+                                                       'version': '0.9.2'}}, 'components': components})
     write('components.json', {'installed_payload_bytes': sum(sizes.values()), 'payload_files_bytes': sizes,
                               'webview2_redistributable_bytes': runtime.stat().st_size,
                               'starter': {'source': SOURCE, 'sha256': EXPECTED, 'license': 'Apache-2.0'}})
@@ -149,7 +149,7 @@ def finalize():
     build = read('BUILD_REPORT.json')
     tests = read('TEST_RESULTS.json')
     desktop = read(OUT / 'desktop-report.json')
-    setup = OUT / 'CentralIAStudio-Setup-0.9.1-x64.exe'
+    setup = OUT / 'CentralIAStudio-Setup-0.9.2-x64.exe'
     if (build['commit'] != desktop['commit'] or tests['commit'] != desktop['commit']
             or digest(setup) != desktop['sha256'] or not tests['passed']):
         raise ValueError('Divergência entre relatórios e instalador')

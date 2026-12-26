@@ -210,10 +210,10 @@ jobs:
         shell: pwsh
         run: ./scripts/test_desktop.ps1
       - name: Preparar pacotes experimentais sem credenciais
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 14
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 15
         run: python scripts/pack_update.py work/desktop-stage/CentralIAStudio work/experimental-update experimental
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 14
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 15
         with:
           name: CentralIAStudio-update-experimental
           path: work/experimental-update/
@@ -236,7 +236,7 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: CentralIAStudio-Setup-0.9.1-x64
+          name: CentralIAStudio-Setup-0.9.2-x64
           path: work/desktop-output/
           if-no-files-found: error
           retention-days: 30

@@ -4,12 +4,13 @@ import {FolderPlus,FolderOpen,Play,Square,RefreshCw,Download} from 'lucide-react
 import {api,bytes,download} from './api';
 import FolderPicker from './FolderPicker';
 import Dialog from './Dialog';
+import ModelCatalog from './ModelCatalog';
 export function Settings({settings,setSettings,notify,engine,runtime={},onShutdown}){
  const [closing,setClosing]=useState(false),[licenses,setLicenses]=useState(null);
  const save=async()=>{try{const v=await api('/settings',settings,'PUT');setSettings(v);notify('Configuração salva. Abra Modelos para verificar suas pastas.');}catch(e){notify(e.message,true);}};
  return <section className="page"><h2>Configuração inicial</h2><Updates/><p>Use o Central Engine incluído no pacote ou conecte um KoboldCpp local.</p><div className="panel"><label className="field"><span>Endereço do motor</span><input value={settings.engine_url} onChange={e=>setSettings({...settings,engine_url:e.target.value})}/><small>Somente HTTP local. Padrão: http://127.0.0.1:5001</small></label><label className="field"><span>Caminho completo do executável</span><input value={settings.executable} placeholder="C:\IA\central-engine-nocuda.exe" onChange={e=>setSettings({...settings,executable:e.target.value})}/><small>O Central Engine é detectado automaticamente quando incluído no pacote. Você também pode selecionar um KoboldCpp. Nenhum modelo é baixado.</small></label><button className="primary" onClick={save}>Salvar conexão</button><button onClick={async()=>{const v=await api('/engine');notify(v.connected?'Conectado a '+v.model:v.error,!v.connected);}}>Testar conexão</button></div><div className="panel"><h3>Dados locais</h3><p>Conversas, perfis e benchmarks ficam na pasta persistente indicada abaixo, compartilhada por ONEFILE e ONEDIR. O backup inclui conversas, anexos, perfis e revisões salvas pelo agente. A pasta do projeto e os modelos GGUF não são copiados.</p><button onClick={async()=>{const r=await api('/backup',{});notify('Backup criado em '+runtime.data_directory+'/'+r.file);}}>Criar backup do banco</button><p className="muted">Sem telemetria. O gerenciador escuta em 127.0.0.1. Apenas processos iniciados pelo Central podem ser encerrados por ele.</p><p><code>{runtime.data_directory||'Pasta selecionada na inicialização'}</code></p><p>Versão {runtime.version} · commit {runtime.commit} · {runtime.distribution} · esquema {runtime.schema}</p>{runtime.migration?.notice&&<p className="warning">{runtime.migration.notice}</p>}{runtime.migration?.status==='migrated'&&<p>Base antiga copiada com backup. Origem preservada: {runtime.migration.source}</p>}<a href="/api/source">Código-fonte desta versão</a><button onClick={()=>api('/licenses').then(r=>setLicenses(r.licenses)).catch(e=>notify(e.message,true))}>Licenças e avisos</button><button onClick={()=>setClosing(true)}>Encerrar aplicativo</button></div>{licenses&&<Dialog title="Licenças e avisos" onClose={()=>setLicenses(null)}>{licenses.map(item=><details key={item.name}><summary>{item.name}</summary><pre>{item.text}</pre></details>)}</Dialog>}{closing&&<Dialog title="Encerrar aplicativo" onClose={()=>setClosing(false)}><p>Encerrar o gerenciador e seus processos? Uma tarefa em andamento será interrompida. Motores externos não serão encerrados.</p><div className="dialog-actions"><button onClick={()=>setClosing(false)}>Cancelar</button><button onClick={async()=>{try{await api('/shutdown',{});onShutdown?.();setClosing(false);notify('Aplicativo encerrando. Você pode fechar esta aba.');}catch(e){notify(e.message,true);}}}>Encerrar agora</button></div></Dialog>}</section>;
 }
-function ChatSuggestion({scan,notify,models,choose}){
+function ChatSuggestion({section,scan,notify,models,choose}){
  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false);
  useEffect(()=>{
   let active=true;
@@ -17,12 +18,15 @@ function ChatSuggestion({scan,notify,models,choose}){
   refresh();const timer=setInterval(refresh,busy||info?.downloading?700:12000);
   return ()=>{active=false;clearInterval(timer)};
  },[busy,info?.downloading]);
+ const useCallbackRef=React.useCallback(node=>{
+   if(node && section==='suggest')node.scrollIntoView({block:'start'});
+ },[section]);
  if(!info)return null;
  const downloading=busy||info.downloading;
- const install=async(verifyOnly=false)=>{
+ const install=async(verifyOnly=false,legacy=false)=>{
   setBusy(true);
   try{
-   const result=await api('/chat-model/install?confirmed=true&verify_only='+verifyOnly,{});
+   const result=await api(legacy?'/chat-model/legacy?confirmed=true':'/chat-model/install?confirmed=true&verify_only='+verifyOnly,{});
    const verified=models.find(m=>m.path===result.path);
    if(verifyOnly&&verified)await choose(verified);
    await scan();
@@ -32,16 +36,21 @@ function ChatSuggestion({scan,notify,models,choose}){
  const hw=info.profile;
  const local=models.find(m=>m.size===info.size && m.name.toLowerCase().endsWith('qwen2.5-coder-1.5b-instruct-q4_k_m.gguf') && m.metadata?.['general.architecture']);
  const external=models.filter(m=>m.metadata?.['general.architecture']&&m.size>0&&m!==local&&!m.name.toLowerCase().startsWith('qwen2.5-0.5b-instruct-'));
- return <section className="panel">
-  <h3>{info.recommended?'Recomendado agora · Qwen2.5 Coder 1,5B':'Recomendado agora · Qwen2.5 0,5B'}</h3>
+ return <section className="panel" ref={useCallbackRef}>
+  <h3>{info.recommended?'Recomendado agora · Qwen2.5 Coder 1,5B':hw && hw.max_gguf_mib < 469 ? 'Pouca memória livre · feche outros aplicativos e atualize o diagnóstico' : hw && hw.max_gguf_mib >= 508 ? 'Modelo de demonstração · Qwen3.5 0,8B' : 'Opção leve · Qwen2.5 0,5B'}</h3>
   <p>{info.cores} núcleos · {info.free_mib} MiB livres · {info.probing?'GPU em verificação':info.gpu?'GPU detectada'+(info.dedicated_mib?' · '+info.dedicated_mib+' MiB dedicados':''):'CPU como referência'}. Para o Coder, recomendamos ao menos {info.required_mib} MiB livres, 8 GB de RAM e dois núcleos.</p>
-  {hw&&<details><summary>Perfil de hardware · {hw.below_minimum?'abaixo de 8':hw.tier} GB · {{cpu:'CPU',shared:'GPU compartilhada ou limitada',dedicated:'GPU dedicada'}[hw.graphics]}</summary>
+  {hw&&<details><summary>Perfil de hardware · {hw.ram_class_gib || 'abaixo de 4'} GB · {{cpu:'CPU',shared:'GPU compartilhada ou limitada',dedicated:'GPU dedicada'}[hw.graphics]}</summary>
    <p>{hw.cpu} · {hw.instructions.join(', ')||'instruções não identificadas'}. Dispositivos de mídia detectados: {hw.backends.join(', ')||'sem GPU confirmada'}.</p>
    {hw.unconfirmed_cpu?.length>0&&<p className="warning">Instruções do motor integrado ainda não confirmadas · {hw.unconfirmed_cpu.join(', ')}. Confira a compatibilidade antes de iniciar.</p>}
    <p>Para começar, use {hw.threads} threads e contexto de {hw.context} tokens. Ajustes manuais são preservados.</p>
-   <p>Estimativa conservadora para GGUF externo · até {hw.max_gguf_mib} MiB por arquivo. O consumo varia com a arquitetura e o contexto.</p>
+   <p>Reserva de {hw.reserve_mib} MiB para o sistema. Estimativa conservadora para GGUF externo · até {hw.max_gguf_mib} MiB por arquivo. O consumo varia com a arquitetura e o contexto.</p>
    {external.length>0&&<ul>{external.map(m=><li key={m.path}>{m.name} · {m.size<=hw.max_gguf_mib*1048576?'dentro da estimativa':'acima da estimativa atual'}</li>)}</ul>}
   </details>}
+  <details><summary>Qwen2.5 0,5B · opção de baixo consumo</summary>
+   <p>Modelo original da 0.9.1. O Studio procura uma cópia idêntica na biblioteca antes de baixar do Hugging Face.</p>
+   <button disabled={downloading} onClick={()=>install(false,true)}>Aceitar Apache 2.0 e obter Qwen2.5 · {bytes(491400032)}</button>
+  </details>
+  <ModelCatalog expanded={section==="catalog"} {...{info,scan,notify,setBusy}} busy={downloading}/>
   <p>O Coder 1,5B Q4_K_M é opcional. O modelo inicial e os seus GGUFs permanecem disponíveis.</p>
   {downloading?<><progress max={info.size} value={info.progress.received||0}/> {bytes(info.progress.received||0)} de {bytes(info.size)} <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button></>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
    <p>Ao baixar, você aceita a licença Apache 2.0. Origem oficial Qwen no Hugging Face. O Studio confere o SHA-256 antes de instalar.</p>
@@ -50,9 +59,9 @@ function ChatSuggestion({scan,notify,models,choose}){
  </section>
 }
 
-export function Models({settings,setSettings,profile,setProfile,selected,setSelected,engine,notify,refreshEngine,onMediaModel}){
+export function Models({initialSection,onWelcome,onSectionReady,settings,setSettings,profile,setProfile,selected,setSelected,engine,notify,refreshEngine,onMediaModel}){
  const [mediaModels,setMediaModels]=useState([]),[mediaError,setMediaError]=useState('');
- const [library,setLibrary]=useState({models:[],errors:[]}),[folder,setFolder]=useState(''),[loading,setLoading]=useState(false),[diagnostic,setDiagnostic]=useState(null),[picker,setPicker]=useState(false),[starting,setStarting]=useState(false);
+ const [library,setLibrary]=useState({models:[],errors:[]}),[folder,setFolder]=useState(''),[loading,setLoading]=useState(false),[diagnostic,setDiagnostic]=useState(null),[picker,setPicker]=useState(initialSection==="import"),[starting,setStarting]=useState(false);
  const scan=async()=>{
    setLoading(true);
    setMediaError('');
@@ -63,12 +72,14 @@ export function Models({settings,setSettings,profile,setProfile,selected,setSele
    else setMediaError(media.reason.message);
    setLoading(false);
  };
- useEffect(()=>{scan();},[]);
+ useEffect(()=>{scan();onSectionReady?.();},[]);
+ const [section]=useState(initialSection);
  const folders=async values=>{try{const v=await api('/settings',{...settings,folders:values},'PUT');setSettings(v);await scan();}catch(e){notify(e.message,true);}};
  const choose=async m=>{try{if(m.projector){if(!selected){notify('Selecione primeiro o modelo de visão e depois seu projetor.',true);return;}setProfile(p=>({...p,projector:m.path}));setDiagnostic(m);notify('Projetor definido no perfil. Reinicie o motor para aplicar.');return;}const next=await api('/profiles?model='+encodeURIComponent(m.path));setProfile(next);setSelected(m.path);setDiagnostic(m);}catch(e){notify(e.message,true);}};
  const start=async m=>{if(starting)return;setStarting(true);try{await api('/engine/start',{path:m.path,profile});notify('Motor iniciando. O carregamento pode demorar; acompanhe os logs.');refreshEngine();}catch(e){notify(e.message,true);}finally{setStarting(false);}};
  return <section className="page"><div className="section-top"><div><h2>Biblioteca de modelos</h2><p>Seus GGUF permanecem nas pastas originais.</p></div><button disabled={loading} onClick={scan}><RefreshCw size={16}/>Atualizar</button></div><label className="field"><span>Pasta com modelos (GGUF)</span><div className="inline"><input aria-label="Pasta com modelos (GGUF)" value={folder} placeholder="D:\MODELO LOCAL" onChange={e=>setFolder(e.target.value)}/><button onClick={()=>setPicker(true)}><FolderOpen size={17}/>Selecionar pasta</button><button onClick={async()=>{if(folder.trim()){await folders([...settings.folders,folder]);setFolder('');}}}><FolderPlus size={17}/>Adicionar pasta</button></div></label>{picker&&<FolderPicker initial={folder||settings.folders[0]||''} onClose={()=>setPicker(false)} onSelect={path=>{setFolder(path);setPicker(false);}}/>}<div className="folder-list">{settings.folders.map(f=><div key={f}><code>{f}</code><button title="Remover pasta da busca; não apaga arquivos" onClick={()=>folders(settings.folders.filter(x=>x!==f))}>Remover</button></div>)}</div>
- <ChatSuggestion {...{scan,notify,choose}} models={library.models}/>
+ <button onClick={onWelcome}>Abrir assistente de primeiro acesso</button>
+ <ChatSuggestion section={section} {...{scan,notify,choose}} models={library.models}/>
  {library.errors.map((e,i)=><p className="warning" key={i}>{e.path}: {e.error}</p>)}
  <div className="table-wrap"><table><thead><tr><th>Modelo (GGUF)</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>{library.models.map(m=><tr key={m.path} className={selected===m.path?'selected':''}><td><button className="text-button" onClick={()=>choose(m)}>{m.name}</button><small>{m.path}</small>{m.projector&&<small className="accent">Projetor de visão (mmproj)</small>}{engine.active_path===m.path&&<small className="accent">Em execução</small>}</td><td>{bytes(m.size)}</td><td>{m.metadata.quantization||'Não identificada'}</td><td><div className="actions"><button onClick={()=>choose(m)}>{m.projector?'Usar projetor':'Selecionar'}</button><button disabled={m.projector||selected!==m.path||engine.owned||starting||!m.metadata.gguf_version} onClick={()=>start(m)}><Play size={14}/>{starting?'Iniciando…':'Iniciar'}</button></div></td></tr>)}</tbody></table>{!library.models.length&&<div className="table-empty"><h3>{loading?'Buscando arquivos…':'Nenhum GGUF encontrado.'}</h3><p>Adicione uma pasta com arquivos .gguf para listar os modelos.</p></div>}</div>
  <h3>Modelos de imagem e vídeo</h3>

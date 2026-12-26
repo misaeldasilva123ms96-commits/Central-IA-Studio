@@ -52,3 +52,30 @@ def test_starter_rejects_modified_weights_even_when_same_size(tmp_path, monkeypa
     path.write_bytes(b'GGU0')
     with pytest.raises(ValueError, match='SHA-256'):
         starter.verify_starter()
+
+
+def test_demo_package_is_pinned_and_keeps_the_legacy_model():
+    from backend.chat_library import LEGACY
+    from pathlib import Path
+    assert starter.FILENAME == 'Qwen3.5-0.8B-Q4_K_M.gguf'
+    assert starter.SIZE == 532517120
+    assert starter.SHA256 == 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517'
+    assert LEGACY['size'] == 491400032
+    assert LEGACY['sha256'] == '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
+    root = Path(__file__).resolve().parents[1]
+    for script in ('build_desktop.ps1', 'desktop_evidence.py', 'Homologar-Studio.ps1'):
+        content = (root/'scripts'/script).read_text(encoding='utf-8-sig')
+        assert starter.FILENAME in content and starter.SHA256 in content
+
+
+@pytest.mark.parametrize("mode,thinking,expected", [
+    ("personalizado", "default", "off"),
+    ("personalizado", "on", "on"),
+    ("profundo", "default", "on"),
+    ("rapido", "default", "off"),
+])
+def test_demo_prefers_visible_answer_without_overriding_user(mode, thinking, expected):
+    from backend.domain import Profile, thinking_value
+    original = Profile(mode=mode, thinking=thinking)
+    assert thinking_value(starter.chat_profile(original)) == expected
+    assert original.thinking == thinking

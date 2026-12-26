@@ -1,14 +1,24 @@
 """Optional, explicitly requested GGUF. No calls to the Hub at startup."""
 from pathlib import Path
 import threading
+import shutil
+from .chat_recommendations import recommend
 
 import httpx
 import psutil
 from fastapi import HTTPException
 from .gguf import discover
+from .runtime import build_info
+from .update_bundle import version
+from .model_catalog import CatalogCache, refresh
 from .media_budget import hardware_profile
 from .media_catalog import _component, component_target
 from .media_downloads import download_component, verify_file, DownloadCancelled
+
+LEGACY = _component('chat', 'Qwen/Qwen2.5-0.5B-Instruct-GGUF',
+                    '9217f5db79a29953eb74d5343926648285ec7e67',
+                    'qwen2.5-0.5b-instruct-q4_k_m.gguf', 491400032,
+                    '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db')
 
 CODER = _component('chat', 'Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF',
                    'f86cb2c1fa58255f8052cc32aeede1b7482d4361',
@@ -38,39 +48,47 @@ def advice(hardware, available):
 
 class ChatLibrary:
     def __init__(self, directory):
+        self.catalog = CatalogCache(directory)
         self.root = Path(directory)/'chat-packages'
         self.busy = threading.Lock()
         self.cancel = threading.Event()
         self.progress = {}
 
     def scan(self, folders):
-        target = component_target(self.root, CODER)
-        result = discover(folders)
-        if target.is_file() and not any(m['path']==str(target) for m in result['models']):
-            extra = discover([target.parent])
-            result['models'].extend(m for m in extra['models'] if m['path']==str(target))
-        return result
+        managed = self.root / 'components'
+        return discover([*folders, managed] if managed.is_dir() else folders)
 
-    def match(self, models):
+    def catalog_component(self, model_id, digest, current):
+        catalog = self.catalog.read()
+        model = next((item for item in catalog.models if item.id == model_id), None) if catalog else None
+        if not model or model.sha256 != digest:
+            raise ValueError('Modelo alterado. Confira o catálogo e confirme novamente.')
+        if version('v'+current) < version('v'+model.min_engine):
+            raise ValueError('Este modelo requer uma versão mais recente do motor.')
+        return dict(model.model_dump(), url=model.url, role='chat', required=True)
+
+    def match(self, models, component=None):
+        component = component or CODER
         for m in models:
-            if m['size']==CODER['size'] and verify_file(Path(m['path']), CODER):
+            if m['size']==component['size'] and verify_file(Path(m['path']), component):
                 return m['path']
 
-    def install(self, folders, client, verify_only=False):
+    def install(self, folders, client, verify_only=False, *, component=None):
+        component = component or CODER
         if not self.busy.acquire(False):
             raise HTTPException(409,'Download em andamento.')
         try:
             self.cancel.clear()
             self.progress = {}
-            existing = self.match(self.scan(folders)['models'])
+            existing = self.match(self.scan(folders)['models'], component)
             if existing:
                 return dict(path=existing, reused=True)
             if verify_only:
                 raise ValueError('O GGUF local não corresponde ao SHA-256 oficial. O arquivo foi preservado.')
-            target = component_target(self.root, CODER)
+            target = component_target(self.root, component)
             if target.exists():
                 raise ValueError('Arquivo local divergente. Preserve-o e confira a biblioteca.')
-            path = download_component(CODER,self.root,client,authorized=True,
+            path = download_component(component,self.root,client,authorized=True,
                                       cancelled=self.cancel.is_set,progress=self.progress.update)
             return dict(path=str(path), reused=False)
         finally:
@@ -78,6 +96,28 @@ class ChatLibrary:
 
 
 def mount(app, library, folders, media):
+    @app.get('/api/chat-model/catalog')
+    def catalog():
+        return library.catalog.read()
+
+    @app.get('/api/chat-model/recommendations')
+    def suggestions(purpose: str='chat'):
+        data = library.catalog.read()
+        if data is None:
+            return dict(version=None, entries=[], choices={})
+        return dict(version=data.version, **recommend(
+            data.models, hardware=media.hardware, available=psutil.virtual_memory().available,
+            disk=shutil.disk_usage(library.root.parent).free, current=build_info()['version'],
+            purpose=purpose))
+
+    @app.post('/api/chat-model/catalog/refresh')
+    def refresh_catalog(confirmed: bool=False):
+        try:
+            with httpx.Client(timeout=15, trust_env=False) as client:
+                return refresh(library.catalog, client, confirmed=confirmed)
+        except (httpx.HTTPError, OSError):
+            raise ValueError('Falha ao consultar o GitHub. O catálogo local foi preservado.') from None
+
     @app.get('/api/chat-model/status')
     def status():
         return dict(**advice(media.hardware,psutil.virtual_memory().available),
@@ -88,13 +128,29 @@ def mount(app, library, folders, media):
         library.cancel.set()
         return {'ok':True}
 
+    @app.post('/api/chat-model/catalog/install')
+    def catalog_install(model_id: str, sha256: str, confirmed: bool=False):
+        if not confirmed:
+            raise ValueError('Confirme a licença e o download do modelo.')
+        component = library.catalog_component(model_id, sha256, build_info()['version'])
+        return transfer(False, component)
+
     @app.post('/api/chat-model/install')
     def install(confirmed: bool=False, verify_only: bool=False):
         if not confirmed:
             raise ValueError('Confirme a licença Apache 2.0 e o download.')
+        return transfer(verify_only, None)
+
+    @app.post('/api/chat-model/legacy')
+    def legacy(confirmed: bool=False):
+        if not confirmed:
+            raise ValueError('Confirme a licença e o download do Qwen2.5.')
+        return transfer(False, LEGACY)
+
+    def transfer(verify_only, component):
         try:
             with httpx.Client(timeout=60,follow_redirects=False) as client:
-                return library.install(folders(), client, verify_only)
+                return library.install(folders(), client, verify_only, component=component)
         except DownloadCancelled:
             raise ValueError('Download interrompido. Tente novamente para retomar.') from None
         except (httpx.HTTPError,OSError):

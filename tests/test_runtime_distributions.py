@@ -137,3 +137,50 @@ def test_launcher_cannot_be_started_as_inference_engine(tmp_path):
     launcher=tmp_path/'CentralIAStudio.exe';launcher.write_bytes(b'MZtest')
     model=gguf(tmp_path/'model.gguf')
     with pytest.raises(ValueError,match='aplicativo, não o motor'):build_command(str(launcher),str(model),Profile(),5001)
+
+def test_migration_linked_attachments_and_update_snapshot(tmp_path):
+    import hashlib
+    from contextlib import closing
+    from backend.attachments import ingest
+    from backend.release_check import snapshot
+
+    source = tmp_path / "legacy"
+    store = Store(source)
+    first, second = store.conversation("A"), store.conversation("B")
+    files = [ingest("relatório.txt", data) for data in (b"first", b"second")]
+    with store.db() as db:
+        for item in files:
+            db.execute(
+                "INSERT INTO attachments(id,name,mime,kind,size,text,data,vision,warning,sha256,created) "
+                "VALUES (:id,:name,:mime,:kind,:size,:text,:data,:vision,:warning,:sha256,:created)",
+                item,
+            )
+    a, b = [item["id"] for item in files]
+    one = store.add_message(first, "user", "both", attachments=[a, b])
+    store.add_message(first, "assistant", "ok")
+    two = store.add_message(second, "user", "shared", attachments=[a])
+    expected = {(one, a): b"first", (one, b): b"second", (two, a): b"first"}
+
+    def verify(path):
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            assert not db.execute("PRAGMA foreign_key_check").fetchall()
+            rows = db.execute(
+                "SELECT l.message_id, a.id, a.data, a.sha256 FROM message_attachments l "
+                "JOIN attachments a ON a.id=l.attachment_id"
+            ).fetchall()
+            assert {(mid, aid): blob for mid, aid, blob, _ in rows} == expected
+            assert all(hashlib.sha256(blob).hexdigest() == sha for _, _, blob, sha in rows)
+
+    original = source / "central.sqlite3"
+    before = original.read_bytes()
+    target = tmp_path / "desktop"
+    result = migrate(source, target)
+    migrated = Store(target)
+    for path in (original, target / result["backup"], target / "central.sqlite3", snapshot(migrated)):
+        verify(path)
+    assert original.read_bytes() == before
+    reopened = Store(target)
+    assert {x["id"] for x in reopened.messages(first)[0]["attachments"]} == {a, b}
+    assert reopened.messages(first)[1]["attachments"] == []
+    assert [x["id"] for x in reopened.messages(second)[0]["attachments"]] == [a]

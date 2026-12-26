@@ -3,13 +3,20 @@ import hashlib
 import socket
 from pathlib import Path
 
-from .domain import Profile, Settings
+from .domain import Profile, Settings, thinking_value
 from .runtime import executable_directory
 
-FILENAME = 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
-SHA256 = '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'
-SIZE = 491400032
+FILENAME = 'Qwen3.5-0.8B-Q4_K_M.gguf'
+SHA256 = 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517'
+SIZE = 532517120
 KEY = 'desktop_starter_v1'
+
+
+def chat_profile(profile):
+    """Reserve the demo response budget for visible text unless reasoning was requested."""
+    if thinking_value(profile) == 'default':
+        return profile.model_copy(update={'thinking': 'off'})
+    return profile
 
 
 def starter_path():
@@ -63,4 +70,4 @@ def start_default(engine, fresh):
                         folders=folders).model_dump()
     store.put('settings', settings)
     store.put(KEY, settings)
-    engine.start(str(model), Profile())
+    engine.start(str(model), Profile(context=2048, threads=2, cache_ram_mib=0))

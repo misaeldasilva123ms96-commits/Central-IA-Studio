@@ -1,0 +1,124 @@
+"""Isolated browser check. A disposable key and metadata never enter the shipped catalog."""
+
+import base64
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import sys
+import tempfile
+import threading
+import time
+
+import uvicorn
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from backend.app import create_app
+from backend.model_catalog import CatalogCache
+
+
+def run(directory):
+    app = create_app(directory)
+    secret = secrets.token_hex(32)
+    app.state.desktop_session = secret
+    key = Ed25519PrivateKey.generate()
+    cache = CatalogCache(directory, key.public_key().public_bytes_raw())
+    entry = dict(
+        id="fixture",
+        name="Modelo local de teste",
+        publisher="Qwen",
+        repository="Qwen/Demo",
+        revision="a" * 40,
+        filename="demo.gguf",
+        size=123,
+        sha256="a" * 64,
+        license="Apache-2.0",
+        architecture="qwen35",
+        quantization="Q4_0",
+        capabilities=["chat"],
+        min_engine="0.9.2",
+        ram_mib=3072,
+        released="2026-01-01",
+        validated="2026-02-01",
+        benchmarks=[],
+    )
+    raw = json.dumps(
+        dict(kind="central-chat-catalog", schema_version=1, version=7, models=[entry])
+    ).encode()
+    cache.install(raw, base64.b64encode(key.sign(raw)))
+    app.state.chat_library.catalog = cache
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
+        thread = threading.Thread(
+            target=server.run, kwargs={"sockets": [sock]}, daemon=True
+        )
+        thread.start()
+        try:
+            for _ in range(150):
+                if server.started:
+                    break
+                time.sleep(0.1)
+            assert server.started
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(
+                    executable_path=None
+                    if os.environ.get("CENTRAL_USE_BUNDLED_BROWSER") == "1"
+                    else "/usr/bin/chromium"
+                )
+                page = browser.new_page(viewport={"width": 1280, "height": 800})
+                page.context.add_cookies(
+                    [dict(name="central_desktop", value=secret, url=url)]
+                )
+                errors = []
+                requests = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("request", lambda request: requests.append(request.url))
+                page.goto(url)
+                welcome = page.get_by_role(
+                    "dialog", name="Bem-vindo ao Central IA Studio!"
+                )
+                expect(welcome).to_be_visible()
+                welcome.get_by_role("button", name="Explorar todos os modelos").click()
+                expect(
+                    page.get_by_text("Catálogo de modelos · revisão 7")
+                ).to_be_visible()
+                field = page.get_by_role("searchbox")
+                field.fill("inexistente")
+                expect(
+                    page.get_by_text("Nenhum modelo corresponde aos filtros.")
+                ).to_be_visible()
+                field.fill("Q4_0")
+                page.get_by_role(
+                    "button", name="Revisar download de Modelo local de teste"
+                ).click()
+                dialog = page.get_by_role("dialog", name="Confirmar download")
+                expect(dialog).to_contain_text("a" * 64)
+                dialog.get_by_role("button", name="Cancelar").click()
+                assert not any(
+                    "/catalog/install" in u or "/catalog/refresh" in u for u in requests
+                )
+                page.get_by_role(
+                    "button", name="Abrir assistente de primeiro acesso"
+                ).click()
+                welcome.get_by_role("button", name="Experimentar agora").click()
+                expect(welcome).to_have_count(0)
+                page.reload()
+                expect(page.locator(".chat-host:visible")).to_have_count(1)
+                expect(welcome).to_have_count(0)
+                assert not errors, errors
+                browser.close()
+        finally:
+            server.should_exit = True
+            thread.join(timeout=15)
+            assert not thread.is_alive()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        run(Path(folder))
+    print("Welcome and offline catalog passed")
