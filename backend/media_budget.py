@@ -18,7 +18,11 @@ def budget(total, available, width=192, height=192, frames=5):
 
 def hardware_profile(hw, available):
     """Conservative suggestions only. Never add shared GPU memory to host RAM."""
-    total = hw.get('ram_total') or 0
+    total = max(0, hw.get('ram_total') or 0)
+    available = max(0, min(total, available))
+    # Keep the validated media presets independent of chat capacity classes.
+    classes = (4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 256)
+    ram_class = max((g for g in classes if total >= g*1024*MIB), default=0)
     tier = budget(total, available)['tier']
     cores = hw.get('cpu_physical') or max(1, (hw.get('cpu_logical') or 1)//2)
     adapters = hw.get('gpus') or []
@@ -33,7 +37,11 @@ def hardware_profile(hw, available):
     reserve = 2048 if graphics == 'shared' else 1536
     usable = max(0, free-reserve)
     # Leave room for KV cache, scratch buffers and model-specific metadata.
-    gguf = min({8:1536, 16:5120, 32:12288}[tier], usable*2//3)
+    # A class limits the candidate list. Free memory is always the hard ceiling.
+    limit = {0: 256, 4: 576, 6: 1024, 8: 1536, 12: 3072, 16: 5120,
+             24: 8192, 32: 12288, 48: 18432, 64: 24576, 96: 36864,
+             128: 49152, 256: 98304}[ram_class]
+    gguf = min(limit, usable*2//3)
     context = min({8:2048,16:4096,32:8192}[tier],
                   1024 if free < 3072 else 2048 if free < 6000 else 8192)
     video = 'amostra'
@@ -46,6 +54,7 @@ def hardware_profile(hw, available):
         image = 'equilibrado'
     flags=hw.get('instructions') or []
     return dict(unconfirmed_cpu=sorted({'avx2','f16c','fma','bmi2'}-set(flags)),
+                ram_class_gib=ram_class, reserve_mib=reserve,
                 tier=tier, graphics=graphics, backends=backends,
                 cpu=hw.get('cpu',''), instructions=hw.get('instructions') or [],
                 threads=min(cores,{8:2,16:4,32:8}[tier]), context=context,

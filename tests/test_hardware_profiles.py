@@ -29,3 +29,21 @@ def test_unknown_hardware_and_unavailable_device():
     hw = dict(ram_total=32*1024*MIB,cpu_physical=8,gpus=[dict(dedicated_bytes=8192*MIB)])
     rec = hardware_profile(hw, 16000*MIB)
     assert rec['backends']==[] and rec['video']!='equilibrado'
+
+@pytest.mark.parametrize('installed', [2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 256, 512])
+def test_chat_capacity_tracks_available_memory(installed):
+    hw = dict(ram_total=installed*1024*MIB, cpu_physical=4,
+              gpus=[dict(shared_bytes=16*1024*MIB, dedicated_bytes=128*MIB)])
+    low = hardware_profile(hw, 1400*MIB)
+    assert low['ram_class_gib'] == (0 if installed < 4 else min(installed, 256))
+    assert low['max_gguf_mib'] == 0
+    assert low['reserve_mib'] == 2048
+    normal = hardware_profile(hw, hw['ram_total']*3//4)
+    assert normal['max_gguf_mib'] <= max(0, installed*768-2048)*2//3
+    assert normal['max_gguf_mib'] == hardware_profile(
+        dict(hw, gpus=[dict(dedicated_bytes=128*MIB)]), hw['ram_total']*3//4)['max_gguf_mib']
+
+
+def test_chat_capacity_invalid_readings():
+    assert hardware_profile({}, 32*1024*MIB)['max_gguf_mib'] == 0
+    assert hardware_profile({'ram_total': 8*1024*MIB}, -1)['max_gguf_mib'] == 0
