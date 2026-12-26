@@ -62,7 +62,7 @@ O [Q4_K_M da Unsloth](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/tree/6ab4
 
 A primeira tentativa a 4.096 tokens parou por proteção de memória aos 1.485 MiB disponíveis durante o Q4_0. As duas execuções seguintes foram puladas por memória insuficiente. Repetir somente após liberação de memória. Usar uma pasta de saída inédita e os três modelos locais com python -m scripts.benchmark_chat --engine CAMINHO_DO_MOTOR --out PASTA_NOVA --context 4096 MODELO1 MODELO2 MODELO3.
 
-O catálogo em desenvolvimento exige assinatura, confirmação de acesso à rede e revisão crescente. A publicação do catálogo, a integração de interface e a homologação de downloads permanecem pendentes.
+O catálogo em desenvolvimento exige assinatura, confirmação de acesso à rede e revisão crescente. A integração da interface foi testada com dados temporários. A publicação do catálogo e a homologação de downloads públicos permanecem pendentes.
 
 ## Retomada com 4.096 tokens
 
@@ -86,4 +86,26 @@ A primeira candidata e5acae8 passou em 514 testes Windows (um exclusivo de POSIX
 
 A correção 224b9e0 preserva a geração visível no modelo de demonstração. Os perfis do catálogo usam somente resultados comparáveis por suíte, hardware, contexto e amostra. O perfil Equilíbrio maximiza o menor valor relativo entre taxa de geração e respostas exatas. O teste de CPU não mede a GPU do destinatário. A [pesquisa de modelos](PESQUISA_MODELOS_092.md) cobre 40 fontes e não é uma lista de homologação. O piloto está em [preparação](community/PILOTO_092.md).
 
-Regressão local com recomendações e descoberta em 26/12/2026. Windows com 527 aprovações e uma exceção POSIX. Linux em WSL com 528 aprovações. Sete roteiros Chromium aprovados, incluindo o catálogo com chave temporária e o assistente. Aguardando validação Windows dos pacotes desta revisão. Manter separadas as evidências da revisão anterior. A 0.9.1 permanece pública.
+Regressão local com recomendações e descoberta em 26/12/2026. Windows com 527 aprovações e uma exceção POSIX. Linux em WSL com 528 aprovações. Sete roteiros Chromium aprovados, incluindo o catálogo com chave temporária e o assistente. Validação Windows da revisão 1cc0a207 concluída conforme registro abaixo. Manter separadas as evidências da revisão anterior. A 0.9.1 permanece pública.
+
+
+## Homologação isolada da candidata 1cc0a207
+
+[Windows](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51936697461) e [interface e Linux](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51936697458) passaram. Nove pacotes, Defender e dois manifestos experimentais Ed25519 verificados. Setup x64 sem Authenticode, SHA-256 `ec6335666975cf9f796e3070cee91e92df27e2d84d381b54e9cf16ce7f613173`. Esse hash identifica somente a candidata testada.
+
+No Dell, o serviço empacotado e seus processos consumiram 91 MiB em repouso, 892 MiB com o modelo e 955 MiB no pico do chat em streaming (RSS somado, sem WebView2). Cancelamento e reinício passaram sem processos órfãos. Agente e habilidades emitiram texto com limite de 24 tokens. Isso não mede a qualidade das respostas.
+
+No perfil isolado, a 0.9.1 reabriu após corrupção do executável e após interrupção da 0.9.2 durante a confirmação. A tentativa íntegra ativou a 0.9.2. Verificação dos arquivos ativos, integridade SQLite, chaves estrangeiras e igualdade com o backup em 11 tabelas passaram. A amostra continha 8 conversas, 16 mensagens e 3 anexos, sem vínculos entre mensagens e anexos. O ensaio seguinte cobre vínculos preenchidos. O download público depende da publicação.
+
+Catálogo v1 assinado separadamente com dois modelos. Conferidos hashes dos GGUF, leitura offline e rejeição de alteração. A assinatura cobre os bytes originais, sem conversão de finais de linha. A distribuição pública permanece na 0.9.1.
+
+
+## Atualização incremental e anexos vinculados
+
+Ensaio no Dell com 1cc0a207. O transporte HTTP local simulou o GitHub com os pacotes reais e assinados da candidata experimental. A oferta apareceu para 0.9.0 e 0.9.1 no canal experimental. O estável ignorou a pré-release. Não houve oferta para 0.9.2 ou superior. Após interrupção no primeiro pacote, a pasta incompleta foi descartada. A nova tentativa desde a 0.9.1 transferiu 633.482.166 bytes em cinco pacotes, reaproveitando quatro. O instalador completo tem 926.699.358 bytes.
+
+O perfil sintético migrado continha dois arquivos de mesmo nome e conteúdo distinto, com um deles compartilhado. Após iniciar e fechar a candidata, as duas conversas, quatro mensagens, dois anexos e três vínculos coincidiram com a origem. As 11 tabelas verificadas coincidiram com o backup pré-atualização. Integridade SQLite, chaves estrangeiras e arquivos ativos aprovados. O teste de regressão confere também o SHA-256 dos anexos.
+
+Controle com oferta assinada da 0.9.1 para a 0.9.0 no canal estável e transporte simulado. A consulta automática inicial, o intervalo de 24 horas e a desativação voluntária passaram. A 0.9.2 Beta foi autorizada para o canal estável após aprovação final. Requer manifestos próprios desse canal e nova verificação dos artefatos definitivos. A consulta pública da 0.9.1 para a 0.9.2 ainda não foi realizada.
+
+Regressão com o catálogo assinado e o novo teste de vínculos. Windows com 529 aprovações e uma exceção POSIX. Linux em WSL com 530 aprovações. npm audit sem alertas. pip-audit apontou [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) no Pillow 13.0.0. A conferência das 2.805 entradas da candidata confirmou a exclusão de ImageMath e _imagingmath. Repetir na compilação final.

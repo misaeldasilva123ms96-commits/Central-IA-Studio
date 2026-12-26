@@ -1,6 +1,7 @@
 from test_central import client, fake_engine
 import base64
 import json
+from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -182,3 +183,16 @@ def test_catalog_api_requires_confirmation(client):
         response = client.post('/api/chat-model/catalog/' + action)
         assert response.status_code in (400, 403)
         assert 'Confirme' in response.text
+
+
+def test_official_catalog_offline_integrity(tmp_path):
+    directory = Path(__file__).resolve().parents[1] / "catalog"
+    raw = (directory / "chat.json").read_bytes()
+    signature = (directory / "chat.sig").read_bytes()
+    cache = CatalogCache(tmp_path)
+    cache.install(raw, signature)
+    saved = cache.read()
+    assert saved.models
+    with pytest.raises(ValueError):
+        cache.install(raw + b" ", signature)
+    assert CatalogCache(tmp_path).read() == saved

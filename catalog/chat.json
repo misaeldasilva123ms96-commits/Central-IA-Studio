@@ -1,0 +1,87 @@
+{
+  "kind": "central-chat-catalog",
+  "schema_version": 1,
+  "version": 1,
+  "models": [
+    {
+      "id": "qwen35-demo",
+      "name": "Qwen3.5 0.8B",
+      "publisher": "Qwen",
+      "repository": "unsloth/Qwen3.5-0.8B-GGUF",
+      "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+      "filename": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "size": 532517120,
+      "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "license": "Apache-2.0",
+      "architecture": "qwen35",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.2",
+      "ram_mib": 3072,
+      "released": "2026-03-02",
+      "validated": "2026-12-26",
+      "benchmarks": [
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 2048,
+          "samples": 108,
+          "hits": 30,
+          "peak_mib": 825,
+          "tokens_per_second": 15.49
+        },
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 4096,
+          "samples": 108,
+          "hits": 30,
+          "peak_mib": 837,
+          "tokens_per_second": 14.27
+        }
+      ]
+    },
+    {
+      "id": "qwen25-light",
+      "name": "Qwen2.5 0.5B Instruct",
+      "publisher": "Qwen",
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "size": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "license": "Apache-2.0",
+      "architecture": "qwen2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.2",
+      "ram_mib": 2560,
+      "released": "2024-09-19",
+      "validated": "2026-12-26",
+      "benchmarks": [
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 2048,
+          "samples": 108,
+          "hits": 27,
+          "peak_mib": 488,
+          "tokens_per_second": 22.44
+        },
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 4096,
+          "samples": 108,
+          "hits": 27,
+          "peak_mib": 501,
+          "tokens_per_second": 23.63
+        }
+      ]
+    }
+  ]
+}

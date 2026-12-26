@@ -2,3 +2,5 @@
 THIRD_PARTY_FRONTEND.txt -whitespace
 THIRD_PARTY_PYTHON.txt -whitespace
 scripts/build_video_windows.sh text eol=lf
+/catalog/chat.json -text
+/catalog/chat.sig -text
