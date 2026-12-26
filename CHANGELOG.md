@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2 Beta — canal estável
+
+- Modelo de demonstração Qwen3.5 0.8B Q4_K_M, assistente inicial e catálogo de chat assinado.
+- Recomendações de CPU com medições e verificação de memória. [Notas e limitações](docs/BETA_092.md).
+
 ## 0.9.1 Beta — atualização de segurança (canal estável)
 
 - Reforço das permissões de internet no Chat e no Agente, com revisão das consultas geradas e dos destinos de navegação.

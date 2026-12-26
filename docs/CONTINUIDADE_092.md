@@ -109,3 +109,12 @@ O perfil sintético migrado continha dois arquivos de mesmo nome e conteúdo dis
 Controle com oferta assinada da 0.9.1 para a 0.9.0 no canal estável e transporte simulado. A consulta automática inicial, o intervalo de 24 horas e a desativação voluntária passaram. A 0.9.2 Beta foi autorizada para o canal estável após aprovação final. Requer manifestos próprios desse canal e nova verificação dos artefatos definitivos. A consulta pública da 0.9.1 para a 0.9.2 ainda não foi realizada.
 
 Regressão com o catálogo assinado e o novo teste de vínculos. Windows com 529 aprovações e uma exceção POSIX. Linux em WSL com 530 aprovações. npm audit sem alertas. pip-audit apontou [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) no Pillow 13.0.0. A conferência das 2.805 entradas da candidata confirmou a exclusão de ImageMath e _imagingmath. Repetir na compilação final.
+
+
+## Publicação da Beta no canal estável
+
+A PR 15 foi integrada em e89353906e13d7700b08eb45dca80afaecf5e17d. [Build Windows](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51976174069) e [regressão de interface](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/actions/runs/51976174208) aprovados. A [release v0.9.2](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.2) substitui a 0.9.1 como oferta estável. Os registros anteriores descrevem as candidatas.
+
+- Setup definitivo sem Authenticode, SHA-256 `b006f42cdc4049524f3c178aceeeb93998da56b743bf987ae5830d7ecab5cb62`. Defender sem alertas. Gerados nove pacotes com os arquivos extraídos do Setup da main, conferidos após descompactação. As assinaturas Ed25519 dos manifestos estáveis e os hashes dos 19 arquivos publicados foram validados.
+- Ensaio final isolado no Dell com recuperação após adulteração e interrupção, ativação íntegra e três vínculos de anexos preservados. O serviço e os processos filhos, sem WebView2, usaram 91 MiB em repouso, 901 MiB com modelo e 954 MiB no pico de uma pergunta curta. Primeiro texto em 2,76 segundos. Nenhum processo órfão.
+- Catálogo público v1 verificado pela aplicação e reaberto offline. O teste de oferta simulada cobriu 0.8.4, 0.9.0 e 0.9.1 com os novos manifestos. O GitHub pode limitar as consultas anônimas. Nesse caso a consulta automática é adiada por uma hora.

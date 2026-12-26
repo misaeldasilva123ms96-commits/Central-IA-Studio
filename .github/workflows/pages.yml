@@ -16,19 +16,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse refs/tags/v0.9.1)" = "8e1ad5bc11e784c5b50f0af1ac7c9b5fd2f82f7a"
-          release_sha=$(git rev-parse 'refs/tags/v0.9.1^{commit}')
+          test "$(git rev-parse refs/tags/v0.9.2)" = "a47a8020f2ef78e6d5003c3114002596ad5da71c"
+          release_sha=$(git rev-parse 'refs/tags/v0.9.2^{commit}')
           git merge-base --is-ancestor "$release_sha" "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
           python3 .github/scripts/check_pages_release.py "$RUNNER_TEMP/release.json"
-          gh release download v0.9.1 -p SHA256SUMS.txt -D "$RUNNER_TEMP"
-          file=CentralIAStudio-Setup-0.9.1-x64.exe
+          gh release download v0.9.2 -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+          file=CentralIAStudio-Setup-0.9.2-x64.exe
           hash=$(awk -v name="$file" '{sub(/\r$/, "")} $2==name {print $1}' "$RUNNER_TEMP/SHA256SUMS.txt")
-          [[ "$hash" == "944482d2c2822ea5c7deca5d6bf21b3b182f39b88071fdba30c4c20d5ec1f919" ]]
+          [[ "$hash" == "b006f42cdc4049524f3c178aceeeb93998da56b743bf987ae5830d7ecab5cb62" ]]
           jq -e --arg name "$file" --arg h "sha256:$hash" '.assets[]|select(.name==$name and .digest==$h)' "$RUNNER_TEMP/release.json"
           for page in site/index.html site/en/index.html; do
-            grep -Fq "releases/download/v0.9.1/$file" "$page"
+            grep -Fq "releases/download/v0.9.2/$file" "$page"
             sed -i "s|</code><br><a href=|</code><br><code>$hash</code><br><a href=|" "$page"
             grep -Fq "$hash" "$page"
           done
