@@ -45,3 +45,35 @@ H significa concluído e homologado no cenário indicado, I implementado aguarda
 
 Auditoria inicial da base e inventário por domínio concluídos. Em curso a regressão local e a validação do modelo candidato. Próxima ação após conferir a integridade do GGUF é testar a inferência no motor distribuído e comparar com a referência antes de alterar o instalador. Reproduzir o histórico com git log --oneline 5e369b8..HEAD.
 Regressão Windows da base 5e369b8 com 469 aprovações, um teste exclusivo de POSIX pulado e um aviso.
+
+## Comparação física de texto em CPU
+
+Dell Inspiron 5566, i5-7200U, 8 GB, Windows 11. Central Engine CPU da 0.9.1, duas threads, lote 128, cache KV q8_0, Jinja, temperatura zero, raciocínio desativado quando suportado. Cada modelo recebeu as mesmas 108 perguntas com contexto configurado em 2.048 e no máximo 24 tokens novos. [Resultados por categoria](BENCHMARK_092.json).
+
+|Modelo|Respostas exatas|Pico RSS do motor (MiB)|Carga (s)|Mediana até primeiro texto (s)|Mediana total (s)|Decodificação (tokens/s)|
+|---|---:|---:|---:|---:|---:|---:|
+|Qwen2.5 0.5B Q4_K_M|27/108|488|0,94|0,453|0,899|22,44|
+|Qwen3.5 0.8B Q4_0|16/108|958|1,55|0,578|1,821|15,42|
+|Qwen3.5 0.8B Q4_K_M|30/108|825|1,52|0,563|1,337|15,49|
+
+A pontuação mede adesão a respostas curtas. Explicações extras, blocos Markdown e truncamentos podem invalidar respostas com o conteúdo certo. Há nove variações por categoria. As questões de ferramentas medem decisões em texto. A segurança real é avaliada em testes de backend. Decodificação calculada pela soma dos tokens dividida pelo tempo agregado de geração dos logs do motor. Uma passagem por configuração, sem medir VRAM ou WebView2.
+
+O [Q4_K_M da Unsloth](https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/tree/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0) é o candidato preferido entre os dois Qwen3.5. SHA-256 bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517, 532.517.120 bytes. O Q4_0 da ggml-org tem SHA-256 57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf, 563.036.064 bytes. Ambos conferidos. O Qwen2.5 permanece a referência mais leve. A troca no instalador depende de homologação.
+
+A primeira tentativa a 4.096 tokens parou por proteção de memória aos 1.485 MiB disponíveis durante o Q4_0. As duas execuções seguintes foram puladas por memória insuficiente. Repetir somente após liberação de memória. Usar uma pasta de saída inédita e os três modelos locais com python -m scripts.benchmark_chat --engine CAMINHO_DO_MOTOR --out PASTA_NOVA --context 4096 MODELO1 MODELO2 MODELO3.
+
+O catálogo em desenvolvimento exige assinatura, confirmação de acesso à rede e revisão crescente. A publicação do catálogo, a integração de interface e a homologação de downloads permanecem pendentes.
+
+## Retomada com 4.096 tokens
+
+Após liberação de memória pelo mantenedor, cada modelo completou os mesmos 108 casos. São 648 respostas nas duas configurações, com as mesmas 108 perguntas repetidas nas seis execuções. O tamanho de contexto configurado não significa que cada pergunta ocupou toda a janela.
+
+|Modelo|Exatas|Pico RSS do motor (MiB)|Carga (s)|Mediana até primeiro texto (s)|Mediana total (s)|Decodificação (tokens/s)|
+|---|---:|---:|---:|---:|---:|---:|
+|Qwen2.5 0.5B Q4_K_M|27/108|501|0,84|0,453|0,844|23,63|
+|Qwen3.5 0.8B Q4_0|16/108|971|2,27|0,594|1,875|15,17|
+|Qwen3.5 0.8B Q4_K_M|30/108|837|1,45|0,579|1,571|14,27|
+
+Decisão de engenharia para a PR 15 iniciada em a05d22c. Usar Qwen3.5 Q4_K_M como demonstração de texto na candidata, a 2.048 tokens. O Qwen2.5 fica opcional. A amostra privilegia respostas curtas e cumprimento de formato. Não há evidência de superioridade geral ou de aptidão para agentes. Tempos são indicativos e a segunda rodada teve tarefas de desenvolvimento concorrentes.
+
+A integração do catálogo local e da tela de boas-vindas está em teste. Pendências incluem testar o Setup da candidata, as atualizações de versões antigas, a assinatura real do catálogo e a interface com modelos verificados. Os checks 51670101951 e 51670101843 cobrem apenas o inventário inicial.
