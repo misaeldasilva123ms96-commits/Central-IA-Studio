@@ -81,3 +81,9 @@ A integração do catálogo local e da tela de boas-vindas está em teste. Pend�
 ## Correção do chat de demonstração
 
 A primeira candidata e5acae8 passou em 514 testes Windows (um exclusivo de POSIX pulado), 515 Linux e seis roteiros Chromium. Na execução física pelo código-fonte com o motor da 0.9.1 e o novo GGUF, a pergunta sobre a capital da França esgotou o limite de 64 tokens sem resposta visível. Reproduzido com o perfil original em controle isolado. Ao desativar o raciocínio implícito somente no chat simples do modelo integrado, a resposta correta foi persistida em sete deltas, com 1,56 s até o primeiro token. A escolha explícita de raciocínio é preservada. Repetir no instalador compilado com a correção. Perfis personalizados, modelos externos e o modo agente não devem herdar esse ajuste.
+
+## Integração das recomendações
+
+A correção 224b9e0 preserva a geração visível no modelo de demonstração. Os perfis do catálogo usam somente resultados comparáveis por suíte, hardware, contexto e amostra. O perfil Equilíbrio maximiza o menor valor relativo entre taxa de geração e respostas exatas. O teste de CPU não mede a GPU do destinatário. A [pesquisa de modelos](PESQUISA_MODELOS_092.md) cobre 40 fontes e não é uma lista de homologação. O piloto está em [preparação](community/PILOTO_092.md).
+
+Regressão local com recomendações e descoberta em 26/12/2026. Windows com 527 aprovações e uma exceção POSIX. Linux em WSL com 528 aprovações. Sete roteiros Chromium aprovados, incluindo o catálogo com chave temporária e o assistente. Aguardando validação Windows dos pacotes desta revisão. Manter separadas as evidências da revisão anterior. A 0.9.1 permanece pública.
