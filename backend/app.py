@@ -213,7 +213,14 @@ def create_app(data_dir=None):
         settings['executable']=canonical_executable(settings['executable'])
         if not settings['executable']:
             settings['executable'] = bundled_engine()
-        return {'token':token,'settings':settings,'profile':Profile().model_dump(),'mode_presets':MODE_PRESETS,'default_system_prompt':DEFAULT_SYSTEM_PROMPT,'restart_fields':RESTART_FIELDS,'warning':warning,'version':build['version'],'commit':build['commit'],'distribution':build['distribution'],'build':build,'runtime':{'data_directory':str(store.directory),'resources_directory':str(ROOT),'schema':DATA_SCHEMA,'pid':os.getpid(),**getattr(app.state,'runtime_details',{})},'extensions':catalog(store),'skill_automation':store.get('skill_automation',{'enabled':True})}
+        show_welcome = bool(fresh_profile and getattr(app.state, 'desktop_session', None)
+                            and not store.get('welcome_dismissed', False))
+        return {'show_welcome':show_welcome,'token':token,'settings':settings,'profile':Profile().model_dump(),'mode_presets':MODE_PRESETS,'default_system_prompt':DEFAULT_SYSTEM_PROMPT,'restart_fields':RESTART_FIELDS,'warning':warning,'version':build['version'],'commit':build['commit'],'distribution':build['distribution'],'build':build,'runtime':{'data_directory':str(store.directory),'resources_directory':str(ROOT),'schema':DATA_SCHEMA,'pid':os.getpid(),**getattr(app.state,'runtime_details',{})},'extensions':catalog(store),'skill_automation':store.get('skill_automation',{'enabled':True})}
+
+    @app.post('/api/welcome/dismiss')
+    def dismiss_welcome():
+        store.put('welcome_dismissed', True)
+        return {'ok': True}
 
     @app.put('/api/settings')
     def settings(value: Settings):

@@ -82,8 +82,8 @@ if (-not $SomenteHardware) {
     $sandbox = Join-Path ([IO.Path]::GetTempPath()) "Central-Diagnostico-$runId"
     New-Item -ItemType Directory -Path $sandbox | Out-Null
     Invoke-Check 'integridade_qwen' {
-        $weights = Join-Path $Instalacao 'starter\qwen2.5-0.5b-instruct-q4_k_m.gguf'
-        if ((Get-FileHash -LiteralPath $weights -Algorithm SHA256).Hash -ne '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db') {
+        $weights = Join-Path $Instalacao 'starter\Qwen3.5-0.8B-Q4_K_M.gguf'
+        if ((Get-FileHash -LiteralPath $weights -Algorithm SHA256).Hash -ne 'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517') {
             throw 'GGUF'
         }
     }

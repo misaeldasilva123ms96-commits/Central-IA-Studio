@@ -27,7 +27,7 @@ internal sealed partial class Studio
             for (let i = 0; i < 120; i++) {
                 const e = await (await fetch('/api/engine')).json();
                 if (e.connected && e.owned && e.kind === 'central' &&
-                    e.active_path.toLowerCase().endsWith('qwen2.5-0.5b-instruct-q4_k_m.gguf')) {
+                    e.active_path.toLowerCase().endsWith('qwen3.5-0.8b-q4_k_m.gguf')) {
                     window.testEngine = true;
                     return;
                 }
