@@ -1,0 +1,72 @@
+"""Conservative CPU recommendations for a signed, benchmarked catalog."""
+
+from .media_budget import MIB, hardware_profile
+from .update_bundle import version
+
+
+def recommend(models, *, hardware, available, disk, current, purpose):
+    profile = hardware_profile(hardware, available)
+    entries = []
+    eligible = []
+    for model in models:
+        reasons = []
+        weights = (model.size + MIB - 1) // MIB
+        # The measured peak already includes resident weights and the 2048-token KV cache.
+        # Keep a separate floor for cold loads, unpaged weights and allocator overhead.
+        scores = [b for b in model.benchmarks if b.context == 2048 and b.samples >= 100]
+        peak = max((b.peak_mib for b in scores), default=0)
+        required = max(
+            model.ram_mib, profile["reserve_mib"] + max(weights + 384, peak + 128)
+        )
+        if not scores or len(scores) != 1:
+            reasons.append("Sem medição comparável a 2.048 tokens")
+        if purpose not in model.capabilities:
+            reasons.append("Finalidade não confirmada")
+        if profile["unconfirmed_cpu"] or (hardware.get("cpu_physical") or 0) < 2:
+            reasons.append("CPU ou instruções sem confirmação")
+        if (
+            available < required * MIB
+            or weights > profile["max_gguf_mib"]
+            or profile["below_minimum"]
+        ):
+            reasons.append("Memória insuficiente para recomendar agora")
+        if disk < model.size + 256 * MIB:
+            reasons.append("Espaço insuficiente para novo download")
+        if version("v" + current) < version("v" + model.min_engine):
+            reasons.append("Atualize o Studio para usar este modelo")
+        entries.append(dict(id=model.id, required_mib=required, reasons=reasons))
+        if not reasons:
+            eligible.append((model.id, scores[0]))
+    result = dict(
+        choices={},
+        entries=entries,
+        context=2048,
+        backend="cpu",
+        threads=min(2, profile["threads"]),
+        disk_mib=disk // MIB,
+    )
+    if not eligible:
+        return result
+    groups = {(b.suite, b.hardware, b.context, b.samples) for _, b in eligible}
+    if len(groups) != 1:
+        return result | dict(
+            warning="Resultados de ambientes ou avaliações diferentes."
+        )
+    fastest = max(b.tokens_per_second for _, b in eligible)
+    best = max(b.hits for _, b in eligible)
+    if not best:
+        return result
+
+    # Maximize the weaker of relative throughput and exact-match score.
+    def balanced(b):
+        return min(b.tokens_per_second / fastest, b.hits / best)
+
+    for label, score in (
+        ("speed", lambda b: b.tokens_per_second),
+        ("quality", lambda b: b.hits),
+        ("balanced", balanced),
+    ):
+        result["choices"][label] = max(
+            eligible, key=lambda pair: (score(pair[1]), -pair[1].peak_mib)
+        )[0]
+    return result

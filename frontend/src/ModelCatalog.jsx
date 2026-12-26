@@ -7,6 +7,8 @@ const labels = {chat:'Conversa', code:'Programação', tools:'Ferramentas', reas
 
 export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy}) {
   const [catalog,setCatalog] = useState(null);
+  const [advice,setAdvice] = useState(null);
+  const [preference,setPreference] = useState('balanced');
   const [query,setQuery] = useState('');
   const [purpose,setPurpose] = useState('');
   const [selected,setSelected] = useState(null);
@@ -18,6 +20,15 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
       .catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
   },[]);
+  useEffect(()=>{
+    let active=true;
+    if(!catalog)return;
+    setAdvice(null);
+    api('/chat-model/recommendations?purpose='+encodeURIComponent(purpose||'chat')).then(result=>{
+      if(active && result.version===catalog.version)setAdvice(result);
+    }).catch(e=>{if(active)setError(e.message);});
+    return ()=>{active=false;};
+  },[catalog,purpose,info.free_mib,info.probing]);
   async function refresh(){
     setRefreshing(true);
     try {
@@ -39,6 +50,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     } catch(e){notify(e.message,true);}
     finally {setBusy(false);}
   }
+  const preferred=catalog?.models.find(m=>m.id===advice?.choices[preference]);
   const models=(catalog?.models||[]).filter(m=>
     (!purpose||m.capabilities.includes(purpose)) &&
     [m.name,m.publisher,m.quantization,m.architecture].join(' ').toLocaleLowerCase()
@@ -52,6 +64,19 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     <button disabled={busy||refreshing} onClick={refresh}>{refreshing?'Consultando…':'Consultar catálogo no GitHub'}</button>
     {error&&<p role="alert">{error}</p>}
     {catalog&&<>
+      <label>Preferência para {labels[purpose||'chat'].toLowerCase()}
+        <select value={preference} onChange={e=>setPreference(e.target.value)}>
+          <option value="speed">Velocidade</option>
+          <option value="balanced">Equilíbrio</option>
+          <option value="quality">Inteligência · respostas exatas</option>
+        </select>
+      </label>
+      {advice && <div role="status">{preferred?<p>
+        Sugestão · <strong>{preferred.name}</strong> · {preferred.quantization}.
+        {' '}CPU, {advice.threads} threads e contexto de {advice.context} tokens.
+        {' '}Há memória e espaço para a estimativa atual. A comparação usa velocidade e respostas curtas em teste de referência.
+        {' '}O resultado pode variar neste computador.
+      </p>:<p>{advice.warning||'Sem recomendação segura com medições comparáveis neste perfil.'}</p>}</div>}
       <label>Buscar modelo, fabricante ou quantização
         <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
       </label>
@@ -66,9 +91,11 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         <h4>{m.name} · {m.quantization}</h4>
         <p>{m.publisher} · {m.architecture} · {bytes(m.size)} · {m.license}</p>
         <p>{m.capabilities.map(c=>labels[c]).join(' · ')}</p>
-        <p>{info.free_mib<m.ram_mib || m.size>info.profile.max_gguf_mib*1048576
-          ?'Pode faltar memória para executar agora.':'Dentro da estimativa de memória para o arquivo.'}
-          {' '}Estimativa de RAM livre necessária · {m.ram_mib} MiB.</p>
+        <p>RAM livre estimada · {advice?.entries.find(e=>e.id===m.id)?.required_mib ?? m.ram_mib} MiB.</p>
+        {advice?.entries.find(e=>e.id===m.id)?.reasons.map(reason=><p key={reason}>{reason}</p>)}
+        {m.benchmarks.map(b=><p key={b.suite+b.hardware+b.context}>
+          {b.hardware} · {b.context} tokens · {b.hits}/{b.samples} respostas exatas · {b.tokens_per_second} tokens/s · pico do motor {b.peak_mib} MiB
+        </p>)}
         <p>Lançamento · {m.released} · Validação · {m.validated} · Motor mínimo · {m.min_engine}</p>
         <button disabled={busy||refreshing} onClick={()=>setSelected(m)}>Revisar download de {m.name}</button>
       </article>)}

@@ -1,6 +1,8 @@
 """Optional, explicitly requested GGUF. No calls to the Hub at startup."""
 from pathlib import Path
 import threading
+import shutil
+from .chat_recommendations import recommend
 
 import httpx
 import psutil
@@ -97,6 +99,16 @@ def mount(app, library, folders, media):
     @app.get('/api/chat-model/catalog')
     def catalog():
         return library.catalog.read()
+
+    @app.get('/api/chat-model/recommendations')
+    def suggestions(purpose: str='chat'):
+        data = library.catalog.read()
+        if data is None:
+            return dict(version=None, entries=[], choices={})
+        return dict(version=data.version, **recommend(
+            data.models, hardware=media.hardware, available=psutil.virtual_memory().available,
+            disk=shutil.disk_usage(library.root.parent).free, current=build_info()['version'],
+            purpose=purpose))
 
     @app.post('/api/chat-model/catalog/refresh')
     def refresh_catalog(confirmed: bool=False):
