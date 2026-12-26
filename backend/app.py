@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from .domain import Profile, Settings, RESTART_FIELDS, bundled_engine, MODE_PRESETS
 from .engine import Engine
-from .desktop_starter import start_default, starter_path, verify_starter
+from .desktop_starter import start_default, starter_path, verify_starter, chat_profile
 from .context_memory import prepare_context,valid_checkpoint
 from .gguf import discover
 from .storage import Store
@@ -586,6 +586,8 @@ def create_app(data_dir=None):
                 and not (value.starter_tools or value.internet or value.skills or document_ids)
                 and engine.active_path and Path(engine.active_path) == starter_path()
             )
+            if plain_starter:
+                value = value.model_copy(update={'profile': chat_profile(value.profile)})
             eligible_skills=[] if plain_starter else automatic_skills(store,value.skills,value.auto_skills)
             messages=automatic_context(messages,eligible_skills)
             tool_defs=[]

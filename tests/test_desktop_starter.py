@@ -66,3 +66,16 @@ def test_demo_package_is_pinned_and_keeps_the_legacy_model():
     for script in ('build_desktop.ps1', 'desktop_evidence.py', 'Homologar-Studio.ps1'):
         content = (root/'scripts'/script).read_text(encoding='utf-8-sig')
         assert starter.FILENAME in content and starter.SHA256 in content
+
+
+@pytest.mark.parametrize("mode,thinking,expected", [
+    ("personalizado", "default", "off"),
+    ("personalizado", "on", "on"),
+    ("profundo", "default", "on"),
+    ("rapido", "default", "off"),
+])
+def test_demo_prefers_visible_answer_without_overriding_user(mode, thinking, expected):
+    from backend.domain import Profile, thinking_value
+    original = Profile(mode=mode, thinking=thinking)
+    assert thinking_value(starter.chat_profile(original)) == expected
+    assert original.thinking == thinking

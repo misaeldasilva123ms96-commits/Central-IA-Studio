@@ -77,3 +77,7 @@ Após liberação de memória pelo mantenedor, cada modelo completou os mesmos 1
 Decisão de engenharia para a PR 15 iniciada em a05d22c. Usar Qwen3.5 Q4_K_M como demonstração de texto na candidata, a 2.048 tokens. O Qwen2.5 fica opcional. A amostra privilegia respostas curtas e cumprimento de formato. Não há evidência de superioridade geral ou de aptidão para agentes. Tempos são indicativos e a segunda rodada teve tarefas de desenvolvimento concorrentes.
 
 A integração do catálogo local e da tela de boas-vindas está em teste. Pendências incluem testar o Setup da candidata, as atualizações de versões antigas, a assinatura real do catálogo e a interface com modelos verificados. Os checks 51670101951 e 51670101843 cobrem apenas o inventário inicial.
+
+## Correção do chat de demonstração
+
+A primeira candidata e5acae8 passou em 514 testes Windows (um exclusivo de POSIX pulado), 515 Linux e seis roteiros Chromium. Na execução física pelo código-fonte com o motor da 0.9.1 e o novo GGUF, a pergunta sobre a capital da França esgotou o limite de 64 tokens sem resposta visível. Reproduzido com o perfil original em controle isolado. Ao desativar o raciocínio implícito somente no chat simples do modelo integrado, a resposta correta foi persistida em sete deltas, com 1,56 s até o primeiro token. A escolha explícita de raciocínio é preservada. Repetir no instalador compilado com a correção. Perfis personalizados, modelos externos e o modo agente não devem herdar esse ajuste.
