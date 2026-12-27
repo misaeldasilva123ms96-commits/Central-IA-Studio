@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from .domain import Profile, Settings, RESTART_FIELDS, bundled_engine, MODE_PRESETS
 from .engine import Engine
+from .providers import InferenceProvider, LocalProvider
 from .desktop_starter import start_default, starter_path, verify_starter, chat_profile
 from .context_memory import prepare_context,valid_checkpoint
 from .gguf import discover
@@ -118,6 +119,7 @@ def create_app(data_dir=None):
     store = Store(directory)
     build=build_info()
     engine = Engine(store)
+    provider: InferenceProvider = LocalProvider(engine)
     media = MediaService(store,engine)
     library_manager = chat_library.ChatLibrary(store.directory)
     mcp = MCPBridge(store)
@@ -320,7 +322,7 @@ def create_app(data_dir=None):
 
     @app.get('/api/engine')
     async def status():
-        return await engine.status()
+        return await provider.status()
 
     @app.post('/api/engine/start')
     async def start(value: StartInput):
@@ -343,7 +345,7 @@ def create_app(data_dir=None):
     async def stop():
         media.resume_chat=None
         if engine.generation_lock.locked():
-            await engine.abort()
+            await provider.abort()
         async with engine.lifecycle_lock:
             await asyncio.to_thread(engine.stop)
         await engine.close_http_pool()
@@ -353,7 +355,7 @@ def create_app(data_dir=None):
 
     @app.post('/api/abort')
     async def abort():
-        result = await engine.abort()
+        result = await provider.abort()
         logger.info('Interrupção solicitada')
         return result
 
@@ -597,13 +599,13 @@ def create_app(data_dir=None):
             trusted_urls = conversation_urls(history, current_text) if value.internet else set()
             tool_options=options | {'attachment_ids':document_ids,'trusted_urls':trusted_urls,
                                     'typed_query':user_query(current_text),'mcp':mcp,'eligible_skills':[s['id'] for s in eligible_skills],'loaded_skills':list(value.skills)}
-            native_tools=(await engine.status()).get('tools') is True if tool_defs else False
+            native_tools=(await provider.status()).get('tools') is True if tool_defs else False
             messages=configure_messages(messages,tool_defs,native_tools,value.agent_mode if value.kind=='agent' else 'conversa')
             engine.request_key,engine.cancelled=uuid.uuid4().hex,False
             engine.abort_event.clear()
             context_jobs[value.conversation]={'stage':'checking'}
             try:
-                messages,payload,limits=await prepare_context(engine,store,value.conversation,history,messages,value.profile,tool_defs if native_tools else None,context_jobs[value.conversation])
+                messages,payload,limits=await prepare_context(provider,store,value.conversation,history,messages,value.profile,tool_defs if native_tools else None,context_jobs[value.conversation])
             except TimeoutError as error:raise ValueError('A compactação excedeu cinco minutos. O histórico original foi preservado.') from error
             finally:context_jobs.pop(value.conversation,None)
             with store.db() as db:
@@ -641,7 +643,7 @@ def create_app(data_dir=None):
             error = None
             try:
                 yield sse('limits',limits)
-                async for event,chunk in run_turn(engine,store,approvals,value.conversation,messages,value.profile,payload,tool_defs,native_tools,tool_options):
+                async for event,chunk in run_turn(provider,store,approvals,value.conversation,messages,value.profile,payload,tool_defs,native_tools,tool_options):
                     if event=='activity':
                         if chunk['id'] not in activities:timeline.append({'type':'activity','id':chunk['id']})
                         activities[chunk['id']]=chunk
@@ -651,7 +653,7 @@ def create_app(data_dir=None):
                         yield sse('limits',chunk)
                         continue
                     if await request.is_disconnected():
-                        await engine.abort()
+                        await provider.abort()
                         finish = 'interrompida'
                         break
                     if chunk.get('error'):
@@ -680,7 +682,7 @@ def create_app(data_dir=None):
             except asyncio.CancelledError:
                 finish = 'cliente_desconectado'
                 try:
-                    await asyncio.shield(engine.abort())
+                    await asyncio.shield(provider.abort())
                 except Exception:
                     logger.warning('Falha ao interromper após desconexão')
                 raise
@@ -723,7 +725,7 @@ def create_app(data_dir=None):
         return {'ram_total':mem.total,'ram_available':mem.available,'ram_used':mem.used,
                 'cpu_percent':psutil.cpu_percent(),'engine_ram':process_memory(engine),
                 'swap_used':swap.used,'paging_in_bytes':getattr(swap,'sin',None),
-                'paging_out_bytes':getattr(swap,'sout',None),'engine':await engine.status(),
+                'paging_out_bytes':getattr(swap,'sout',None),'engine':await provider.status(),
                 'generating':engine.generation_lock.locked()}
 
     @app.get('/api/benchmarks')
@@ -762,7 +764,7 @@ def create_app(data_dir=None):
     async def shutdown():
         callback=getattr(app.state,'request_shutdown',None)
         if not callback:raise HTTPException(409,'Encerramento disponível quando o app é iniciado pelo executável ou run.py.')
-        if engine.generation_lock.locked():await engine.abort()
+        if engine.generation_lock.locked():await provider.abort()
         callback()
         return {'closing':True}
 
@@ -790,7 +792,7 @@ def create_app(data_dir=None):
             return Response(buffer.getvalue(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename=central-ia-studio-source.zip'})
         return FileResponse(path,filename=path.name)
 
-    mount_media(app,media,store,engine)
+    mount_media(app,media,store,engine,provider)
     dist = ROOT/'frontend'/'dist'
     if dist.is_dir():
         app.mount('/',StaticFiles(directory=dist,html=True),name='frontend')
