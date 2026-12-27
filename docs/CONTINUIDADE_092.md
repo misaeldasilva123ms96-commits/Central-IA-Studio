@@ -118,3 +118,11 @@ A PR 15 foi integrada em e89353906e13d7700b08eb45dca80afaecf5e17d. [Build Window
 - Setup definitivo sem Authenticode, SHA-256 `b006f42cdc4049524f3c178aceeeb93998da56b743bf987ae5830d7ecab5cb62`. Defender sem alertas. Gerados nove pacotes com os arquivos extraídos do Setup da main, conferidos após descompactação. As assinaturas Ed25519 dos manifestos estáveis e os hashes dos 19 arquivos publicados foram validados.
 - Ensaio final isolado no Dell com recuperação após adulteração e interrupção, ativação íntegra e três vínculos de anexos preservados. O serviço e os processos filhos, sem WebView2, usaram 91 MiB em repouso, 901 MiB com modelo e 954 MiB no pico de uma pergunta curta. Primeiro texto em 2,76 segundos. Nenhum processo órfão.
 - Catálogo público v1 verificado pela aplicação e reaberto offline. O teste de oferta simulada cobriu 0.8.4, 0.9.0 e 0.9.1 com os novos manifestos. O GitHub pode limitar as consultas anônimas. Nesse caso a consulta automática é adiada por uma hora.
+
+## Atualização pública no Dell
+
+Em 26/12/2026, a primeira consulta anônima atingiu a cota do GitHub (HTTP 403). A 0.9.1 permaneceu aberta e agendou nova consulta. Depois da renovação da cota, outro perfil isolado detectou a 0.9.2 automaticamente, sem login. O botão circular abriu as notas. Foi possível adiar, reabrir e confirmar a instalação. O Studio verificou a assinatura, exibiu o progresso, reiniciou e deixou de mostrar o botão.
+
+A atualização exigiu cinco dos nove pacotes (633.485.562 bytes). A instalação original permaneceu disponível. O banco ativo e o backup preservaram duas conversas, quatro mensagens, dois anexos e três vínculos. A amostra não tinha plugins, servidores MCP nem itens de galeria. O instalador baixado publicamente coincidiu com o SHA-256 da compilação final.
+
+A consulta ao canal estável usando as árvores locais de 0.8.1 a 0.8.4 e 0.9.0 autenticou a oferta de 663.510.238 bytes para cada origem. Nessas versões, o teste cobriu a oferta e a estimativa dos componentes. A instalação pública completa foi testada a partir da 0.9.1. A 0.9.2 não recebeu oferta para a própria versão.

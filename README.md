@@ -44,13 +44,13 @@ Get-FileHash .\CentralIAStudio-Setup-0.9.2-x64.exe -Algorithm SHA256
 ```
 
 
-4. Se o hash conferir e o Windows permitir, execute o Setup. Abra o aplicativo e aguarde a conexão com o modelo local. [Manual completo](docs/MANUAL_090.md).
+4. Se o hash conferir e o Windows permitir, execute o Setup. Abra o aplicativo e aguarde a conexão com o modelo local. [Manual completo](docs/MANUAL_092.md).
 
 ## Atualização
 
 A 0.9.1 recebe a 0.9.2 pelo canal **Estável**. O canal **Experimental** também inclui pré-lançamentos. Quem já usa a 0.9.2 não precisa reinstalar. O botão circular abre as novidades e o tamanho da transferência. Selecione **Atualizar agora** e aguarde a verificação, o backup e a reinicialização. Não é necessário login no GitHub. Se a rede limitar consultas, tente mais tarde.
 
-No teste isolado da 0.8.3 para a 0.8.4, o Studio baixou quatro dos 13 componentes, 191,2 MiB. A economia varia conforme a versão de origem. [Procedimento de recuperação](docs/MANUAL_090.md#recuperação-controlada).
+Na [atualização pública da 0.9.1 para a 0.9.2](docs/CONTINUIDADE_092.md#atualização-pública-no-dell), o Studio baixou cinco dos nove componentes (633.485.562 bytes) e reutilizou quatro. A economia varia conforme a versão de origem. [Procedimento de recuperação](docs/MANUAL_092.md#recuperação-controlada).
 
 ## Requisitos e desempenho
 

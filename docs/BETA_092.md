@@ -13,7 +13,7 @@ Beta pública no canal estável para Windows x64. A indicação de canal define 
 
 Use o arquivo CentralIAStudio-Setup-0.9.2-x64.exe em uma instalação nova. Compare o SHA-256 com SHA256SUMS.txt. O instalador não tem assinatura Authenticode. Mantenha as proteções do Windows ativas e interrompa a instalação se houver bloqueio.
 
-Quem usa a edição Desktop 0.9.1 pode aguardar a consulta automática ou verificar atualizações no canal Estável. Clique no botão circular, confira as novidades e escolha Atualizar agora. O aplicativo verifica a assinatura, reaproveita componentes compatíveis e cria um backup antes da ativação. Se uma versão mais antiga não oferecer a atualização, preserve sua pasta de dados e consulte o [manual](MANUAL_090.md) antes de instalar. Não sobrescreva o perfil de origem.
+Quem usa a edição Desktop 0.9.1 pode aguardar a consulta automática ou verificar atualizações no canal Estável. Clique no botão circular, confira as novidades e escolha Atualizar agora. O aplicativo verifica a assinatura, reaproveita componentes compatíveis e cria um backup antes da ativação. Se uma versão mais antiga não oferecer a atualização, preserve sua pasta de dados e consulte o [manual](MANUAL_092.md) antes de instalar. Não sobrescreva o perfil de origem.
 
 ## Limitações
 
