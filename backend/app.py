@@ -29,7 +29,7 @@ from .storage import Store
 from .runtime import resource_root,build_info,canonical_executable,DATA_SCHEMA
 from .data_paths import resolve_data
 from .folders import browse_folders
-from . import chat_library
+from . import api_config, chat_library
 from .generation_stats import DEFAULT_SYSTEM_PROMPT,backend_timings,estimate_seconds
 from .attachments import MAX_FILE,extract,public_attachment,model_message
 from .agent_tools import ApprovalBroker,definitions,conversation_urls,user_query
@@ -163,6 +163,7 @@ def create_app(data_dir=None):
     app.state.store, app.state.engine, app.state.approvals, app.state.mcp = store, engine, approvals, mcp
     app.state.media = media
     app.state.chat_library = library_manager
+    api_config.mount(app)
     chat_library.mount(app, library_manager, lambda: Settings(**store.get('settings',{})).folders, media)
 
     @app.middleware('http')

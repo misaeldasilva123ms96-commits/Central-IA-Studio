@@ -1,0 +1,179 @@
+"""Single, owner-confirmed compatibility probe. No chat history or executable tools."""
+import asyncio
+import ipaddress
+import json
+import re
+import socket
+import ssl
+from urllib.parse import urlsplit
+
+import h11
+
+from .web import public_address
+
+
+class Blocked(ValueError):
+    pass
+
+
+def public_ip(value):
+    ip = ipaddress.ip_address(value)
+    if not public_address(str(ip)) or str(ip) == "168.63.129.16":
+        raise Blocked
+    if ip.version == 6 and (ip.ipv4_mapped or ip.sixtofour or ip.teredo
+                            or ip not in ipaddress.ip_network("2000::/3")):
+        raise Blocked
+    return ip
+
+
+def normalize(url):
+    if (not isinstance(url, str) or len(url) > 512 or not url.isascii()
+            or not re.fullmatch(r"https://[a-zA-Z0-9.\[\]:-]+(?:/[a-zA-Z0-9._~-]+)*/?", url)):
+        raise Blocked
+    u = urlsplit(url)
+    host = u.hostname
+    if not host or u.netloc.endswith(":") or u.port == 0 or any(
+            p in (".", "..") for p in u.path.split("/")):
+        raise Blocked
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        if (not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]", host)
+                or host.endswith((".local", ".internal", ".localhost", ".lan", ".home.arpa"))):
+            raise Blocked from None
+    else:
+        public_ip(host)
+    authority = f"[{host}]" if ":" in host else host
+    if u.netloc.lower() != authority + (f":{u.port}" if u.port else ""):
+        raise Blocked
+    if u.port and u.port != 443:
+        authority += f":{u.port}"
+    return "https://" + authority + u.path.rstrip("/")
+
+
+async def connect(host, port):
+    loop = asyncio.get_running_loop()
+    answers = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not answers:
+        raise ConnectionError
+    addresses = [public_ip(row[4][0]) for row in answers]
+    ip = addresses[0]
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_default_certs()
+    sock = socket.socket(socket.AF_INET6 if ip.version == 6 else socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.setblocking(False)
+        await loop.sock_connect(sock, (str(ip), port))
+        if public_ip(sock.getpeername()[0]) != ip:
+            raise Blocked
+        return await asyncio.open_connection(sock=sock, ssl=context, server_hostname=host)
+    except BaseException:
+        sock.close()
+        raise
+
+
+async def exchange(base, key, payload):
+    url = urlsplit(normalize(base))
+    reader, writer = await connect(url.hostname, url.port or 443)
+    try:
+        body = json.dumps(payload).encode()
+        conn = h11.Connection(h11.CLIENT)
+        headers = [(b"Host", url.netloc.encode()), (b"Content-Type", b"application/json"),
+                   (b"Authorization", b"Bearer " + key.encode("ascii")),
+                   (b"Content-Length", str(len(body)).encode()), (b"Connection", b"close")]
+        request = h11.Request(method=b"POST", target=(url.path+"/chat/completions").encode(),
+                              headers=headers)
+        for event in (request, h11.Data(data=body), h11.EndOfMessage()):
+            writer.write(conn.send(event))
+        await writer.drain()
+        status, raw, received = None, bytearray(), 0
+        while True:
+            event = conn.next_event()
+            if event is h11.NEED_DATA:
+                chunk = await reader.read(16384)
+                received += len(chunk)
+                if received > 131072:
+                    raise ValueError
+                conn.receive_data(chunk)
+            elif isinstance(event, h11.Response):
+                status = event.status_code
+                if 300 <= status < 400:
+                    return status, b""
+            elif isinstance(event, h11.Data):
+                raw.extend(event.data)
+            elif isinstance(event, h11.EndOfMessage):
+                return status, bytes(raw)
+            elif not isinstance(event, h11.InformationalResponse):
+                raise ValueError
+    finally:
+        writer.close()
+
+
+def classify(status, raw, tools, model=None):
+    if 300 <= status < 400:
+        return "redirect"
+    if status in (401, 403):
+        return "auth" if status == 401 else "permission"
+    if status >= 500:
+        return "temporary"
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    error = body.get("error")
+    error = error if isinstance(error, dict) else {}
+    code = error.get("code") or error.get("type")
+    if status in (400, 402, 429) and code in ("insufficient_quota", "insufficient_balance"):
+        return "quota"
+    if status == 429:
+        return "rate"
+    if status in (400, 404) and code == "model_not_found":
+        return "model"
+    if tools and status in (400, 422) and (code == "tools_not_supported" or (
+            code == "unsupported_parameter" and error.get("param") == "tools")):
+        return "unsupported"
+    if status != 200 or "error" in body:
+        return "incompatible"
+    if model and "model" in body and body["model"] != model:
+        return "incompatible"
+    try:
+        msg = body["choices"][0]["message"]
+        if msg["role"] != "assistant":
+            return "incompatible"
+        calls = msg.get("tool_calls")
+        if tools and isinstance(calls, list) and len(calls) == 1:
+            fn = calls[0]["function"]
+            if (calls[0]["type"] == "function" and fn["name"] == "studio_ping"
+                    and json.loads(fn["arguments"]) == {}):
+                return "supported"
+        if isinstance(msg.get("content"), str) and msg["content"].strip():
+            return "inconclusive" if tools else "plain"
+    except (TypeError, KeyError, IndexError, ValueError, RecursionError):
+        pass
+    return "incompatible"
+
+
+async def probe(settings, key, tools):
+    prompt = "Call studio_ping with no arguments." if tools else "Reply only OK."
+    payload = dict(model=settings["model"], messages=[dict(role="user", content=prompt)],
+                   max_tokens=min(settings["max_output"], 32), stream=False)
+    if tools:
+        payload["tools"] = [dict(type="function", function=dict(
+            name="studio_ping", parameters={"type": "object", "properties": {}}))]
+    try:
+        async with asyncio.timeout(20):
+            status, raw = await exchange(settings["base_url"], key, payload)
+        code = classify(status, raw, tools, settings["model"])
+    except Blocked:
+        code = "blocked"
+    except ssl.SSLError:
+        code = "tls"
+    except TimeoutError:
+        code = "timeout"
+    except OSError:
+        code = "connection"
+    except Exception:
+        code = "incompatible"
+    return {"code": code}
