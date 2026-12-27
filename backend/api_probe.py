@@ -57,9 +57,23 @@ async def connect(host, port):
     if not answers:
         raise ConnectionError
     addresses = [public_ip(row[4][0]) for row in answers]
-    ip = addresses[0]
+    addresses = list(dict.fromkeys(addresses))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_default_certs()
+    deadline = loop.time() + 18
+    for index, ip in enumerate(addresses):
+        remaining = len(addresses) - index
+        try:
+            async with asyncio.timeout((deadline - loop.time()) / remaining):
+                return await connect_ip(loop, host, port, ip, context)
+        except ssl.SSLError:
+            raise
+        except OSError:
+            if remaining == 1:
+                raise
+
+
+async def connect_ip(loop, host, port, ip, context):
     sock = socket.socket(socket.AF_INET6 if ip.version == 6 else socket.AF_INET, socket.SOCK_STREAM)
     try:
         sock.setblocking(False)
@@ -114,6 +128,8 @@ def classify(status, raw, tools, model=None):
         return "redirect"
     if status in (401, 403):
         return "auth" if status == 401 else "permission"
+    if status == 402:
+        return "balance"
     if status >= 500:
         return "temporary"
     try:
@@ -125,21 +141,33 @@ def classify(status, raw, tools, model=None):
     error = body.get("error")
     error = error if isinstance(error, dict) else {}
     code = error.get("code") or error.get("type")
-    if status in (400, 402, 429) and code in ("insufficient_quota", "insufficient_balance"):
+    if status in (400, 429) and code in ("insufficient_quota", "insufficient_balance"):
         return "quota"
     if status == 429:
         return "rate"
     if status in (400, 404) and code == "model_not_found":
         return "model"
+    if status in (400, 422):
+        message = error.get("message")
+        message = message.lower() if isinstance(message, str) else ""
+        if ((error.get("param") == "max_tokens" and code in (
+                "unsupported_parameter", "unknown_parameter", "unrecognized_parameter"))
+                or ("max_tokens" in message and any(term in message for term in (
+                    "not supported", "unsupported parameter", "unknown parameter",
+                    "unrecognized request argument", "use max_completion_tokens")))):
+            return "limit_rejected"
     if tools and status in (400, 422) and (code == "tools_not_supported" or (
             code == "unsupported_parameter" and error.get("param") == "tools")):
         return "unsupported"
     if status != 200 or "error" in body:
         return "incompatible"
-    if model and "model" in body and body["model"] != model:
-        return "incompatible"
     try:
-        msg = body["choices"][0]["message"]
+        choice = body["choices"][0]
+        if isinstance(choice, dict) and choice.get("finish_reason") == "length":
+            return "truncated"
+        if model and "model" in body and body["model"] != model:
+            return "incompatible"
+        msg = choice["message"]
         if msg["role"] != "assistant":
             return "incompatible"
         calls = msg.get("tool_calls")
@@ -158,7 +186,9 @@ def classify(status, raw, tools, model=None):
 async def probe(settings, key, tools):
     prompt = "Call studio_ping with no arguments." if tools else "Reply only OK."
     payload = dict(model=settings["model"], messages=[dict(role="user", content=prompt)],
-                   max_tokens=min(settings["max_output"], 32), stream=False)
+                   stream=False)
+    parameter = settings.get("parameter", "max_tokens")
+    payload[parameter] = min(settings["max_output"], 128)
     if tools:
         payload["tools"] = [dict(type="function", function=dict(
             name="studio_ping", parameters={"type": "object", "properties": {}}))]
@@ -166,6 +196,8 @@ async def probe(settings, key, tools):
         async with asyncio.timeout(20):
             status, raw = await exchange(settings["base_url"], key, payload)
         code = classify(status, raw, tools, settings["model"])
+        if code == "limit_rejected" and parameter != "max_tokens":
+            code = "incompatible"
     except Blocked:
         code = "blocked"
     except ssl.SSLError:

@@ -4,6 +4,9 @@ import Dialog from './Dialog';
 
 const initial = {base_url:'', model:'', max_output:512, context:4096};
 const results = {
+  truncated:'Teste inconclusivo. A resposta foi cortada pelo limite de tokens.',
+  balance:'Saldo insuficiente no provedor (HTTP 402).',
+  limit_rejected:'O provedor recusou max_tokens. Você pode tentar max_completion_tokens com nova confirmação.',
   supported:'O modelo retornou a chamada de teste.',
   plain:'O provedor respondeu ao teste simples. Ferramentas não verificadas.',
   inconclusive:'O modelo respondeu, mas o suporte a ferramentas ficou inconclusivo.',
@@ -26,6 +29,8 @@ export default function ApiSettings() {
   const [open,setOpen] = useState(false);
   const [saved,setSaved] = useState(null);
   const [form,setForm] = useState(initial);
+  const [alternative,setAlternative] = useState(false);
+  const parameter = alternative ? 'max_completion_tokens' : saved?.parameter;
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const [dialog,setDialog] = useState('');
@@ -36,6 +41,7 @@ export default function ApiSettings() {
   const edit = (name,value) => {
     setForm(old=>({...old,[name]:value}));
     setMessage('');
+    setAlternative(false);
     if(name==='base_url') {
       key.current.value='';
       setHasKey(false);
@@ -55,12 +61,15 @@ export default function ApiSettings() {
         setHasKey(false);
       }
       if(action==='remove') data={revision:saved.revision};
-      if(action==='test') data={revision:saved.revision,confirmed:true,tools};
+      if(action==='test') data={revision:saved.revision,confirmed:true,tools,parameter};
       const res=await api('/provider/'+action,data);
       if(action==='test') {
+        setAlternative(res.code==='limit_rejected');
+        if(res.parameter) setSaved({...saved,parameter:res.parameter});
         setMessage(results[res.code] || results.incompatible);
         return;
       }
+      setAlternative(false);
       setSaved(res.configured ? res : null);
       setForm(res.configured ? {
         base_url:res.base_url, model:res.model, max_output:res.max_output, context:res.context
@@ -108,14 +117,14 @@ export default function ApiSettings() {
       <p>Use os limites documentados pelo provedor. Ao editar o endereço, digite a chave novamente.</p>
       <button disabled={busy || !form.base_url || !form.model || (!hasKey && saved?.base_url!==form.base_url)}
         onClick={()=>run('save')}>Salvar no cofre</button>
-      <button disabled={busy || dirty} onClick={()=>{setTools(true);setDialog('test');}}>Testar conexão da API</button>
+      <button disabled={busy || dirty} onClick={()=>{if(!alternative) setTools(true);setDialog('test');}}>{alternative?'Tentar max_completion_tokens':'Testar conexão da API'}</button>
       <button disabled={busy || !saved} onClick={()=>setDialog('remove')}>Remover credencial</button>
       <p role="status">{busy?'Aguarde…':message}</p>
     </>}
     {dialog==='test' && <Dialog title="Confirmar teste da API" onClose={()=>setDialog('')}>
       <p>Destino: <bdi>{saved.base_url}/chat/completions</bdi></p>
       <p>Modelo: <bdi>{saved.model}</bdi></p>
-      <p>O provedor receberá a chave para autenticação, o modelo e uma mensagem fixa. O teste pode gerar cobrança, mesmo se for interrompido. Limite solicitado de {Math.min(32,saved.max_output)} tokens de resposta.</p>
+      <p>O provedor receberá a chave para autenticação, o modelo e uma mensagem fixa. O teste pode gerar cobrança, mesmo se for interrompido. Limite solicitado de {Math.min(128,saved.max_output)} tokens de resposta com <code>{parameter}</code>.</p>
       <p>O uso de uma API pode enviar mensagens, anexos e conteúdo autorizado para fora do computador. Este teste não envia conversas ou arquivos e não autoriza outras operações.</p>
       <label><input type="checkbox" checked={tools} onChange={e=>setTools(e.target.checked)}/> Verificar ferramentas com uma função fictícia, sem executá-la</label>
       <div className="dialog-actions"><button onClick={()=>setDialog('')}>Cancelar</button>

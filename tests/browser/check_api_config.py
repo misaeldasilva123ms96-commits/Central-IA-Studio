@@ -53,10 +53,21 @@ def run(directory):
                 expect(consent).to_contain_text("cobrança")
                 consent.get_by_role("button", name="Cancelar").click()
                 probe.assert_not_awaited()
+                probe.side_effect = [{"code": "limit_rejected"}, {
+                    "code": "supported", "parameter": "max_completion_tokens"}]
                 test.click()
-                consent.get_by_role("button", name="Confirmar teste", exact=True).click()
-                expect(page.get_by_text("O modelo retornou a chamada de teste.")).to_be_visible()
+                confirm = consent.get_by_role("button", name="Confirmar teste", exact=True)
+                confirm.click()
+                retry = page.get_by_role("button", name="Tentar max_completion_tokens")
+                retry.click()
+                expect(consent).to_contain_text("max_completion_tokens")
+                consent.get_by_role("button", name="Cancelar").click()
                 probe.assert_awaited_once()
+                retry.click()
+                confirm.click()
+                expect(page.get_by_text("O modelo retornou a chamada de teste.")).to_be_visible()
+                assert probe.await_count == 2
+                assert probe.await_args.args[0]["parameter"] == "max_completion_tokens"
                 page.get_by_label("Endereço base HTTPS").fill("https://second.example/v1")
                 expect(test).to_be_disabled()
                 page.get_by_role("button", name="Remover credencial").click()

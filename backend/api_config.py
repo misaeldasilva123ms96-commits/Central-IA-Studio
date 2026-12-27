@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from .api_probe import normalize, probe
 from .api_vault import WindowsVault
 
+_PARAMETERS = ("max_tokens", "max_completion_tokens")
 _FIELDS = {"base_url", "model", "max_output", "context", "key"}
 
 
@@ -30,7 +31,11 @@ def validate(data, previous=None):
     for secret in (key, previous and previous["key"]):
         if secret and (secret in model or secret.lower() in base.lower()):
             raise ValueError
-    return dict(base_url=base, model=model, max_output=output, context=context, key=key)
+    parameter = "max_tokens"
+    if previous and (base, model) == (previous["base_url"], previous["model"]):
+        parameter = previous["parameter"]
+    return dict(base_url=base, model=model, max_output=output, context=context, key=key,
+                parameter=parameter)
 
 
 def read(vault):
@@ -41,13 +46,16 @@ def read(vault):
     revision = record.pop("revision")
     if not re.fullmatch("[0-9a-f]{32}", revision):
         raise ValueError
-    return validate(record) | {"revision": revision}
+    parameter = record.pop("parameter", "max_tokens")
+    if parameter not in _PARAMETERS:
+        raise ValueError
+    return validate(record) | {"revision": revision, "parameter": parameter}
 
 
 def public(record):
     if not record:
         return {"configured": False}
-    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision")} | {
+    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision", "parameter")} | {
         "configured": True}
 
 
@@ -105,7 +113,17 @@ def mount(app):
                     return public(None)
             except Exception:
                 return error(503, "Gerenciador de Credenciais do Windows indisponível.")
-            if (set(data) != {"revision", "confirmed", "tools"}
+            parameter = data.pop("parameter", record["parameter"])
+            if (parameter not in _PARAMETERS or set(data) != {"revision", "confirmed", "tools"}
                     or data["confirmed"] is not True or type(data["tools"]) is not bool):
                 return error(400, "Confirme o teste e o possível custo.")
-            return await probe(public(record), record["key"], data["tools"])
+            result = await probe(public(record) | {"parameter": parameter}, record["key"], data["tools"])
+            if parameter != record["parameter"] and result["code"] in ("plain", "supported", "inconclusive"):
+                try:
+                    if read(vault) != record:
+                        return error(409, "Configuração alterada durante o teste. Reabra o painel.")
+                    vault.write(json.dumps(record | {"parameter": parameter}).encode())
+                except Exception:
+                    return error(503, "Teste realizado. Não foi possível salvar o parâmetro no cofre.")
+                result["parameter"] = parameter
+            return result

@@ -229,7 +229,7 @@ def test_http_wire_is_fixed_and_never_follows_location(monkeypatch, status):
         header, body = writer.sent.split(b"\r\n\r\n")
         assert header.startswith(b"POST /v1/chat/completions HTTP/1.1")
         assert header.count(MARK.encode()) == 1
-        assert json.loads(body) == {"model":"org/test","max_tokens":32,"stream":False,
+        assert json.loads(body) == {"model":"org/test","max_tokens":128,"stream":False,
                                    "messages":[{"role":"user","content":"Reply only OK."}]}
         assert result == {"code":"plain" if status == 200 else "redirect"}
     asyncio.run(run())
@@ -286,3 +286,69 @@ def test_other_model_does_not_confirm_configured_model(monkeypatch):
         {"message": {"role": "assistant", "content": "OK"}}]}).encode()
     monkeypatch.setattr(probe, "exchange", AsyncMock(return_value=(200, raw)))
     assert asyncio.run(probe.probe(OPTIONS, MARK, False)) == {"code": "incompatible"}
+
+
+@pytest.mark.parametrize("tools", [False, True])
+def test_truncated_answer(tools):
+    assert probe.classify(200, b'{"choices":[{"finish_reason":"length"}]}', tools) == "truncated"
+
+
+def test_payment_and_parameter_errors():
+    assert probe.classify(402, b"not json", False) == "balance"
+    assert probe.classify(400, b'{"error":{"message":"max_tokens is not supported"}}', False) == "limit_rejected"
+    assert probe.classify(400, b'{"error":{"message":"max_tokens too large"}}', False) == "incompatible"
+
+
+def test_confirm_and_remember_parameter(client, vault, monkeypatch):
+    rev = save(client).json()["revision"]
+    rejection = b'{"error":{"code":"unsupported_parameter","param":"max_tokens"}}'
+    ok = b'{"choices":[{"message":{"role":"assistant","content":"OK"}}]}'
+    send = AsyncMock(side_effect=[(400, rejection), (200, ok), (200, ok)])
+    monkeypatch.setattr(probe, "exchange", send)
+    consent = dict(confirmed=True, revision=rev, tools=False)
+    assert client.post(ROOT+"test", json=consent).json()["code"] == "limit_rejected"
+    alternate = dict(consent, parameter="max_completion_tokens")
+    for invalid in (dict(alternate, confirmed=False), dict(consent, parameter="messages")):
+        assert client.post(ROOT+"test", json=invalid).status_code == 400
+    send.assert_awaited_once()
+    assert client.post(ROOT+"test", json=alternate).json()["code"] == "plain"
+    assert client.post(ROOT+"status", json={}).json()["parameter"] == "max_completion_tokens"
+    assert client.post(ROOT+"test", json=consent).json()["code"] == "plain"
+    for call in send.await_args_list[1:]:
+        assert call.args[2]["max_completion_tokens"] == 128 and "max_tokens" not in call.args[2]
+    assert save(client, key="", max_output=64).json()["parameter"] == "max_completion_tokens"
+    assert save(client, key="", model="other").json()["parameter"] == "max_tokens"
+
+
+def test_next_ip_only_before_send(monkeypatch):
+    async def run():
+        loop = asyncio.get_running_loop()
+        ips = ["8.8.8.8", "1.1.1.1", "9.9.9.9"]
+        answers = [(socket.AF_INET, 1, 6, "", (ip, 443)) for ip in ips]
+        monkeypatch.setattr(loop, "getaddrinfo", AsyncMock(return_value=answers))
+        connect = AsyncMock(side_effect=[ConnectionRefusedError(), None, None])
+        monkeypatch.setattr(loop, "sock_connect", connect)
+        monkeypatch.setattr(socket.socket, "getpeername", lambda self: (ips[1], 443))
+        from unittest.mock import Mock
+        writer = Mock()
+        writer.write.side_effect = ConnectionResetError()
+        tls = AsyncMock(return_value=(None, writer))
+        monkeypatch.setattr(asyncio, "open_connection", tls)
+        assert await probe.probe(OPTIONS, MARK, False) == {"code": "connection"}
+        assert [c.args[1][0] for c in connect.await_args_list] == ips[:2]
+        tls.assert_awaited_once()
+        writer.write.assert_called_once()
+    asyncio.run(run())
+
+
+def test_removed_during_probe_is_not_restored(client, vault, monkeypatch):
+    rev = save(client).json()["revision"]
+
+    async def delayed(*args):
+        vault.delete()
+        return {"code": "plain"}
+
+    monkeypatch.setattr(config, "probe", delayed)
+    response = client.post(ROOT+"test", json=dict(confirmed=True, revision=rev, tools=False,
+                                                  parameter="max_completion_tokens"))
+    assert response.status_code == 409 and vault.data is None
