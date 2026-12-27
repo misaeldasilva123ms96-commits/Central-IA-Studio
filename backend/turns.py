@@ -2,6 +2,7 @@
 import asyncio
 import json
 import uuid
+from .providers import InferenceProvider
 from .agent_tools import definitions,prepare_action,public_action,execute_action,search_urls
 from .web import RedirectRequired
 
@@ -19,7 +20,7 @@ def configure_messages(messages,tools,native,mode):
     return messages
 
 
-async def run_turn(engine,store,broker,cid,messages,profile,payload,tools,native,options):
+async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,payload,tools,native,options):
     if not tools:
         async for chunk in engine.stream(payload):yield 'chunk',chunk
         return

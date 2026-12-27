@@ -6,6 +6,7 @@ from fastapi import APIRouter,HTTPException,Query
 from fastapi.responses import FileResponse,Response
 from pydantic import BaseModel,ConfigDict,Field
 from starlette.background import BackgroundTask
+from .providers import InferenceProvider
 from .media_config import MediaConfig
 from .media_domain import MediaParameters
 from .media_service import MediaService
@@ -45,7 +46,7 @@ class EnhanceInput(Strict):
     prompt:str=Field(min_length=1,max_length=16000)
     operation:Literal['expand','translate','camera','negative']='expand'
 
-def mount_media(app,media,store,engine):
+def mount_media(app,media,store,engine,provider: InferenceProvider):
     router=APIRouter(prefix='/api/media')
     def asset(aid):
         try:return media.db.asset(aid)
@@ -156,9 +157,9 @@ def mount_media(app,media,store,engine):
             'negative':'Sugira um prompt negativo curto para evitar artefatos visuais. Responda apenas com o prompt negativo.'}
         async with engine.generation_lock:
             engine.abort_event.clear();engine.cancelled=False
-            payload,stats=await engine.prepare([dict(role='system',content=instructions[value.operation]),dict(role='user',content=value.prompt)],Profile(max_output=512,temperature=.5))
+            payload,stats=await provider.prepare([dict(role='system',content=instructions[value.operation]),dict(role='user',content=value.prompt)],Profile(max_output=512,temperature=.5))
             text=[]
-            async for event in engine.stream(payload):
+            async for event in provider.stream(payload):
                 for choice in event.get('choices',[]):
                     content=(choice.get('delta') or {}).get('content')
                     if isinstance(content,str):text.append(content)
