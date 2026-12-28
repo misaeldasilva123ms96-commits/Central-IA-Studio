@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import api_config, api_probe, api_tasks
+from .api_secrets import check, safe_prefix
 
 
 class Preview(BaseModel):
@@ -191,8 +192,10 @@ def prepare(store, value, record, mcp=None):
         payload["stream_options"] = {"include_usage": True}
     task = api_tasks.configure(store, value, history, payload, mcp, record)
     chars = len(json.dumps(payload, ensure_ascii=False))
-    if any(record["key"] in m["content"] for m in messages):
-        raise ValueError("Remova a credencial do texto antes de enviar.")
+    try:
+        check(payload, record["key"])
+    except ValueError:
+        raise ValueError("Remova a credencial do texto antes de enviar.") from None
     used = store.get("api-used:"+cid, 0)
     factor = store.get("api-factor:"+value.revision, 1.25)
     estimate = math.ceil(chars / 3 * factor) + output
@@ -208,20 +211,6 @@ def prepare(store, value, record, mcp=None):
 
 def event(name, data):
     return "event: "+name+"\ndata: "+json.dumps(data, ensure_ascii=False)+"\n\n"
-
-
-def safe_prefix(text, secret):
-    # Hold possible secret/header prefixes across SSE boundaries.
-    hold = 0
-    for pattern in (secret.lower(), "authorization:"):
-        lower = text.lower()
-        if pattern in lower:
-            raise ValueError
-        for length in range(min(len(lower), len(pattern)-1), hold, -1):
-            if lower.endswith(pattern[:length]):
-                hold = length
-                break
-    return text[:len(text)-hold], text[len(text)-hold:]
 
 
 async def generate(provider, record, payload, stats):

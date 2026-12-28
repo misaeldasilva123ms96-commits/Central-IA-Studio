@@ -147,10 +147,10 @@ def run(directory):
 
                 async def agent_wire(base, key, payload, **kwargs):
                     sent.append(json.dumps(payload))
-                    if len(sent) == 1:
+                    if len(sent) in (1, 3):
                         delta = {"tool_calls":[{"id":"read1", "index":0, "function":{
                             "name":"read_file","arguments":json.dumps({"path":".env"})}}]}
-                        finish = "tool_calls"
+                        finish = "stop"
                     else:
                         delta, finish = {"content":"Finalizado"}, "stop"
                     data = {"choices":[{"delta":delta, "finish_reason":finish}]}
@@ -167,6 +167,18 @@ def run(directory):
                     approval.get_by_role("button", name="Negar").click()
                     expect(agent.get_by_text("Finalizado", exact=True)).to_be_visible()
                     assert len(sent) == 2 and "private-fixture" not in str(sent)
+                    agent.locator(".access-trigger").click()
+                    page.get_by_role("menuitemradio", name="Acesso completo").click()
+                    page.get_by_role("button", name="Ativar acesso completo", exact=True).click()
+                    agent.get_by_role("textbox", name="Mensagem", exact=True).fill("Teste full")
+                    agent.get_by_role("button", name="Enviar", exact=True).click()
+                    expect(prompt).to_contain_text("inclusive sensíveis")
+                    expect(prompt).to_contain_text("sem nova pergunta")
+                    assert len(sent) == 2
+                    confirm_send.click()
+                    expect(agent.get_by_text("Finalizado", exact=True)).to_have_count(2)
+                    expect(approval).to_have_count(0)
+                    assert len(sent) == 4 and "private-fixture" in sent[-1]
                 browser.close()
         finally:
             server.should_exit = True

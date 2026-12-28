@@ -5,7 +5,10 @@ import re
 from contextlib import aclosing
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 from . import api_config, context_memory, extensions
+from .api_secrets import check
 from .agent_tools import definitions, conversation_urls, user_query
 from .domain import Profile
 from .turns import configure_messages, run_turn
@@ -44,9 +47,11 @@ def configure(store, value, history, payload, mcp, record):
 
 
 def protect_transfer(action, options):
-    # Never weaken a local approval. Commands, scripts and MCP can read arbitrary files.
+    # Leave the local decision intact for full access and installed skill reads.
+    if options["access"] == "full" or action["name"] in ("load_skill", "read_skill_resource"):
+        return
     indirect = action.get("provider") or action["name"] in (
-        "run_command", "run_skill_script", "read_skill_resource", "load_skill")
+        "run_command", "run_skill_script")
     path = Path(action.get("path") or "")
     sensitive_name = any(part.lower().rstrip(" .").startswith(
         ("credential", "secret", ".env", ".netrc", ".npmrc", ".pypirc", "id_ecdsa", "id_dsa"))
@@ -57,6 +62,17 @@ def protect_transfer(action, options):
         warning = ("Atenção: arquivo ou resultado potencialmente sensível. O conteúdo sairá "
                    "do computador e será enviado a " + options["api_host"] + ".")
         action["preview"] = warning + "\n" + (action.get("preview") or "")
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+
+def invalid_constant(_):
+    raise ValueError
 
 
 def checked_calls(fragments, tools, secret):
@@ -80,21 +96,17 @@ def checked_calls(fragments, tools, secret):
         fn = call["function"]
         if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", call["id"]) or fn["name"] not in schemas:
             raise ValueError
-        args = json.loads(fn["arguments"])
+        args = json.loads(fn["arguments"], object_pairs_hook=unique_fields,
+                          parse_constant=invalid_constant)
         schema = schemas[fn["name"]]
-        if not isinstance(args, dict) or not set(schema.get("required", [])) <= args.keys():
+        if not isinstance(args, dict) or not Draft202012Validator(schema).is_valid(args):
             raise ValueError
-        props = schema.get("properties", {})
-        if schema.get("additionalProperties") is False and args.keys() - props.keys():
-            raise ValueError
-        for k, v in args.items():
-            spec = props.get(k, {})
-            typ = {"string":str, "integer":int, "boolean":bool, "object":dict,
-                   "array":list}.get(spec.get("type"))
-            if typ and type(v) is not typ:
+        # Local tools require actual integers, even when JSON Schema accepts 1.0.
+        for field, spec in schema.get("properties", {}).items():
+            if field in args and isinstance(spec, dict) and spec.get("type") == "integer" and type(args[field]) is not int:
                 raise ValueError
-        if secret in str(args) or secret in call["id"]:
-            raise ValueError
+        check(call, secret)
+        check(args, secret)
     if len({c["id"] for c in calls.values()}) != len(calls):
         raise ValueError
     return list(calls.values())
@@ -110,9 +122,7 @@ class TaskProvider:
         self.complete_usage = True
 
     def check_result(self, result):
-        text = json.dumps(result, ensure_ascii=False)
-        if self.record["key"] in text or "authorization:" in text.lower():
-            raise ValueError
+        check(result, self.record["key"])
 
     async def prepare(self, messages, profile, tools=None):
         payload = dict(model=self.record["model"], messages=messages, stream=True)
@@ -171,6 +181,8 @@ class TaskProvider:
         if step.get("model"):
             self.stats["model"] = step["model"]
         finish = step["finish_reason"]
+        if fragments and finish == "stop":
+            finish = "tool_calls"
         if bool(fragments) != (finish == "tool_calls"):
             raise ValueError
         delta = {}

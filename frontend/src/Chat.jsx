@@ -132,7 +132,8 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
    <p>Sairão do computador a mensagem atual, as instruções do sistema e o texto do histórico ({preview.history} mensagens), inclusive conversas locais anteriores. </p>
    {kind==='agent'&&<>
      <p><strong>Esta confirmação vale para a tarefa inteira. Poderá haver várias chamadas cobradas, até {preview.max_calls} no total.</strong></p>
-     <p>O provedor receberá o conteúdo de arquivos lidos, instruções de habilidades e resultados das ferramentas. Arquivos sensíveis exigem aprovação separada. Parar interrompe o ciclo.</p>
+     <p>O provedor receberá o conteúdo de arquivos lidos, instruções de habilidades e resultados das ferramentas. Parar interrompe o ciclo.</p>
+     {access==='full'?<p role="alert"><strong>Acesso completo. Comandos e conteúdo de arquivos, inclusive sensíveis, podem ser enviados ao provedor sem nova pergunta. Em Build, o agente pode executar comandos e alterar arquivos. Conteúdo malicioso pode apagar ou vazar seus dados.</strong></p>:<p>Arquivos sensíveis do projeto exigem aprovação separada. Habilidades e recursos autorizados seguem as permissões locais.</p>}
      <p>{agentMode} · acesso {access} · internet {internet?'ligada':'desligada'} · {workspace||'Sem pasta de projeto'}</p>
    </>}
    {preview.compact&&<p role="alert"><strong>Compactação por API.</strong> O histórico textual será enviado para uma chamada adicional cobrada, incluída no limite de {preview.max_calls}. O resumo será usado apenas nesta tarefa. Os originais ficam locais.</p>}

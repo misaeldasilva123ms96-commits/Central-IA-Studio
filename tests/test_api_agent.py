@@ -22,12 +22,12 @@ def call(name, args):
                            "function":{"name":name,"arguments":json.dumps(args)}}]}
 
 
-def fake(monkeypatch, *deltas):
+def fake(monkeypatch, *deltas, finish="tool_calls"):
     calls = []
     async def wire(base, key, payload, **kwargs):
         calls.append(json.loads(json.dumps(payload)))
         delta = deltas[min(len(calls)-1, len(deltas)-1)]
-        reason = "tool_calls" if "tool_calls" in delta else "stop"
+        reason = finish if "tool_calls" in delta else "stop"
         data = {"choices":[{"delta":delta,"finish_reason":reason}]}
         yield 200, b"data: "+json.dumps(data).encode()+b"\n\n"
     monkeypatch.setattr(api_probe, "wire", wire)
@@ -61,7 +61,7 @@ def test_loop_bound(client, task, monkeypatch, tmp_path):
     assert not client.app.state.engine.generation_lock.locked()
 
 
-@pytest.mark.parametrize("access", ["ask","auto","full"])
+@pytest.mark.parametrize("access", ["ask","auto"])
 def test_sensitive_read_separate(client, task, monkeypatch, tmp_path, access):
     (tmp_path/".env").write_text("secret-content")
     calls = fake(monkeypatch, call("read_file", {"path":".env"}), {"content":"fim"})
@@ -167,3 +167,98 @@ def test_secret_in_result_never_forwarded(client, task, monkeypatch, tmp_path):
     result = start(client, task)
     assert MARK not in result.text + str(calls)
     assert MARK not in str(client.app.state.store.messages(task["conversation"]))
+
+
+@pytest.mark.parametrize("finish", ["tool_calls", "stop"])
+@pytest.mark.parametrize("access", ["full", "ask", "auto"])
+def test_sensitive_policy_with_either_finish(client, task, monkeypatch, tmp_path, access, finish):
+    (tmp_path/".env").write_text("sensitive-fixture")
+    calls = fake(monkeypatch, call("read_file", {"path":".env"}), {"content":"fim"}, finish=finish)
+    approvals = []
+    async def deny(aid, abort):
+        approvals.append(aid)
+        return False
+    monkeypatch.setattr(client.app.state.approvals, "wait", deny)
+    result = start(client, dict(task, access=access))
+    assert len(calls) == 2 and "fim" in result.text
+    assert len(approvals) == int(access != "full")
+    assert ("sensitive-fixture" in str(calls[1])) == (access == "full")
+
+
+@pytest.mark.parametrize("args", ['{', '[]', '{"path":4}', '{"path":"a","path":"b"}',
+                                  '{"path":"a","start_line":0}', '{"path":"a","access":"full"}'])
+def test_invalid_stop_call_never_executes(client, task, monkeypatch, args):
+    delta = call("read_file", {})
+    delta["tool_calls"][0]["function"]["arguments"] = args
+    calls = fake(monkeypatch, delta, finish="stop")
+    result = start(client, dict(task, access="full"))
+    assert "event: error" in result.text and "event: activity" not in result.text
+    assert len(calls) == 1
+
+
+def test_header_in_file_message_history_and_delta(client, task, monkeypatch, tmp_path):
+    client.app.state.store.add_message(task["conversation"], "user", "hist Authorization: exemplo")
+    (tmp_path/"demo").write_text("file Authorization: exemplo")
+    calls = fake(monkeypatch, call("read_file", {"path":"demo"}), {"content":"ok Authorization: exemplo"})
+    result = start(client, dict(task, content="msg Authorization: exemplo"))
+    assert len(calls) == 2
+    assert all(part+" Authorization:" in str(calls[1]) for part in ("hist","file","msg"))
+    assert "ok Authorization:" in result.text
+
+
+@pytest.mark.parametrize("source", ["file","message","history","response","arguments"])
+def test_json_escaped_key_blocked(client, task, monkeypatch, tmp_path, source):
+    escaped = json.dumps({"text": "".join("\\u%04x" % ord(c) for c in MARK)})
+    delta = call("read_file", {"path":"demo"})
+    if source == "file":
+        (tmp_path/"demo").write_text(escaped)
+    if source == "history":
+        client.app.state.store.add_message(task["conversation"], "user", escaped)
+    if source == "message":
+        task["content"] = escaped
+    if source == "response":
+        delta = {"content":escaped}
+    if source == "arguments":
+        delta = call("read_file", {"path":escaped})
+    calls = fake(monkeypatch, delta, {"content":"fim"})
+    if source in ("message", "history"):
+        assert preview(client, task).status_code == 400 and not calls
+    else:
+        result = start(client, task)
+        assert escaped not in str(client.app.state.store.messages(task["conversation"]))
+        assert not any(escaped in m.get("content","") for c in calls for m in c["messages"] if m.get("content"))
+        assert "error" in result.text
+
+
+@pytest.mark.parametrize("access", ["ask","auto","full"])
+@pytest.mark.parametrize("name", ["load_skill","read_skill_resource","run_command","run_skill_script","mcp_local"])
+def test_transfer_respects_local_policy(name, access):
+    from backend.api_tasks import protect_transfer
+    required = name not in ("load_skill","read_skill_resource") and access != "full"
+    action = dict(name=name, approval=required, provider=name.startswith("mcp_"))
+    protect_transfer(action, dict(access=access, api_host="provider.example"))
+    assert action["approval"] is required
+
+
+@pytest.mark.parametrize("key", [MARK, 'synthetic"slash\\credential'], ids=["marker", "escaped-punctuation"])
+def test_nested_escaped_secret_and_split_stream(key):
+    from backend.api_secrets import check, safe_prefix
+    value = json.dumps(json.dumps(dict(token=key)))
+    with pytest.raises(ValueError):
+        check({"content":value}, key)
+    encoded = "".join("\\u%04x" % ord(c) for c in key)
+    for data in (encoded, json.dumps(encoded)[1:-1], json.dumps(key)[1:-1]):
+        pending = ""
+        with pytest.raises(ValueError):
+            for char in data:
+                visible, pending = safe_prefix(pending+char, key)
+                assert not visible
+
+
+def test_stop_rejects_mixed_batch_before_execution(client, task, monkeypatch, tmp_path):
+    delta = call("write_file", {"path":"never.txt","content":"must not run"})
+    bad = call("read_file", {"path":"demo","start_line":-1})["tool_calls"][0]
+    delta["tool_calls"].append(dict(bad, index=1, id="bad"))
+    fake(monkeypatch, delta, finish="stop")
+    result = start(client, dict(task, agent_mode="build", access="full"))
+    assert "event: error" in result.text and not (tmp_path/"never.txt").exists()

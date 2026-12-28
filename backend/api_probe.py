@@ -224,6 +224,6 @@ async def probe(settings, key, tools):
 
 def safe_model(value, key):
     if (isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_./:@+ -]{1,200}", value)
-            and key not in value and "authorization" not in value.lower()):
+            and key not in value):
         return value
     return None
