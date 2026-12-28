@@ -12,6 +12,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
  const [conversations,setConversations]=useState([]),[cid,setCid]=useState(''),[messages,setMessages]=useState([]),[text,setText]=useState(''),[system,setSystem]=useState(defaultSystemPrompt),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[live,setLive]=useState(null),[limits,setLimits]=useState(null),[away,setAway]=useState(false),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false),[historyLoading,setHistoryLoading]=useState(false),[historyError,setHistoryError]=useState(false),[historyVersion,setHistoryVersion]=useState(0);
  const [starterTools,setStarterTools]=useState(false);
  const [remote,setRemote]=useState(null),[preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
+ const [includeUsage,setIncludeUsage]=useState(true);
  const [budgets,setBudgets]=useState({});
  const external=!!remote && kind==='chat' && !benchmark;
  const changeMode=async mode=>{
@@ -20,7 +21,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
    try{
      const config=await api('/provider/status',{});
      if(!config.configured)throw Error('Configure a API externa nos ajustes antes de selecioná-la.');
-     setRemote(config);
+     setIncludeUsage(true);setRemote(config);
    }catch(e){notify(e.message,true);}finally{setChecking(false);}
  };
  const starterChat=!external && kind==='chat' && engine?.active_path?.replaceAll('\\','/').toLowerCase().endsWith('/starter/qwen3.5-0.8b-q4_k_m.gguf');
@@ -72,7 +73,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
        const conversation=cid||await create();
        const budget=Number(budgets[cid||'new']||0);
        if(!cid)setBudgets(v=>({...v,[conversation]:budget,new:0}));
-       const info=await api('/chat-api/preview',{conversation,revision:remote.revision,content:text,system,budget});
+       const info=await api('/chat-api/preview',{conversation,revision:remote.revision,content:text,system,budget,include_usage:includeUsage});
        setPreview({...info,conversation,text,system});
      }catch(e){notify(e.message,true);}finally{setChecking(false);}
      return;
@@ -89,7 +90,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
      if(event==='delta')setLive(v=>{const timeline=[...(v?.timeline||[])];for(const [type,content] of [['reasoning',data.reasoning],['text',data.content]]){if(!content)continue;const previous=timeline.at(-1);if(previous?.type===type)timeline[timeline.length-1]={...previous,content:previous.content+content};else timeline.push({type,content});}return {...v,content:(v?.content||'')+(data.content||''),reasoning:(v?.reasoning||'')+(data.reasoning||''),timeline};});
      if(event==='activity'){setLive(v=>{const known=v?.activities?.some(a=>a.id===data.id);return {...v,activities:known?v.activities.map(a=>a.id===data.id?data:a):[...(v?.activities||[]),data],timeline:known?v.timeline:[...(v?.timeline||[]),{type:'activity',id:data.id}]};});if(data.status==='approval'&&!activeRef.current)notify((kind==='agent'?'Agente':'Conversa')+' aguarda sua aprovação.');}
      if(event==='error')notify(data.detail,true);
-     if(event==='done'){onStats?.(data);if(data.truncated&&!external)notify('A resposta atingiu o limite de saída. Você pode continuar a geração.');}
+     if(event==='done'){if(external&&data.usage_rejected)setText(text);onStats?.(data);if(data.truncated&&!external)notify('A resposta atingiu o limite de saída. Você pode continuar a geração.');}
    },external);}
    catch(e){if(action==='send'){setText(text);setItems(sentItems);}notify(e.message,true);}
    finally{try{const [history,list]=await Promise.all([currentId?api('/conversations/'+currentId):Promise.resolve([]),api(listPath)]);setMessages(history);setConversations(list);}catch(e){notify(e.message,true);}finally{sending.current=false;setBusy(false);onBusy?.(null);setLive(null);}}
@@ -115,15 +116,19 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
      <option value="local">Local</option><option value="api">API</option>
    </select></label>
    {external&&<><strong>API · {new URL(remote.base_url).hostname}</strong>
-     <label>Limite de tokens da conversa <input type="number" style={{width:105}} min="1" placeholder="Sem limite" disabled={busy||checking}
+     <label><input type="checkbox" checked={includeUsage} disabled={busy||checking||!!preview}
+       onChange={e=>setIncludeUsage(e.target.checked)}/> Solicitar consumo</label>
+     <label>Limite estimado de tokens <input type="number" style={{width:105}} min="1" placeholder="Sem limite" disabled={busy||checking}
        value={budgets[cid||'new']||''} onChange={e=>setBudgets({...budgets,[cid||'new']:e.target.value})}/></label>
      <button type="button" disabled={busy||checking} onClick={()=>changeMode('api')}>Reler configuração</button></>}
  </div>}
  {preview&&<Dialog title="Confirmar envio à API" onClose={()=>setPreview(null)}>
    <p><bdi>{remote.base_url}</bdi> · {preview.model}</p>
    <p>Sairão do computador a mensagem atual, as instruções do sistema e o texto do histórico ({preview.history} mensagens), inclusive conversas locais anteriores. Nenhum arquivo, memória compactada ou ferramenta será enviado.</p>
+   {preview.has_attachments&&<p role="alert"><strong>Há anexos no histórico. O conteúdo dos arquivos não será enviado à API.</strong> Trechos já copiados nas mensagens fazem parte do texto enviado.</p>}
+   <p>{preview.include_usage?'Solicitar consumo ao provedor (stream_options.include_usage).':'Enviar sem stream_options. O consumo pode ficar apenas estimado.'}</p>
    <p>Estimativa de {preview.estimate} tokens, incluindo reserva de {preview.reserve} para a resposta. Consumo acumulado de {preview.used} tokens, estimado quando não informado.</p>
-   <p>O envio pode gerar cobrança. Parar a resposta pode não impedir cobranças pelo processamento já realizado.</p>
+   <p><strong>O limite de tokens é estimativo e não garante um teto de gastos.</strong> O envio pode gerar cobrança. Parar a resposta pode não impedir cobranças pelo processamento já realizado.</p>
    <div className="dialog-actions"><button onClick={()=>setPreview(null)}>Cancelar</button>
    <button className="primary" onClick={()=>{setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
  </Dialog>}

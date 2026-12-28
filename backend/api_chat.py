@@ -21,6 +21,7 @@ class Preview(BaseModel):
     revision: str
     content: str = Field(min_length=1, max_length=200000)
     system: str = Field("", max_length=100000)
+    include_usage: StrictBool = True
     budget: int = Field(0, ge=0, le=10**9)
 
 
@@ -37,6 +38,7 @@ ERRORS = {
     "quota": "Saldo ou cota insuficiente.",
     "rate": "Limite de requisições atingido.",
     "model": "Modelo indisponível.",
+    "usage_rejected": "O provedor recusou stream_options. Desmarque Solicitar consumo e confirme um novo envio.",
     "limit_rejected": "Limite recusado. Teste max_completion_tokens nas configurações.",
     "redirect": "Redirecionamento bloqueado.",
     "temporary": "Provedor temporariamente indisponível.",
@@ -56,6 +58,17 @@ def settings(revision):
     if not record or record["revision"] != revision:
         raise HTTPException(409, "Configuração alterada. Selecione a API novamente.")
     return record
+
+
+def usage_refused(raw):
+    try:
+        error = json.loads(raw)["error"]
+        param = error.get("param") or ""
+        message = str(error.get("message", "")).lower()
+        return (param in ("stream_options", "stream_options.include_usage", "include_usage")
+                or "stream_options" in message or "include_usage" in message)
+    except (KeyError, AttributeError, TypeError, ValueError, RecursionError):
+        return False
 
 
 async def frames(record, payload):
@@ -83,12 +96,18 @@ async def frames(record, payload):
                         return
                     item = json.loads(data)
                     if "error" in item:
+                        if "stream_options" in payload and usage_refused(data):
+                            yield {"failure": "usage_rejected"}
+                            return
                         raise ValueError
                     yield item
             if len(buf) > 524288:
                 raise ValueError
         if status != 200:
-            yield {"failure": api_probe.classify(status, buf, False)}
+            if status in (400, 422) and "stream_options" in payload and usage_refused(buf):
+                yield {"failure": "usage_rejected"}
+            else:
+                yield {"failure": api_probe.classify(status, buf, False)}
         elif buf.strip() or lines:
             raise ValueError
 
@@ -138,12 +157,24 @@ def prepare(store, value, record):
         raise ValueError("Use uma conversa de texto.")
     history = store.messages(cid)
     messages = [{"role": "system", "content": value.system}] if value.system else []
-    messages.extend({"role": m["role"], "content": m["content"]} for m in history
-                    if m["role"] in ("user", "assistant") and m["content"])
+    # Retain rejected attempts in the local history, but send a retried prompt once.
+    for index, message in enumerate(history):
+        if message["role"] not in ("user", "assistant") or not message["content"]:
+            continue
+        if message["role"] == "user" and index+1 < len(history):
+            reply = history[index+1]
+            following = history[index+2] if index+2 < len(history) else {"role":"user", "content":value.content}
+            if (reply["role"] == "assistant" and not reply["content"]
+                    and reply.get("stats", {}).get("usage_rejected")
+                    and following["role"] == "user" and following["content"] == message["content"]):
+                continue
+        messages.append({"role": message["role"], "content": message["content"]})
     messages.append({"role": "user", "content": value.content})
     output = record["max_output"]
     payload = {"model": record["model"], "messages": messages, "stream": True,
                record["parameter"]: output}
+    if value.include_usage:
+        payload["stream_options"] = {"include_usage": True}
     chars = len(json.dumps(payload, ensure_ascii=False))
     if any(record["key"] in m["content"] for m in messages):
         raise ValueError("Remova a credencial do texto antes de enviar.")
@@ -155,6 +186,8 @@ def prepare(store, value, record):
     if value.budget and estimate + used > value.budget:
         raise ValueError("Estimativa acima do limite de tokens da conversa.")
     return payload, dict(estimate=estimate, used=used, reserve=output, chars=chars,
+                         include_usage=value.include_usage,
+                         has_attachments=any(m.get("attachments") for m in history),
                          history=len(history), model=record["model"], host=urlsplit(record["base_url"]).hostname)
 
 
@@ -182,6 +215,7 @@ async def generate(provider, record, payload, stats):
         async with aclosing(provider.stream(record, payload)) as stream:
             async for item in stream:
                 if "failure" in item:
+                    stats["usage_rejected"] = item["failure"] == "usage_rejected"
                     yield "error", ERRORS.get(item["failure"], ERRORS["incompatible"])
                     return
                 model = api_probe.safe_model(item.get("model"), record["key"])

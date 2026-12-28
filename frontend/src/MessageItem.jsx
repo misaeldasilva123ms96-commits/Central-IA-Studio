@@ -5,6 +5,10 @@ import AttachmentChips from './AttachmentChips';
 import WorkPanel from './WorkPanel';
 export default function MessageItem({message:m,notify,busy,onEdit,onRegenerate,onContinue,last=false,live=false,canUndo=false}){
  const assistant=m.role!=='user',s=m.stats;
+ const warning=s?.engine_kind!=='api'?null:
+   s.error?'Erro na resposta · '+s.error:
+   s.finish_reason==='interrompida'?'Resposta interrompida · O texto pode estar incompleto.':
+   s.truncated?'Resposta truncada · O limite de tokens foi atingido.':null;
  const date=typeof m.created==='number'&&Number.isFinite(m.created)?new Date(m.created*1000):null;
  const timestamp=date&&!Number.isNaN(date.getTime())?<time className="message-time" dateTime={date.toISOString()} title={date.toLocaleString('pt-BR')} data-copy-exclude="true">{date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time>:null;
  const activities=m.activities||s?.activities||[],sequence=m.timeline||s?.timeline;
@@ -22,6 +26,7 @@ export default function MessageItem({message:m,notify,busy,onEdit,onRegenerate,o
  {!assistant?<div className="user-bubble"><AttachmentChips items={m.attachments} stored/><MessageMarkdown content={m.content} onError={notify}/></div>:<>
  <AttachmentChips items={m.attachments} stored/>
  {(work.length>0||live)&&<WorkPanel blocks={work} {...{activities,live,hasAnswer,notify,canUndo}} created={m.created} elapsed={s?.total_elapsed??s?.elapsed}/>}
+ {warning&&<div role="alert" style={{border:'2px solid '+(s.error?'#ed6262':'#d99620'),borderRadius:8,padding:'10px 12px',marginBottom:8,overflowWrap:'anywhere'}}><strong>⚠ {warning}</strong></div>}
  <div className="message-answer">{answer.map((block,index)=><div className="timeline-text" data-timeline-kind="text" key={index}><MessageMarkdown content={block.content} onError={notify}/></div>)}</div>
  </>}
  {!live&&<div className="message-top" data-copy-exclude="true"><strong>{assistant?'Central IA':'Você'}</strong>{timestamp}<div className="actions"><button aria-label="Copiar mensagem" title="Copiar mensagem" onClick={()=>copyText(m.content,notify)}><Copy size={17} aria-hidden="true"/><span>Copiar</span></button><button disabled={busy} aria-label="Editar mensagem" title="Editar mensagem" onClick={()=>onEdit(m)}><Pencil size={17} aria-hidden="true"/><span>Editar</span></button>{assistant&&last&&!busy&&<><button onClick={onRegenerate}><RotateCcw size={17}/>Regenerar</button><button onClick={onContinue}><ArrowRight size={17}/>Continuar</button></>}</div>

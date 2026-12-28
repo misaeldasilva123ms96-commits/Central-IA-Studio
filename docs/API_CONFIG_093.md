@@ -27,3 +27,7 @@ Cada envio exige uma confirmação válida por dois minutos e utilizável uma ú
 A estimativa considera a estrutura da solicitação, um token por três caracteres, margem mínima de 25% e a reserva de resposta. O Studio ajusta a margem com o uso informado quando disponível. O limite opcional por conversa vale durante a sessão do painel. O consumo acumulado é mantido localmente e usa a estimativa quando faltar o total. A contagem pode divergir da cobrança. Configure o teto financeiro no próprio provedor.
 
 O botão de interrupção cancela a espera e fecha a conexão. O provedor ainda pode cobrar o processamento iniciado. Não há repetição automática. Em caso de erro, confira o histórico antes de enviar outra mensagem. O provedor deve aceitar streaming SSE de chat e informar o motivo de término. O teste simples de configuração não garante esse suporte.
+
+**Solicitar consumo** começa ativado. O Studio envia `stream_options.include_usage=true` e aceita o consumo num bloco final sem escolhas. Se o provedor recusar a opção, desmarque-a, confira a mensagem e confirme novamente. A nova solicitação pode gerar cobrança. Não há reenvio automático. O limite de tokens é estimativo e não garante um teto de gastos.
+
+O histórico destaca respostas com erro, interrompidas ou truncadas. Se houver anexos, o aviso de confirmação lembra que os arquivos não serão enviados. Trechos já incluídos nas mensagens continuam fazendo parte do texto do histórico.

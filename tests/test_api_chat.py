@@ -134,3 +134,47 @@ def test_stale_history_and_agent_blocked(client, plan):
     assert send(client, token).status_code == 409
     cid = client.post("/api/conversations", json={"kind":"agent"}).json()["id"]
     assert preview(client, dict(plan, conversation=cid)).status_code == 400
+
+
+@pytest.mark.parametrize("done", [True, False])
+def test_usage_only_last_frame(client, plan, monkeypatch, done):
+    async def wire(base, key, payload, **kwargs):
+        assert payload["stream_options"] == {"include_usage": True}
+        yield 200, b'data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n'
+        yield 200, b'data: {"choices":[],"usage":{"total_tokens":42}}\n\n'
+        if done:
+            yield 200, b'data: [DONE]\n\n'
+    monkeypatch.setattr(api_probe, "wire", wire)
+    result = send(client, preview(client, plan).json()["token"])
+    assert "event: error" not in result.text
+    assert client.app.state.store.messages(plan["conversation"])[-1]["stats"]["usage"]["total_tokens"] == 42
+
+
+def test_usage_refusal_requires_fresh_preview(client, plan, monkeypatch):
+    calls = []
+
+    async def wire(base, key, payload, **kwargs):
+        calls.append(payload)
+        if len(calls) == 1:
+            yield 400, b'{"error":{"param":"stream_options","code":"unsupported_parameter"}}'
+        else:
+            yield 200, b'data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"length"}]}\n\n'
+    monkeypatch.setattr(api_probe, "wire", wire)
+    token = preview(client, plan).json()["token"]
+    assert "stream_options" in send(client, token).text
+    assert send(client, token).status_code == 409
+    info = preview(client, dict(plan, include_usage=False)).json()
+    assert len(calls) == 1 and info["include_usage"] is False
+    assert "event: error" not in send(client, info["token"]).text
+    assert len(calls) == 2 and "stream_options" not in calls[1]
+    assert len(calls[1]["messages"]) == 2
+    assert client.app.state.store.messages(plan["conversation"])[-1]["stats"]["truncated"]
+
+
+def test_attachment_notice_without_contents(client, plan, monkeypatch):
+    store = client.app.state.store
+    monkeypatch.setattr(store, "messages", lambda cid: [
+        dict(role="user", content="Texto", attachments=[{"name":"privado.txt","text":"segredo"}])])
+    assert preview(client, plan).json()["has_attachments"] is True
+    payload, _ = api_chat.prepare(store, api_chat.Preview(**plan), api_chat.settings(plan["revision"]))
+    assert "privado" not in str(payload) and "segredo" not in str(payload)

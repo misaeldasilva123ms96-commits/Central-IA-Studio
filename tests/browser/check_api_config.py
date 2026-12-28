@@ -85,7 +85,13 @@ def run(directory):
                 calls = []
 
                 async def wire(*args, **kwargs):
-                    calls.append(1)
+                    calls.append(args[2])
+                    if len(calls) == 2:
+                        yield 400, b'{"error":{"message":"stream_options unsupported"}}'
+                        return
+                    if len(calls) == 3:
+                        yield 200, b'data: {"choices":[{"delta":{"content":"Parcial"},"finish_reason":"length"}]}\n\n'
+                        return
                     yield 200, b'data: {"model":"alias","choices":[{"delta":{"content":"Streaming OK"}}]}\n\n'
                     await asyncio.sleep(30)
 
@@ -104,6 +110,24 @@ def run(directory):
                     expect(page.get_by_text("API · provider.example · alias", exact=False)).to_be_visible()
                     expect(mode).to_have_value("api")
                     assert len(calls) == 1
+                    alerts = page.get_by_role("alert")
+                    expect(alerts.filter(has_text="Resposta interrompida")).to_be_visible()
+                    page.get_by_role("textbox", name="Mensagem", exact=True).fill("Teste")
+                    submit.click()
+                    expect(prompt).to_contain_text("não garante um teto de gastos")
+                    confirm_send = prompt.get_by_role("button", name="Confirmar envio", exact=True)
+                    confirm_send.click()
+                    expect(alerts.filter(has_text="Erro na resposta")).to_be_visible()
+                    assert len(calls) == 2 and calls[-1]["stream_options"]["include_usage"]
+                    page.get_by_label("Solicitar consumo", exact=True).uncheck()
+                    submit.click()
+                    expect(prompt).to_contain_text("sem stream_options")
+                    prompt.get_by_role("button", name="Cancelar").click()
+                    assert len(calls) == 2
+                    submit.click()
+                    confirm_send.click()
+                    expect(alerts.filter(has_text="Resposta truncada")).to_be_visible()
+                    assert len(calls) == 3 and "stream_options" not in calls[-1]
                     mode.select_option("local")
                 browser.close()
         finally:
