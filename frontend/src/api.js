@@ -5,8 +5,8 @@ export async function api(path, data, method='POST') {
   return res.json();
 }
 export async function bootstrap(){const b=await api('/bootstrap');token=b.token;return b;}
-export async function generate(data,onEvent){
-  const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Central-Token':token},body:JSON.stringify(data)});
+export async function generate(data,onEvent,external=false){
+  const res=await fetch(external?'/api/chat-api/send':'/api/generate',{method:'POST',headers:{'Content-Type':'application/json','X-Central-Token':token},body:JSON.stringify(data)});
   if(!res.ok){const e=await res.json();throw Error(e.detail||'Falha na geração');}
   const reader=res.body.getReader(), decoder=new TextDecoder();let buffer='';
   function parse(block){let kind='message',parts=[];for(const line of block.split('\n')){if(line.startsWith('event:'))kind=line.slice(6).trim();if(line.startsWith('data:'))parts.push(line.slice(5).trimStart());}if(parts.length)onEvent(kind,JSON.parse(parts.join('\n')));}

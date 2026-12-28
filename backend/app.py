@@ -29,7 +29,7 @@ from .storage import Store
 from .runtime import resource_root,build_info,canonical_executable,DATA_SCHEMA
 from .data_paths import resolve_data
 from .folders import browse_folders
-from . import api_config, chat_library
+from . import api_chat, api_config, chat_library
 from .generation_stats import DEFAULT_SYSTEM_PROMPT,backend_timings,estimate_seconds
 from .attachments import MAX_FILE,extract,public_attachment,model_message
 from .agent_tools import ApprovalBroker,definitions,conversation_urls,user_query
@@ -164,6 +164,7 @@ def create_app(data_dir=None):
     app.state.media = media
     app.state.chat_library = library_manager
     api_config.mount(app)
+    external = api_chat.mount(app, store, engine.generation_lock)
     chat_library.mount(app, library_manager, lambda: Settings(**store.get('settings',{})).folders, media)
 
     @app.middleware('http')
@@ -356,7 +357,7 @@ def create_app(data_dir=None):
 
     @app.post('/api/abort')
     async def abort():
-        result = await provider.abort()
+        result = await (external if external.request_key else provider).abort()
         logger.info('Interrupção solicitada')
         return result
 
@@ -602,8 +603,7 @@ def create_app(data_dir=None):
                                     'typed_query':user_query(current_text),'mcp':mcp,'eligible_skills':[s['id'] for s in eligible_skills],'loaded_skills':list(value.skills)}
             native_tools=(await provider.status()).get('tools') is True if tool_defs else False
             messages=configure_messages(messages,tool_defs,native_tools,value.agent_mode if value.kind=='agent' else 'conversa')
-            engine.request_key,engine.cancelled=uuid.uuid4().hex,False
-            engine.abort_event.clear()
+            provider.begin()
             context_jobs[value.conversation]={'stage':'checking'}
             try:
                 messages,payload,limits=await prepare_context(provider,store,value.conversation,history,messages,value.profile,tool_defs if native_tools else None,context_jobs[value.conversation])
@@ -614,7 +614,7 @@ def create_app(data_dir=None):
             limits['estimated_seconds'],limits['estimate_samples'] = estimate_seconds(
                 [json.loads(row['stats']) for row in prior],limits['model'],engine.kind,
                 value.profile.model_dump(),limits['effective_output'])
-            payload['genkey'] = engine.request_key
+            payload['genkey'] = provider.request_key
             if value.action == 'send':
                 store.add_message(value.conversation,'user',value.content,attachments=list(dict.fromkeys(value.attachments)))
             if removed:
@@ -625,7 +625,7 @@ def create_app(data_dir=None):
             store.put('system:'+value.conversation,system)
             store.put('session:'+value.conversation,options)
         except BaseException:
-            engine.request_key = None
+            provider.end()
             engine.generation_lock.release()
             raise
 
@@ -676,7 +676,7 @@ def create_app(data_dir=None):
                             reasoning += r
                             yield sse('delta',{'content':c,'reasoning':r})
                         finish = choice.get('finish_reason') or finish
-                if engine.cancelled:
+                if provider.cancelled:
                     finish = 'interrompida'
                 elif not finish:
                     finish = 'conexão_encerrada_sem_motivo'
@@ -711,7 +711,7 @@ def create_app(data_dir=None):
                             db.execute('INSERT INTO benchmarks VALUES (?,?,?)',(uuid.uuid4().hex,time.time(),json.dumps(result,ensure_ascii=False)))
                     logger.info('Geração finalizada: %s; tokens=%s',finish,count)
                 finally:
-                    engine.request_key = None
+                    provider.end()
                     engine.generation_lock.release()
             yield sse('done',stats)
         return StreamingResponse(events(),media_type='text/event-stream',headers={'X-Accel-Buffering':'no'})
@@ -765,7 +765,7 @@ def create_app(data_dir=None):
     async def shutdown():
         callback=getattr(app.state,'request_shutdown',None)
         if not callback:raise HTTPException(409,'Encerramento disponível quando o app é iniciado pelo executável ou run.py.')
-        if engine.generation_lock.locked():await provider.abort()
+        if engine.generation_lock.locked():await (external if external.request_key else provider).abort()
         callback()
         return {'closing':True}
 
