@@ -1,6 +1,6 @@
 # Configuração opcional de API na 0.9.3 em desenvolvimento
 
-O chat começa em Local. O modo API é opcional. O agente e a assistência de mídia permanecem locais. Abrir o painel e salvar a configuração não consultam o provedor.
+O chat começa em Local. O modo API é opcional. O agente também começa local. A assistência de mídia permanece sempre local. Abrir o painel e salvar a configuração não consultam o provedor.
 
 ## Procedimento para o proprietário
 
@@ -22,7 +22,7 @@ O resultado avalia a solicitação com a chave e o modelo informados. Um servido
 
 Selecione **API** no campo Modo da conversa. Confira o domínio e, se necessário, use **Reler configuração**. O Studio não troca de modo em caso de erro. Para parar de usar o provedor, selecione **Local**. Ao reabrir o aplicativo o modo inicial é Local.
 
-Cada envio exige uma confirmação válida por dois minutos e utilizável uma única vez. Ela cobre a mensagem atual, as instruções do sistema e todo o texto anterior da conversa. Esse texto pode incluir informações privadas de interações locais, inclusive trechos copiados de arquivos. Comece uma conversa vazia para evitar compartilhar o histórico. Os arquivos, o resumo compactado e as ferramentas ficam fora da solicitação. O agente, a assistência de mídia e os benchmarks não usam a API.
+Cada envio exige uma confirmação válida por dois minutos e utilizável uma única vez. Ela cobre a mensagem atual, as instruções do sistema e todo o texto anterior da conversa. Esse texto pode incluir informações privadas de interações locais, inclusive trechos copiados de arquivos. Comece uma conversa vazia para evitar compartilhar o histórico. O chat comum não envia arquivos ou ferramentas. A assistência de mídia e os benchmarks não usam a API.
 
 A estimativa considera a estrutura da solicitação, um token por três caracteres, margem mínima de 25% e a reserva de resposta. O Studio ajusta a margem com o uso informado quando disponível. O limite opcional por conversa vale durante a sessão do painel. O consumo acumulado é mantido localmente e usa a estimativa quando faltar o total. A contagem pode divergir da cobrança. Configure o teto financeiro no próprio provedor.
 
@@ -31,3 +31,15 @@ O botão de interrupção cancela a espera e fecha a conexão. O provedor ainda 
 **Solicitar consumo** começa ativado. O Studio envia `stream_options.include_usage=true` e aceita o consumo num bloco final sem escolhas. Se o provedor recusar a opção, desmarque-a, confira a mensagem e confirme novamente. A nova solicitação pode gerar cobrança. Não há reenvio automático. O limite de tokens é estimativo e não garante um teto de gastos.
 
 O histórico destaca respostas com erro, interrompidas ou truncadas. Se houver anexos, o aviso de confirmação lembra que os arquivos não serão enviados. Trechos já incluídos nas mensagens continuam fazendo parte do texto do histórico.
+
+## Agente e memória por API
+
+Selecione **API** no agente, confira a pasta, as permissões e as ferramentas habilitadas. Plan continua sem edição ou comandos. Build segue as autorizações locais. A seleção de API no chat é independente da seleção no agente. Se o teste confirmar incompatibilidade com ferramentas, use o chat convencional.
+
+Uma confirmação cobre a tarefa inteira e pode gerar várias chamadas cobradas. O histórico textual, as instruções de habilidades e os resultados das ferramentas, incluindo conteúdo lido, podem sair do computador. Em ask e auto, arquivos reconhecidos como sensíveis, caminhos externos, comandos, scripts e MCP exigem autorização separada. Carregar habilidades e ler seus recursos seguem as regras locais.
+
+**Acesso completo** autoriza o envio de comandos e conteúdo de arquivos, inclusive sensíveis, ao provedor sem nova pergunta após confirmar a tarefa. Plan continua sem comandos ou escrita. A menção a `Authorization:` em documentação é aceita. A chave configurada é bloqueada mesmo em texto com escapes JSON. Não inclua credenciais de outros serviços no projeto ou no histórico. A detecção por caminho não reconhece todo segredo. Revise a pasta, o provedor e cada proposta antes de permitir.
+
+O limite é de uma a oito chamadas por tarefa, quatro por padrão. A última chamada não executa novas ferramentas se não houver orçamento para encaminhar o resultado. O limite de chamadas não substitui o limite financeiro do provedor. **Parar** interrompe a espera, a aprovação e o ciclo. Não desfaz ações anteriores nem garante estorno.
+
+**Compactar histórico na API** começa desmarcado. Com histórico, envia seu texto para uma chamada de resumo sem ferramentas, incluída no limite. O resumo temporário é usado como dados na tarefa atual. As mensagens originais e a memória compactada local são preservadas. Se o contexto ou orçamento não comportar uma solicitação, a operação para sem trocar de provedor.

@@ -60,6 +60,8 @@ async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,p
         count=step_usage.get('completion_tokens')
         if isinstance(count,int) and count>=0:
             used+=count;remaining-=count
+        elif options.get("api_host"):
+            usage_known=False
         else:
             usage_known=False;remaining-=payload['max_tokens']
         prompt_used+=step_usage.get('prompt_tokens',0)
@@ -73,6 +75,9 @@ async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,p
         if not calls or finish=='length':
             final_usage={'prompt_tokens':prompt_used,'completion_tokens':used,'total_tokens':prompt_used+used} if usage_known else {}
             yield 'chunk',{'choices':[{'delta':{},'finish_reason':finish if finish in ['stop','length'] else 'stop'}],'usage':final_usage,'timings':step_timings}
+            return
+        if options.get("api_host") and engine.calls_left == 0:
+            yield 'chunk',{'choices':[{'delta':{'content':'Limite de chamadas da tarefa atingido.'},'finish_reason':'tool_limit'}]}
             return
         if remaining<1:
             yield 'chunk',{'choices':[{'delta':{'content':'\n\nO limite de saída foi atingido antes de executar a ferramenta. Aumente o limite e tente novamente.'},'finish_reason':'length'}],'usage':{'completion_tokens':used} if usage_known else {}}
@@ -111,6 +116,9 @@ async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,p
                         options['workspace'], options['internet'], options['access'],
                         options.get('attachment_ids', []), trusted_urls=trusted_urls,
                         typed_query=options.get('typed_query'))
+                if options.get("api_host"):
+                    from .api_tasks import protect_transfer
+                    protect_transfer(action, options)
                 for hop in range(4):
                     activity.update(public_action(action))
                     if action['approval']:
@@ -145,9 +153,12 @@ async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,p
                             options['workspace'], options['internet'], options['access'],
                             trusted_urls=trusted_urls)
                         activity.pop('approval_id', None)
+                if options.get("api_host"):
+                    engine.check_result(result)
                 activity.update(status='error' if action.get('provider') and result.get('isError') else 'done',result=result)
             except (Exception,) as error:
-                result={'error':str(error)};activity.update(status='denied' if aid and allowed is not True else 'error',result=result)
+                detail = 'Ação recusada ou argumentos inválidos.' if options.get('api_host') else str(error)
+                result={'error':detail};activity.update(status='denied' if aid and allowed is not True else 'error',result=result)
             finally:
                 if aid:broker.pending.pop(aid,None)
             yield 'activity',dict(activity)

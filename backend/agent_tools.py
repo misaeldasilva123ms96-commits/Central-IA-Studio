@@ -134,7 +134,7 @@ def prepare_action(name,args,kind,mode,workspace,internet,access,attachment_ids=
                       preview='Executado nesta pasta com as permissões do seu usuário. A pasta de trabalho não é uma sandbox; o programa pode acessar arquivos e rede com suas permissões.')
     else:
         root,target,outside,sensitive=resolve_path(workspace,args['path'])
-        action.update(path=str(target),summary=str(target),outside=outside,
+        action.update(path=str(target),summary=str(target),outside=outside,sensitive=sensitive,
                       approval=access!='full' and (outside or sensitive or (name=='write_file' and access=='ask')))
         if name=='write_file':
             content=args['content']
