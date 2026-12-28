@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {api} from './api';
 import Dialog from './Dialog';
 
@@ -25,8 +25,8 @@ const results = {
   incompatible:'Resposta incompatível. Confira o endereço base e o modelo.',
 };
 
-export default function ApiSettings() {
-  const [open,setOpen] = useState(false);
+export default function ApiSettings({startOpen=false,onVaultChange}) {
+  const [open,setOpen] = useState(startOpen);
   const [saved,setSaved] = useState(null);
   const [form,setForm] = useState(initial);
   const [alternative,setAlternative] = useState(false);
@@ -37,6 +37,7 @@ export default function ApiSettings() {
   const [tools,setTools] = useState(true);
   const [hasKey,setHasKey] = useState(false);
   const key = useRef(null);
+  useEffect(()=>{if(startOpen)run('status');},[startOpen]);
   const dirty = hasKey || !saved || Object.keys(initial).some(k=>form[k]!==saved[k]);
   const edit = (name,value) => {
     setForm(old=>({...old,[name]:value}));
@@ -63,6 +64,7 @@ export default function ApiSettings() {
       if(action==='remove') data={revision:saved.revision};
       if(action==='test') data={revision:saved.revision,confirmed:true,tools,parameter};
       const res=await api('/provider/'+action,data);
+      if(action==='save'||action==='remove')onVaultChange?.(res);
       if(action==='test') {
         setAlternative(res.code==='limit_rejected');
         if(res.parameter) setSaved({...saved,parameter:res.parameter});
@@ -74,7 +76,7 @@ export default function ApiSettings() {
       setForm(res.configured ? {
         base_url:res.base_url, model:res.model, max_output:res.max_output, context:res.context
       } : initial);
-      if(action==='save') setMessage('Configuração salva no cofre. O chat continua local.');
+      if(action==='save') setMessage('Configuração salva no cofre. Selecione API ou releia a configuração para usá-la.');
       if(action==='remove') {
         key.current.value='';
         setHasKey(false);
@@ -89,7 +91,7 @@ export default function ApiSettings() {
 
   return <div className="panel">
     <h3>API externa opcional</h3>
-    <p>O chat começa local. Selecione API na conversa para autorizar envios externos.</p>
+    <p>Cada abertura começa em Local. Selecione API na conversa ou no agente e confirme o envio. Não é necessário baixar um modelo local.</p>
     <button disabled={busy} aria-expanded={open} onClick={()=>{
       if(!open) run('status');
       setOpen(!open);
