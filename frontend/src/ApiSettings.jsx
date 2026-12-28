@@ -66,7 +66,7 @@ export default function ApiSettings() {
       if(action==='test') {
         setAlternative(res.code==='limit_rejected');
         if(res.parameter) setSaved({...saved,parameter:res.parameter});
-        setMessage(results[res.code] || results.incompatible);
+        setMessage((results[res.code] || results.incompatible)+(res.model?' Modelo retornado: '+res.model:''));
         return;
       }
       setAlternative(false);
@@ -89,7 +89,7 @@ export default function ApiSettings() {
 
   return <div className="panel">
     <h3>API externa opcional</h3>
-    <p>O chat permanece local. Apenas o teste confirmado envia uma solicitação ao provedor.</p>
+    <p>O chat começa local. Selecione API na conversa para autorizar envios externos.</p>
     <button disabled={busy} aria-expanded={open} onClick={()=>{
       if(!open) run('status');
       setOpen(!open);

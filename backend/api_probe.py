@@ -87,6 +87,13 @@ async def connect_ip(loop, host, port, ip, context):
 
 
 async def exchange(base, key, payload):
+    raw = bytearray()
+    async for status, chunk in wire(base, key, payload):
+        raw.extend(chunk)
+    return status, bytes(raw)
+
+
+async def wire(base, key, payload, *, maximum=131072):
     url = urlsplit(normalize(base))
     reader, writer = await connect(url.hostname, url.port or 443)
     try:
@@ -100,23 +107,24 @@ async def exchange(base, key, payload):
         for event in (request, h11.Data(data=body), h11.EndOfMessage()):
             writer.write(conn.send(event))
         await writer.drain()
-        status, raw, received = None, bytearray(), 0
+        status, received = None, 0
         while True:
             event = conn.next_event()
             if event is h11.NEED_DATA:
                 chunk = await reader.read(16384)
                 received += len(chunk)
-                if received > 131072:
+                if received > maximum:
                     raise ValueError
                 conn.receive_data(chunk)
             elif isinstance(event, h11.Response):
                 status = event.status_code
+                yield status, b""
                 if 300 <= status < 400:
-                    return status, b""
+                    return
             elif isinstance(event, h11.Data):
-                raw.extend(event.data)
+                yield status, bytes(event.data)
             elif isinstance(event, h11.EndOfMessage):
-                return status, bytes(raw)
+                return
             elif not isinstance(event, h11.InformationalResponse):
                 raise ValueError
     finally:
@@ -165,8 +173,6 @@ def classify(status, raw, tools, model=None):
         choice = body["choices"][0]
         if isinstance(choice, dict) and choice.get("finish_reason") == "length":
             return "truncated"
-        if model and "model" in body and body["model"] != model:
-            return "incompatible"
         msg = choice["message"]
         if msg["role"] != "assistant":
             return "incompatible"
@@ -208,4 +214,16 @@ async def probe(settings, key, tools):
         code = "connection"
     except Exception:
         code = "incompatible"
-    return {"code": code}
+    result = {"code": code}
+    if code in ("plain", "supported", "truncated", "inconclusive"):
+        model = safe_model(json.loads(raw).get("model"), key)
+        if model and model != settings["model"]:
+            result["model"] = model
+    return result
+
+
+def safe_model(value, key):
+    if (isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_./:@+ -]{1,200}", value)
+            and key not in value and "authorization" not in value.lower()):
+        return value
+    return None

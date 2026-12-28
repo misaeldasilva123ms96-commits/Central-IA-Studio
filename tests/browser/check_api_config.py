@@ -1,5 +1,6 @@
 """Exercise configuration with an in-memory vault and a fake transport only."""
 from pathlib import Path
+import asyncio
 import socket
 import sys
 import tempfile
@@ -75,6 +76,35 @@ def run(directory):
                 expect(test).to_be_disabled()
                 expect(page.get_by_text("Credencial removida.")).to_be_visible()
                 vault.return_value.delete.assert_called_once()
+                vault.return_value.read.return_value = vault.return_value.write.call_args.args[0]
+                page.reload()
+                mode = page.get_by_label("Modo de processamento", exact=True)
+                expect(mode).to_have_value("local")
+                mode.select_option("api")
+                expect(page.get_by_text("API · provider.example", exact=True)).to_be_visible()
+                calls = []
+
+                async def wire(*args, **kwargs):
+                    calls.append(1)
+                    yield 200, b'data: {"model":"alias","choices":[{"delta":{"content":"Streaming OK"}}]}\n\n'
+                    await asyncio.sleep(30)
+
+                with patch("backend.api_probe.wire", wire):
+                    page.get_by_role("textbox", name="Mensagem", exact=True).fill("Oi")
+                    submit = page.get_by_role("button", name="Enviar", exact=True)
+                    submit.click()
+                    prompt = page.get_by_role("dialog", name="Confirmar envio à API")
+                    expect(prompt).to_contain_text("cobrança")
+                    prompt.get_by_role("button", name="Cancelar").click()
+                    assert not calls
+                    submit.click()
+                    prompt.get_by_role("button", name="Confirmar envio", exact=True).click()
+                    expect(page.get_by_text("Streaming OK", exact=True)).to_be_visible()
+                    page.get_by_role("button", name="Interromper", exact=True).click()
+                    expect(page.get_by_text("API · provider.example · alias", exact=False)).to_be_visible()
+                    expect(mode).to_have_value("api")
+                    assert len(calls) == 1
+                    mode.select_option("local")
                 browser.close()
         finally:
             server.should_exit = True

@@ -281,11 +281,11 @@ def test_reject_suffix_after_ipv6_literal():
         probe.normalize("https://[2606:4700:4700::1111]other.example/v1")
 
 
-def test_other_model_does_not_confirm_configured_model(monkeypatch):
+def test_other_model_is_reported(monkeypatch):
     raw = json.dumps({"model": "different", "choices": [
         {"message": {"role": "assistant", "content": "OK"}}]}).encode()
     monkeypatch.setattr(probe, "exchange", AsyncMock(return_value=(200, raw)))
-    assert asyncio.run(probe.probe(OPTIONS, MARK, False)) == {"code": "incompatible"}
+    assert asyncio.run(probe.probe(OPTIONS, MARK, False)) == {"code": "plain", "model": "different"}
 
 
 @pytest.mark.parametrize("tools", [False, True])

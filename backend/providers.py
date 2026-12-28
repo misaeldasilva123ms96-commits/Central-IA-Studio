@@ -1,5 +1,6 @@
 """Inference contract. Process ownership and scheduling stay with the local engine."""
 import asyncio
+import uuid
 from collections.abc import AsyncIterator
 from typing import Protocol
 
@@ -8,6 +9,13 @@ from .engine import Engine
 
 
 class InferenceProvider(Protocol):
+    def begin(self) -> None: ...
+
+    def end(self) -> None: ...
+
+    @property
+    def cancelled(self) -> bool: ...
+
     @property
     def abort_event(self) -> asyncio.Event: ...
 
@@ -31,6 +39,18 @@ class InferenceProvider(Protocol):
 class LocalProvider:
     def __init__(self, engine: Engine):
         self._engine = engine
+
+    def begin(self):
+        self._engine.request_key = uuid.uuid4().hex
+        self._engine.cancelled = False
+        self.abort_event.clear()
+
+    def end(self):
+        self._engine.request_key = None
+
+    @property
+    def cancelled(self):
+        return self._engine.cancelled
 
     @property
     def abort_event(self) -> asyncio.Event:

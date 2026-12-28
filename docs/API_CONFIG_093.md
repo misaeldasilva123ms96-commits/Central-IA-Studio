@@ -1,6 +1,6 @@
 # Configuração opcional de API na 0.9.3 em desenvolvimento
 
-Esta etapa permite testar um provedor. O chat e o agente continuam locais. Abrir o painel e salvar a configuração não consultam o provedor.
+O chat começa em Local. O modo API é opcional. O agente e a assistência de mídia permanecem locais. Abrir o painel e salvar a configuração não consultam o provedor.
 
 ## Procedimento para o proprietário
 
@@ -16,4 +16,14 @@ O Gerenciador de Credenciais do Windows guarda uma única configuração por usu
 
 O teste usa TLS com verificação de nome, restringe o destino a IPs públicos, fixa o IP para a conexão e rejeita redirecionamentos. O usuário precisa confiar no domínio escolhido. A resposta é limitada e convertida em resultados predefinidos. Não são enviados histórico, anexos, memória ou ferramentas reais.
 
-O resultado avalia a solicitação com a chave e o modelo informados. Um servidor que aceite acesso anônimo ou omita a identidade do modelo limita essa comprovação. Um nome de modelo divergente, inclusive um alias resolvido, gera resultado incompatível. O teste não mede saldo nem garante acesso futuro.
+O resultado avalia a solicitação com a chave e o modelo informados. Um servidor que aceite acesso anônimo ou omita a identidade do modelo limita essa comprovação. Quando o nome retornado difere do configurado, o painel mostra o nome recebido. Isso pode ocorrer com aliases. O teste não mede saldo nem garante acesso futuro.
+
+## Chat de texto por API
+
+Selecione **API** no campo Modo da conversa. Confira o domínio e, se necessário, use **Reler configuração**. O Studio não troca de modo em caso de erro. Para parar de usar o provedor, selecione **Local**. Ao reabrir o aplicativo o modo inicial é Local.
+
+Cada envio exige uma confirmação válida por dois minutos e utilizável uma única vez. Ela cobre a mensagem atual, as instruções do sistema e todo o texto anterior da conversa. Esse texto pode incluir informações privadas de interações locais, inclusive trechos copiados de arquivos. Comece uma conversa vazia para evitar compartilhar o histórico. Os arquivos, o resumo compactado e as ferramentas ficam fora da solicitação. O agente, a assistência de mídia e os benchmarks não usam a API.
+
+A estimativa considera a estrutura da solicitação, um token por três caracteres, margem mínima de 25% e a reserva de resposta. O Studio ajusta a margem com o uso informado quando disponível. O limite opcional por conversa vale durante a sessão do painel. O consumo acumulado é mantido localmente e usa a estimativa quando faltar o total. A contagem pode divergir da cobrança. Configure o teto financeiro no próprio provedor.
+
+O botão de interrupção cancela a espera e fecha a conexão. O provedor ainda pode cobrar o processamento iniciado. Não há repetição automática. Em caso de erro, confira o histórico antes de enviar outra mensagem. O provedor deve aceitar streaming SSE de chat e informar o motivo de término. O teste simples de configuração não garante esse suporte.
