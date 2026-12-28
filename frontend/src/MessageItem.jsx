@@ -8,6 +8,7 @@ export default function MessageItem({message:m,notify,busy,onEdit,onRegenerate,o
  const warning=s?.engine_kind!=='api'?null:
    s.error?'Erro na resposta · '+s.error:
    s.finish_reason==='interrompida'?'Resposta interrompida · O texto pode estar incompleto.':
+   s.finish_reason==='tool_limit'?'Limite de chamadas atingido. A tarefa foi encerrada.':
    s.truncated?'Resposta truncada · O limite de tokens foi atingido.':null;
  const date=typeof m.created==='number'&&Number.isFinite(m.created)?new Date(m.created*1000):null;
  const timestamp=date&&!Number.isNaN(date.getTime())?<time className="message-time" dateTime={date.toISOString()} title={date.toLocaleString('pt-BR')} data-copy-exclude="true">{date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time>:null;
@@ -30,7 +31,7 @@ export default function MessageItem({message:m,notify,busy,onEdit,onRegenerate,o
  <div className="message-answer">{answer.map((block,index)=><div className="timeline-text" data-timeline-kind="text" key={index}><MessageMarkdown content={block.content} onError={notify}/></div>)}</div>
  </>}
  {!live&&<div className="message-top" data-copy-exclude="true"><strong>{assistant?'Central IA':'Você'}</strong>{timestamp}<div className="actions"><button aria-label="Copiar mensagem" title="Copiar mensagem" onClick={()=>copyText(m.content,notify)}><Copy size={17} aria-hidden="true"/><span>Copiar</span></button><button disabled={busy} aria-label="Editar mensagem" title="Editar mensagem" onClick={()=>onEdit(m)}><Pencil size={17} aria-hidden="true"/><span>Editar</span></button>{assistant&&last&&!busy&&<><button onClick={onRegenerate}><RotateCcw size={17}/>Regenerar</button><button onClick={onContinue}><ArrowRight size={17}/>Continuar</button></>}</div>
- {s?.engine_kind==='api'&&<small>API · {s.host} · {s.model} · Estimativa com reserva {s.estimate} · Provedor {s.usage?.total_tokens??'sem total informado'} tokens · {s.finish_reason}</small>}
+ {s?.engine_kind==='api'&&<small>API · {s.host} · {s.model} · {s.calls? s.calls+' chamada(s) · ':null}Estimativa com reserva {s.estimate} · Provedor {s.usage?.total_tokens??'sem total informado'} tokens · {s.finish_reason}</small>}
  {s?.finish_reason&&s.engine_kind!=='api'&&<details className="generation-details"><summary>Detalhes{s.elapsed!=null&&` (${s.elapsed.toFixed(2)} s)`}</summary><footer>{s.generated_tokens??'—'} tokens · {s.elapsed?.toFixed(2)} s de geração{s.compaction?.new&&` · compactação: ${s.compaction.elapsed.toFixed(2)} s`}{s.ttft!=null&&` · primeiro trecho em ${s.ttft.toFixed(2)} s`} · {s.tokens_per_second?.toFixed(2)??'—'} tokens/s no total{s.backend_timings?.predicted_per_second>0&&` · decodificação: ${s.backend_timings.predicted_per_second.toFixed(2)} tokens/s`}{s.usage?.prompt_tokens_details?.cached_tokens!=null&&` · ${s.usage.prompt_tokens_details.cached_tokens} tokens de prompt reutilizados`} · {s.finish_reason}{s.truncated&&' · Resposta possivelmente truncada'}</footer></details>}</div>}
  {live&&timestamp}
  </div></article>;

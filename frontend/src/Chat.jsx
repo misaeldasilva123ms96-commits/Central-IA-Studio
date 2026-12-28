@@ -14,13 +14,15 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
  const [remote,setRemote]=useState(null),[preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
  const [includeUsage,setIncludeUsage]=useState(true);
  const [budgets,setBudgets]=useState({});
- const external=!!remote && kind==='chat' && !benchmark;
+ const external=!!remote && !benchmark;
+ const [maxCalls,setMaxCalls]=useState(4),[compact,setCompact]=useState(false);
  const changeMode=async mode=>{
-   if(mode==='local'){setRemote(null);return;}
+   if(mode==='local'){setCompact(false);setRemote(null);return;}
    setChecking(true);
    try{
      const config=await api('/provider/status',{});
      if(!config.configured)throw Error('Configure a API externa nos ajustes antes de selecioná-la.');
+     if(kind==='agent'&&config.tool_support==='unsupported')throw Error('Modelo sem suporte a ferramentas. Use o chat convencional.');
      setIncludeUsage(true);setRemote(config);
    }catch(e){notify(e.message,true);}finally{setChecking(false);}
  };
@@ -73,7 +75,8 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
        const conversation=cid||await create();
        const budget=Number(budgets[cid||'new']||0);
        if(!cid)setBudgets(v=>({...v,[conversation]:budget,new:0}));
-       const info=await api('/chat-api/preview',{conversation,revision:remote.revision,content:text,system,budget,include_usage:includeUsage});
+       const policy=kind==='agent'?{agent_mode:agentMode,access,workspace,internet,skills,auto_skills:autoSkills,max_calls:Number(maxCalls)}:{};
+       const info=await api('/chat-api/preview',{conversation,kind,compact,...policy,revision:remote.revision,content:text,system,budget,include_usage:includeUsage});
        setPreview({...info,conversation,text,system});
      }catch(e){notify(e.message,true);}finally{setChecking(false);}
      return;
@@ -111,11 +114,13 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
  <div className="composer-area">{away&&<button className="jump-latest" aria-label="Ir para a última mensagem" onClick={()=>{follow.current=true;messageArea.current.scrollTop=messageArea.current.scrollHeight;setAway(false);}}><ArrowDown size={18}/></button>}
  {starterChat && <button type="button" onClick={onModels} title="Encontrar modelos melhores para meu computador">Qwen3.5 0.8B — Demonstração · Trocar modelo</button>}
  {starterChat && <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13}} title="Anexos de documentos, internet e habilidades selecionadas já ativam as ferramentas."><input type="checkbox" style={{width:'auto'}} checked={starterTools} disabled={busy} onChange={e=>setStarterTools(e.target.checked)}/>Usar ferramentas e habilidades automáticas com o modelo inicial</label>}
- {kind==='chat'&&!benchmark&&<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:13,overflowWrap:'anywhere'}}>
-   <label>Modo <select aria-label="Modo de processamento" value={external?'api':'local'} disabled={checking||busy||otherBusy||!!preview} onChange={e=>changeMode(e.target.value)}>
+ {!benchmark&&<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:13,overflowWrap:'anywhere'}}>
+   <label>Modo <select aria-label={kind==='agent'?'Processamento do agente':'Modo de processamento'} value={external?'api':'local'} disabled={checking||busy||otherBusy||!!preview} onChange={e=>changeMode(e.target.value)}>
      <option value="local">Local</option><option value="api">API</option>
    </select></label>
    {external&&<><strong>API · {new URL(remote.base_url).hostname}</strong>
+     {kind==='agent'&&<label>Máximo de chamadas <input type="number" min="1" max="8" style={{width:60}} value={maxCalls} disabled={busy||checking} onChange={e=>setMaxCalls(e.target.value)}/></label>}
+     <label><input type="checkbox" checked={compact} disabled={busy||checking} onChange={e=>setCompact(e.target.checked)}/> Compactar histórico na API (+1 chamada)</label>
      <label><input type="checkbox" checked={includeUsage} disabled={busy||checking||!!preview}
        onChange={e=>setIncludeUsage(e.target.checked)}/> Solicitar consumo</label>
      <label>Limite estimado de tokens <input type="number" style={{width:105}} min="1" placeholder="Sem limite" disabled={busy||checking}
@@ -124,11 +129,17 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
  </div>}
  {preview&&<Dialog title="Confirmar envio à API" onClose={()=>setPreview(null)}>
    <p><bdi>{remote.base_url}</bdi> · {preview.model}</p>
-   <p>Sairão do computador a mensagem atual, as instruções do sistema e o texto do histórico ({preview.history} mensagens), inclusive conversas locais anteriores. Nenhum arquivo, memória compactada ou ferramenta será enviado.</p>
+   <p>Sairão do computador a mensagem atual, as instruções do sistema e o texto do histórico ({preview.history} mensagens), inclusive conversas locais anteriores. </p>
+   {kind==='agent'&&<>
+     <p><strong>Esta confirmação vale para a tarefa inteira. Poderá haver várias chamadas cobradas, até {preview.max_calls} no total.</strong></p>
+     <p>O provedor receberá o conteúdo de arquivos lidos, instruções de habilidades e resultados das ferramentas. Arquivos sensíveis exigem aprovação separada. Parar interrompe o ciclo.</p>
+     <p>{agentMode} · acesso {access} · internet {internet?'ligada':'desligada'} · {workspace||'Sem pasta de projeto'}</p>
+   </>}
+   {preview.compact&&<p role="alert"><strong>Compactação por API.</strong> O histórico textual será enviado para uma chamada adicional cobrada, incluída no limite de {preview.max_calls}. O resumo será usado apenas nesta tarefa. Os originais ficam locais.</p>}
    {preview.has_attachments&&<p role="alert"><strong>Há anexos no histórico. O conteúdo dos arquivos não será enviado à API.</strong> Trechos já copiados nas mensagens fazem parte do texto enviado.</p>}
    <p>{preview.include_usage?'Solicitar consumo ao provedor (stream_options.include_usage).':'Enviar sem stream_options. O consumo pode ficar apenas estimado.'}</p>
-   <p>Estimativa de {preview.estimate} tokens, incluindo reserva de {preview.reserve} para a resposta. Consumo acumulado de {preview.used} tokens, estimado quando não informado.</p>
-   <p><strong>O limite de tokens é estimativo e não garante um teto de gastos.</strong> O envio pode gerar cobrança. Parar a resposta pode não impedir cobranças pelo processamento já realizado.</p>
+   <p>Estimativa inicial de {preview.estimate} tokens, incluindo reserva de {preview.reserve} para a resposta. Consumo acumulado de {preview.used} tokens, estimado quando não informado.</p>
+   <p><strong>O limite de tokens é estimativo e não garante um teto de gastos.</strong> Novas chamadas e resultados de ferramentas podem ampliar o consumo. O envio pode gerar cobrança. Parar a resposta pode não impedir cobranças pelo processamento já realizado.</p>
    <div className="dialog-actions"><button onClick={()=>setPreview(null)}>Cancelar</button>
    <button className="primary" onClick={()=>{setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
  </Dialog>}

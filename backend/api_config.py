@@ -31,11 +31,14 @@ def validate(data, previous=None):
     for secret in (key, previous and previous["key"]):
         if secret and (secret in model or secret.lower() in base.lower()):
             raise ValueError
+    tool_support = "unknown"
     parameter = "max_tokens"
     if previous and (base, model) == (previous["base_url"], previous["model"]):
         parameter = previous["parameter"]
+        if previous["key"] == key:
+            tool_support = previous["tool_support"]
     return dict(base_url=base, model=model, max_output=output, context=context, key=key,
-                parameter=parameter)
+                parameter=parameter, tool_support=tool_support)
 
 
 def read(vault):
@@ -47,15 +50,16 @@ def read(vault):
     if not re.fullmatch("[0-9a-f]{32}", revision):
         raise ValueError
     parameter = record.pop("parameter", "max_tokens")
-    if parameter not in _PARAMETERS:
+    support = record.pop("tool_support", "unknown")
+    if support not in ("unknown","supported","unsupported") or parameter not in _PARAMETERS:
         raise ValueError
-    return validate(record) | {"revision": revision, "parameter": parameter}
+    return validate(record) | {"revision": revision, "parameter": parameter, "tool_support": support}
 
 
 def public(record):
     if not record:
         return {"configured": False}
-    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision", "parameter")} | {
+    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision", "parameter", "tool_support")} | {
         "configured": True}
 
 
@@ -118,12 +122,17 @@ def mount(app):
                     or data["confirmed"] is not True or type(data["tools"]) is not bool):
                 return error(400, "Confirme o teste e o possível custo.")
             result = await probe(public(record) | {"parameter": parameter}, record["key"], data["tools"])
-            if parameter != record["parameter"] and result["code"] in ("plain", "supported", "inconclusive"):
+            changes = {}
+            if parameter != record["parameter"] and result.get("code") in ("plain", "supported", "inconclusive"):
+                changes["parameter"] = parameter
+            if data["tools"] and result.get("code") in ("supported", "unsupported"):
+                changes["tool_support"] = result["code"]
+            if changes:
                 try:
                     if read(vault) != record:
                         return error(409, "Configuração alterada durante o teste. Reabra o painel.")
-                    vault.write(json.dumps(record | {"parameter": parameter}).encode())
+                    vault.write(json.dumps(record | changes).encode())
                 except Exception:
                     return error(503, "Teste realizado. Não foi possível salvar o parâmetro no cofre.")
-                result["parameter"] = parameter
+                result.update(changes)
             return result

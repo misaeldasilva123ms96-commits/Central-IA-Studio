@@ -1,6 +1,7 @@
 """Exercise configuration with an in-memory vault and a fake transport only."""
 from pathlib import Path
 import asyncio
+import json
 import socket
 import sys
 import tempfile
@@ -129,6 +130,43 @@ def run(directory):
                     expect(alerts.filter(has_text="Resposta truncada")).to_be_visible()
                     assert len(calls) == 3 and "stream_options" not in calls[-1]
                     mode.select_option("local")
+                page.get_by_role("button", name="Agente", exact=True).click()
+                agent = page.locator(".chat-host:not([hidden])")
+                agent.get_by_label("Processamento do agente").select_option("api")
+                agent.get_by_label("Modo do agente").select_option("plan")
+                project = directory/"project"
+                project.mkdir()
+                (project/".env").write_text("private-fixture")
+                agent.get_by_role("button", name="Escolher projeto", exact=True).click()
+                picker = page.get_by_role("dialog", name="Selecionar pasta do projeto")
+                picker.get_by_role("textbox", name="Caminho da pasta").fill(str(project))
+                picker.get_by_role("button", name="Abrir caminho").click()
+                expect(picker.locator(".directory-list")).to_have_attribute("aria-label", "Pastas em "+str(project))
+                picker.get_by_role("button", name="Usar esta pasta").click()
+                sent = []
+
+                async def agent_wire(base, key, payload, **kwargs):
+                    sent.append(json.dumps(payload))
+                    if len(sent) == 1:
+                        delta = {"tool_calls":[{"id":"read1", "index":0, "function":{
+                            "name":"read_file","arguments":json.dumps({"path":".env"})}}]}
+                        finish = "tool_calls"
+                    else:
+                        delta, finish = {"content":"Finalizado"}, "stop"
+                    data = {"choices":[{"delta":delta, "finish_reason":finish}]}
+                    yield 200, b"data: "+json.dumps(data).encode()+b"\n\n"
+
+                with patch("backend.api_probe.wire", agent_wire):
+                    agent.get_by_role("textbox", name="Mensagem", exact=True).fill("Teste")
+                    agent.get_by_role("button", name="Enviar", exact=True).click()
+                    expect(prompt).to_contain_text("várias chamadas cobradas")
+                    assert not sent
+                    confirm_send.click()
+                    approval = agent.get_by_role("region", name="Aprovação pendente")
+                    expect(approval).to_contain_text("sairá do computador")
+                    approval.get_by_role("button", name="Negar").click()
+                    expect(agent.get_by_text("Finalizado", exact=True)).to_be_visible()
+                    assert len(sent) == 2 and "private-fixture" not in str(sent)
                 browser.close()
         finally:
             server.should_exit = True

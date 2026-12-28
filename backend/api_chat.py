@@ -1,4 +1,4 @@
-"""Text-only chat. No tools, automatic retries, local inference or remote file access."""
+"""Confirmed API requests. Only agent tasks may enter the shared tool loop."""
 import asyncio
 import json
 import math
@@ -6,17 +6,27 @@ import secrets
 import ssl
 import time
 from contextlib import aclosing
+from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from . import api_config, api_probe
+from . import api_config, api_probe, api_tasks
 
 
 class Preview(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    kind: Literal["chat", "agent"] = "chat"
+    agent_mode: Literal["plan", "build"] = "plan"
+    access: Literal["ask", "auto", "full"] = "ask"
+    workspace: str = Field("", max_length=4096)
+    internet: StrictBool = False
+    skills: list[str] = Field(default_factory=list, max_length=3)
+    auto_skills: StrictBool = False
+    compact: StrictBool = False
+    max_calls: int = Field(4, ge=1, le=8, strict=True)
     conversation: str
     revision: str
     content: str = Field(min_length=1, max_length=200000)
@@ -32,6 +42,7 @@ class Confirmation(BaseModel):
 
 
 ERRORS = {
+    "unsupported": "Modelo sem suporte a ferramentas. Use o chat convencional.",
     "auth": "Chave inválida ou recusada.",
     "permission": "Permissão insuficiente.",
     "balance": "Saldo insuficiente.",
@@ -117,8 +128,10 @@ class ApiProvider:
         self.request_key = None
         self.cancelled = False
         self.pending = None
+        self.abort_event = asyncio.Event()
 
     def begin(self):
+        self.abort_event = asyncio.Event()
         self.request_key = secrets.token_hex(16)
         self.cancelled = False
 
@@ -126,6 +139,7 @@ class ApiProvider:
         self.request_key = None
 
     async def abort(self):
+        self.abort_event.set()
         self.cancelled = True
         if self.pending:
             self.pending.cancel()
@@ -149,11 +163,11 @@ class ApiProvider:
                     yield item
 
 
-def prepare(store, value, record):
+def prepare(store, value, record, mcp=None):
     cid = value.conversation
     with store.db() as db:
         row = db.execute("SELECT kind FROM conversations WHERE id=?", (cid,)).fetchone()
-    if not row or row[0] != "chat" or not value.content.strip():
+    if not row or row[0] != value.kind or not value.content.strip():
         raise ValueError("Use uma conversa de texto.")
     history = store.messages(cid)
     messages = [{"role": "system", "content": value.system}] if value.system else []
@@ -175,6 +189,7 @@ def prepare(store, value, record):
                record["parameter"]: output}
     if value.include_usage:
         payload["stream_options"] = {"include_usage": True}
+    task = api_tasks.configure(store, value, history, payload, mcp, record)
     chars = len(json.dumps(payload, ensure_ascii=False))
     if any(record["key"] in m["content"] for m in messages):
         raise ValueError("Remova a credencial do texto antes de enviar.")
@@ -185,7 +200,7 @@ def prepare(store, value, record):
         raise ValueError("Estimativa acima do contexto. Reduza o texto ou abra outra conversa.")
     if value.budget and estimate + used > value.budget:
         raise ValueError("Estimativa acima do limite de tokens da conversa.")
-    return payload, dict(estimate=estimate, used=used, reserve=output, chars=chars,
+    return payload, dict(**task, estimate=estimate, used=used, reserve=output, chars=chars,
                          include_usage=value.include_usage,
                          has_attachments=any(m.get("attachments") for m in history),
                          history=len(history), model=record["model"], host=urlsplit(record["base_url"]).hostname)
@@ -228,12 +243,16 @@ async def generate(provider, record, payload, stats):
                         if type(usage.get(k)) is int and 0 <= usage[k] <= 10**9})
                 for choice in item.get("choices", []):
                     delta = choice.get("delta") or {}
-                    if delta.get("tool_calls") or delta.get("function_call"):
+                    if delta.get("tool_calls") and payload.get("tools"):
+                        yield "calls", delta["tool_calls"]
+                    elif delta.get("tool_calls") or delta.get("function_call"):
                         raise ValueError
                     text, buffered = safe_prefix(buffered + (delta.get("content") or ""), record["key"])
                     if text:
                         yield "delta", text
                     reason = choice.get("finish_reason")
+                    if reason == "tool_calls" and payload.get("tools"):
+                        stats["finish_reason"] = reason
                     if reason in ("stop", "length", "content_filter"):
                         stats["finish_reason"] = reason
         if provider.cancelled:
@@ -256,14 +275,14 @@ async def generate(provider, record, payload, stats):
     yield "error", ERRORS[code]
 
 
-def mount(app, store, lock):
+def mount(app, store, lock, broker, mcp):
     provider = ApiProvider()
     pending = {}
 
     @app.post("/api/chat-api/preview")
     async def preview(value: Preview):
         record = settings(value.revision)
-        payload, info = prepare(store, value, record)
+        payload, info = prepare(store, value, record, mcp)
         token = secrets.token_urlsafe()
         pending.clear()
         pending[token] = (time.monotonic()+120, value, payload, info)
@@ -277,8 +296,9 @@ def mount(app, store, lock):
             raise HTTPException(409, "Confirme novamente o envio.")
         _, value, payload, info = plan
         record = settings(value.revision)
-        if lock.locked() or prepare(store, value, record) != (payload, info):
+        if lock.locked() or prepare(store, value, record, mcp) != (payload, info):
             raise HTTPException(409, "Conversa ocupada ou alterada. Confira novamente.")
+        history = store.messages(value.conversation)
         await lock.acquire()
         provider.begin()
         cid = value.conversation
@@ -296,9 +316,15 @@ def mount(app, store, lock):
             stats = info | dict(engine_kind="api", usage={}, finish_reason=None)
             parts = []
             try:
-                async with aclosing(generate(provider, record, payload, stats)) as stream:
+                if value.kind == "agent" or info["compact"]:
+                    source = api_tasks.run(provider, record, payload, stats, store, value, broker, mcp, history, generate)
+                else:
+                    source = generate(provider, record, payload, stats)
+                async with aclosing(source) as stream:
                     async for name, data in stream:
-                        if name == "error":
+                        if name == "activity":
+                            yield event("activity", data)
+                        elif name == "error":
                             stats.update(error=data, finish_reason="erro")
                             yield event("error", {"detail": data})
                         else:
@@ -311,12 +337,12 @@ def mount(app, store, lock):
                     stats["elapsed"] = time.monotonic() - started
                     stats["truncated"] = stats["finish_reason"] == "length"
                     usage = stats["usage"]
-                    if "total_tokens" not in usage and {"prompt_tokens","completion_tokens"} <= usage.keys():
+                    if not stats.get("calls") and "total_tokens" not in usage and {"prompt_tokens","completion_tokens"} <= usage.keys():
                         usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
                     stats["generated_tokens"] = usage.get("completion_tokens")
-                    used = usage.get("total_tokens") or info["estimate"]
+                    used = stats.get("task_tokens") or usage.get("total_tokens") or info["estimate"]
                     store.put("api-used:"+cid, info["used"]+used)
-                    if usage.get("prompt_tokens"):
+                    if usage.get("prompt_tokens") and not stats.get("calls"):
                         factor = max(1.25, 3.75*usage["prompt_tokens"]/info["chars"])
                         store.put("api-factor:"+value.revision, factor)
                     store.add_message(cid, "assistant", "".join(parts), stats=stats)

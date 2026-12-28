@@ -164,7 +164,7 @@ def create_app(data_dir=None):
     app.state.media = media
     app.state.chat_library = library_manager
     api_config.mount(app)
-    external = api_chat.mount(app, store, engine.generation_lock)
+    external = api_chat.mount(app, store, engine.generation_lock, approvals, mcp)
     chat_library.mount(app, library_manager, lambda: Settings(**store.get('settings',{})).folders, media)
 
     @app.middleware('http')
