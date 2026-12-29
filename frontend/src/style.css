@@ -122,3 +122,5 @@ header{height:72px;min-height:72px;padding:0 24px}.heading{gap:18px}.model-switc
 .context-memory-trigger{font-size:11px;padding:5px 8px;margin:8px 0}.dialog .context-memory pre{max-height:45dvh}
 
 .panel p{overflow-wrap:anywhere}.dialog details pre{max-height:45dvh;overflow:auto}
+
+.processing-mode{min-width:0;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;flex-shrink:0}

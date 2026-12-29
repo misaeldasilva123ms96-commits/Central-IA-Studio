@@ -2,6 +2,12 @@
 
 O chat começa em Local. O modo API é opcional. O agente também começa local. A assistência de mídia permanece sempre local. Abrir o painel e salvar a configuração não consultam o provedor.
 
+## Primeiro acesso
+
+O assistente usa a RAM disponível e a estimativa de espaço para modelos GGUF. Se houver pouca memória para o modelo de demonstração ou para o Qwen Coder, feche programas e tente novamente ou selecione **Configurar API**. Essa opção apenas abre o painel. O modo Local é o padrão e **Concluir sem baixar modelo** não exige chave nem download. O modelo de demonstração incluído na instalação continua disponível.
+
+O cabeçalho mostra **Local** ou **API** com o domínio selecionado, separadamente para conversa e agente. O aplicativo sempre inicia em Local, mesmo com credencial salva. Remover ou substituir a chave durante uma sessão de API bloqueia novos envios e mostra **API indisponível**. Escolha Local explicitamente ou configure a API e selecione **Reler configuração**. A remoção não cancela cobranças de pedidos já enviados.
+
 ## Procedimento para o proprietário
 
 1. No Windows, abra **API externa opcional** nas configurações. Confira o domínio e o caminho HTTPS na documentação do provedor. Informe a base (por exemplo, `https://provider.example/v1`), sem parâmetros, credenciais ou o sufixo `/chat/completions`.

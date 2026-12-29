@@ -66,8 +66,9 @@ def run(directory):
             assert server.started
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(
+                    channel="msedge" if sys.platform == "win32" else None,
                     executable_path=None
-                    if os.environ.get("CENTRAL_USE_BUNDLED_BROWSER") == "1"
+                    if sys.platform == "win32" or os.environ.get("CENTRAL_USE_BUNDLED_BROWSER") == "1"
                     else "/usr/bin/chromium"
                 )
                 page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -78,11 +79,38 @@ def run(directory):
                 requests = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda request: requests.append(request.url))
+                def low_memory(route):
+                    response = route.fetch()
+                    data = response.json()
+                    data.update(free_mib=512, recommended=False)
+                    data["profile"]["max_gguf_mib"] = 0
+                    route.fulfill(response=response, json=data)
+                page.route("**/api/chat-model/status", low_memory)
                 page.goto(url)
                 welcome = page.get_by_role(
                     "dialog", name="Bem-vindo ao Central IA Studio!"
                 )
                 expect(welcome).to_be_visible()
+                expect(welcome).to_contain_text("Pouca memória")
+                expect(welcome).to_contain_text("Feche outros programas")
+                expect(welcome).to_contain_text("cobrança")
+                expect(welcome).to_contain_text("fora do computador")
+                expect(welcome.get_by_role("button", name="Configurar API")).to_be_visible()
+                assert not any("/provider/" in u for u in requests)
+                welcome.get_by_role("button", name="Concluir sem baixar modelo").click()
+                mode = page.get_by_label("Modo de processamento", exact=True)
+                expect(mode).to_have_value("local")
+                assert not any("/provider/" in u or "/install" in u for u in requests)
+                page.get_by_title("Escolher modelo na biblioteca").click()
+                reopen = page.get_by_role("button", name="Abrir assistente de primeiro acesso")
+                reopen.click()
+                welcome.get_by_role("button", name="Configurar API").click()
+                expect(page.get_by_label("Chave de API", exact=True)).to_be_visible()
+                assert not any("/provider/test" in u or "/provider/save" in u for u in requests)
+                page.get_by_role("button", name="Conversas", exact=True).click()
+                expect(mode).to_have_value("local")
+                page.get_by_title("Escolher modelo na biblioteca").click()
+                reopen.click()
                 welcome.get_by_role("button", name="Explorar todos os modelos").click()
                 expect(
                     page.get_by_text("Catálogo de modelos · revisão 7")

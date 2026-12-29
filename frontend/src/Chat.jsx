@@ -8,19 +8,32 @@ import ContextBudget from './ContextBudget';
 import Dialog from './Dialog';
 import {ArrowDown,Download,SlidersHorizontal,Paperclip} from 'lucide-react';
 import {api,generate,uploadFile} from './api';
-export default function Chat({engine,profile,notify,onConfigure,onModels,onNavigate,historyHost,benchmark=false,onStats,defaultSystemPrompt,active=true,kind='chat',onBusy,otherBusy=false,toolsHost,extensions=[],onExtensions,automation=true}){
+export default function Chat({remote,setRemote,onVaultChange,engine,profile,notify,onConfigure,onModels,onNavigate,historyHost,benchmark=false,onStats,defaultSystemPrompt,active=true,kind='chat',onBusy,otherBusy=false,toolsHost,extensions=[],onExtensions,automation=true}){
  const [conversations,setConversations]=useState([]),[cid,setCid]=useState(''),[messages,setMessages]=useState([]),[text,setText]=useState(''),[system,setSystem]=useState(defaultSystemPrompt),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[live,setLive]=useState(null),[limits,setLimits]=useState(null),[away,setAway]=useState(false),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false),[historyLoading,setHistoryLoading]=useState(false),[historyError,setHistoryError]=useState(false),[historyVersion,setHistoryVersion]=useState(0);
  const [starterTools,setStarterTools]=useState(false);
- const [remote,setRemote]=useState(null),[preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
+ const [preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
  const [includeUsage,setIncludeUsage]=useState(true);
  const [budgets,setBudgets]=useState({});
  const external=!!remote && !benchmark;
+ const blocked=external&&remote.blocked;
+ useEffect(()=>{
+   if(blocked){setPreview(null);return;}
+   if(!external||!active)return;
+   let alive=true;
+   const refresh=()=>api('/provider/status',{}).then(config=>{
+     if(alive)onVaultChange(config);
+   }).catch(()=>{if(alive)onVaultChange({});});
+   refresh();
+   window.addEventListener('focus',refresh);
+   return ()=>{alive=false;window.removeEventListener('focus',refresh);};
+ },[active,external,blocked,remote?.revision,onVaultChange]);
  const [maxCalls,setMaxCalls]=useState(4),[compact,setCompact]=useState(false);
  const changeMode=async mode=>{
    if(mode==='local'){setCompact(false);setRemote(null);return;}
    setChecking(true);
    try{
      const config=await api('/provider/status',{});
+     onVaultChange(config);
      if(!config.configured)throw Error('Configure a API externa nos ajustes antes de selecioná-la.');
      if(kind==='agent'&&config.tool_support==='unsupported')throw Error('Modelo sem suporte a ferramentas. Use o chat convencional.');
      setIncludeUsage(true);setRemote(config);
@@ -67,6 +80,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
  };
  const create=async()=>{const title=(text||items[0]?.name||(kind==='agent'?'Nova tarefa':'Nova conversa'));const c=await api('/conversations',{title:Array.from(title).slice(0,60).join(''),kind});created.current=c.id;setCid(c.id);await refresh();return c.id;};
  const run=async(action='send',approved=null)=>{
+   if(blocked)return;
    if(external && !approved){
      if(checking||preview||busy||otherBusy||!text.trim())return;
      if(items.length){notify('Remova os anexos ou selecione Local.',true);return;}
@@ -118,7 +132,10 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
    <label>Modo <select aria-label={kind==='agent'?'Processamento do agente':'Modo de processamento'} value={external?'api':'local'} disabled={checking||busy||otherBusy||!!preview} onChange={e=>changeMode(e.target.value)}>
      <option value="local">Local</option><option value="api">API</option>
    </select></label>
-   {external&&<><strong>API · {new URL(remote.base_url).hostname}</strong>
+   {blocked&&<><span role="alert">Configuração da API alterada ou indisponível. Envio bloqueado. Escolha Local ou configure a API novamente.</span>
+     <button type="button" onClick={onConfigure}>Configurar API</button>
+     <button type="button" disabled={checking} onClick={()=>changeMode('api')}>Reler configuração</button></>}
+   {external&&!blocked&&<>
      {kind==='agent'&&<label>Máximo de chamadas <input type="number" min="1" max="8" style={{width:60}} value={maxCalls} disabled={busy||checking} onChange={e=>setMaxCalls(e.target.value)}/></label>}
      <label><input type="checkbox" checked={compact} disabled={busy||checking} onChange={e=>setCompact(e.target.checked)}/> Compactar histórico na API (+1 chamada)</label>
      <label><input type="checkbox" checked={includeUsage} disabled={busy||checking||!!preview}
@@ -127,7 +144,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
        value={budgets[cid||'new']||''} onChange={e=>setBudgets({...budgets,[cid||'new']:e.target.value})}/></label>
      <button type="button" disabled={busy||checking} onClick={()=>changeMode('api')}>Reler configuração</button></>}
  </div>}
- {preview&&<Dialog title="Confirmar envio à API" onClose={()=>setPreview(null)}>
+ {preview&&!blocked&&<Dialog title="Confirmar envio à API" onClose={()=>setPreview(null)}>
    <p><bdi>{remote.base_url}</bdi> · {preview.model}</p>
    <p>Sairão do computador a mensagem atual, as instruções do sistema e o texto do histórico ({preview.history} mensagens), inclusive conversas locais anteriores. </p>
    {kind==='agent'&&<>
@@ -145,7 +162,7 @@ export default function Chat({engine,profile,notify,onConfigure,onModels,onNavig
    <button className="primary" onClick={()=>{setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
  </Dialog>}
  {!external&&<ContextBudget {...{limits,memory,busy}} job={contextJob} onClear={clearMemory}/>}
- <Composer external={external} {...{text,setText,items,setItems,engine,kind,agentMode,setAgentMode,access,setAccess,internet,setInternet,workspace,setWorkspace,notify,extensions,skills,setSkills,onExtensions,autoSkills,setAutoSkills,automation}} inputRef={composer} busy={busy} disabled={checking||!!preview||historyLoading||historyError||otherBusy} onFiles={addFiles} onSend={()=>run()}/></div>
+ <Composer external={external} {...{text,setText,items,setItems,engine,kind,agentMode,setAgentMode,access,setAccess,internet,setInternet,workspace,setWorkspace,notify,extensions,skills,setSkills,onExtensions,autoSkills,setAutoSkills,automation}} inputRef={composer} busy={busy} disabled={blocked||checking||!!preview||historyLoading||historyError||otherBusy} onFiles={addFiles} onSend={()=>run()}/></div>
  {editing&&<Dialog title={editing.type==='rename'?'Renomear conversa':editing.type==='delete'?'Excluir conversa':'Editar mensagem'} onClose={()=>{if(!saving)setEditing(null);}}>{editing.type==='delete'?<p>Excluir “{editing.target.title}” e suas mensagens/anexos? Esta ação não pode ser desfeita.</p>:<label className="field"><span>{editing.type==='rename'?'Título':'Conteúdo'}</span>{editing.type==='rename'?<input autoFocus maxLength={200} value={editing.value} onChange={e=>setEditing({...editing,value:e.target.value})}/>:<textarea autoFocus value={editing.value} onChange={e=>setEditing({...editing,value:e.target.value})}/>}</label>}<div className="dialog-actions"><button disabled={saving} onClick={()=>setEditing(null)}>Cancelar</button><button className={editing.type==='delete'?'danger':'primary'} disabled={saving||(editing.type==='rename'&&!editing.value.trim())} onClick={saveEdit}>{editing.type==='delete'?'Excluir conversa':'Salvar'}</button></div></Dialog>}
  </div>;
 }
