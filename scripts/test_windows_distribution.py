@@ -256,6 +256,9 @@ def run(mode,model,fixture_mcp):
                 report['extraction_failure']=expect_failure(exe,blocked,root,[],['temporary','temp','_MEI'])
             finally:deny_write(bad,False)
         pid,profile,_=start_engine(app,model)
+        # Random sampling can reach EOS before the first delta or before abort arrives.
+        # Keep the real stream and require an actual interruption on both formats.
+        profile = profile | {'temperature': 0, 'top_k': 1}
         cid=app.api('/api/conversations',{'title':'Interromper geração real'})['id'];started=threading.Event();streamed=[]
         def stream():
             with app.http.stream('POST','/api/generate',json={'conversation':cid,'content':'Continue gerando','profile':profile|{'max_output':3000}},timeout=60) as response:

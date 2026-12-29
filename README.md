@@ -13,6 +13,8 @@ Converse offline, consulte documentos e use seus modelos GGUF sem movê-los.
 
 </div>
 
+> **Candidata interna 0.9.3 em validação.** O botão de download continua na 0.9.2. A candidata inicia em Local e oferece [API opcional e pesquisas por conversa](docs/API_CONFIG_093.md). O uso externo pode enviar dados ao provedor e gerar custos.
+
 > [Novidades e limitações da Beta](docs/BETA_092.md) · A busca pede confirmação para consultas reformuladas pelo modelo.
 
 > **0.9.2 — Beta Oficial · canal estável · sem Authenticode.** [Site oficial](https://misaeldasilva123ms96-commits.github.io/Central-IA-Studio/). Confira o hash do instalador e interrompa se o Windows bloquear.
@@ -60,7 +62,7 @@ Windows x64 build 17763 ou posterior, .NET Framework 4.8 e WebView2. O motor int
 
 ## Perguntas frequentes
 
-**Preciso de internet?** O chat integrado funciona offline. Com Internet ativa, é possível [permitir pesquisas sem revisão apenas nesta conversa](SECURITY.md). Atualizações, busca, serviços externos e downloads usam rede. [Privacidade](docs/PRIVACIDADE.md).
+**Preciso de internet?** O chat integrado funciona offline. Na candidata 0.9.3, com Internet ativa, é possível [permitir pesquisas sem revisão apenas nesta conversa](SECURITY.md). Atualizações, busca, serviços externos e downloads usam rede. [Privacidade](docs/PRIVACIDADE.md).
 
 **O histórico é apagado ao atualizar?** O Studio mantém os dados fora da instalação por padrão. Preserve backups e não mescle bancos manualmente.
 
