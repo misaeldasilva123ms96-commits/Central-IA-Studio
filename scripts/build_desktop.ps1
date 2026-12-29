@@ -1,10 +1,10 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $stage = 'work/desktop-stage/CentralIAStudio'
-$setup = 'work/desktop-output/CentralIAStudio-Setup-0.9.2-x64.exe'
+$setup = 'work/desktop-output/CentralIAStudio-Setup-0.9.3-x64.exe'
 Expand-Archive -LiteralPath Central-IA-Studio-Windows-x64.zip -DestinationPath work/desktop-stage
 $metadata = Get-Content "$stage/_internal/build-info.json" -Raw | ConvertFrom-Json
-if ($metadata.version -ne '0.9.2' -or $metadata.commit -ne (git rev-parse HEAD)) { throw 'Versão ou commit incorreto' }
+if ($metadata.version -ne '0.9.3' -or $metadata.commit -ne (git rev-parse HEAD)) { throw 'Versão ou commit incorreto' }
 $starter = New-Item -ItemType Directory -Path "$stage/starter"
 $name = 'Qwen3.5-0.8B-Q4_K_M.gguf'
 $revision = '6ab461498e2023f6e3c1baea90a8f0fe38ab64d0'
