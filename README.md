@@ -60,7 +60,7 @@ Windows x64 build 17763 ou posterior, .NET Framework 4.8 e WebView2. O motor int
 
 ## Perguntas frequentes
 
-**Preciso de internet?** O chat integrado funciona offline. Atualizações, busca, serviços externos e downloads usam rede. [Privacidade](docs/PRIVACIDADE.md).
+**Preciso de internet?** O chat integrado funciona offline. Com Internet ativa, é possível [permitir pesquisas sem revisão apenas nesta conversa](SECURITY.md). Atualizações, busca, serviços externos e downloads usam rede. [Privacidade](docs/PRIVACIDADE.md).
 
 **O histórico é apagado ao atualizar?** O Studio mantém os dados fora da instalação por padrão. Preserve backups e não mescle bancos manualmente.
 

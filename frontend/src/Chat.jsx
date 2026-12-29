@@ -55,7 +55,7 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    if(cid&&created.current===cid){created.current=null;setHistoryLoading(false);return;}
    if(cid){
      setMessages([]);setHistoryLoading(true);
-     Promise.all([api('/conversations/'+cid),api('/system-prompt/'+cid)]).then(([rows,prompt])=>{if(current){setMessages(rows);setSystem(prompt.content);const o=prompt.options||{};setAgentMode(o.agent_mode||'build');setAccess(o.access||'ask');setInternet(Boolean(o.internet));setWorkspace(o.workspace||'');setSkills(o.skills||[]);setAutoSkills(o.auto_skills!==false);}}).catch(e=>{if(current){setHistoryError(true);notify(e.message,true);}}).finally(()=>{if(current)setHistoryLoading(false);});
+     Promise.all([api('/conversations/'+cid),api('/system-prompt/'+cid),api('/conversations/'+cid+'/search-consent')]).then(([rows,prompt,consent])=>{if(current){setGrant(consent.enabled?cid:null);setMessages(rows);setSystem(prompt.content);const o=prompt.options||{};setAgentMode(o.agent_mode||'build');setAccess(o.access||'ask');setInternet(Boolean(o.internet));setWorkspace(o.workspace||'');setSkills(o.skills||[]);setAutoSkills(o.auto_skills!==false);}}).catch(e=>{if(current){setHistoryError(true);notify(e.message,true);}}).finally(()=>{if(current)setHistoryLoading(false);});
    }else{setMessages([]);setSystem(defaultSystemPrompt);setHistoryLoading(false);}
    return()=>{current=false;};
  },[cid,defaultSystemPrompt,historyVersion]);
@@ -79,8 +79,24 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    for(const item of pending){try{if(item.file.size>8*1024*1024)throw Error('Arquivo maior que 8 MiB.');const saved=await uploadFile(item.file);setItems(v=>v.map(a=>a.id===item.id?saved:a));}catch(e){setItems(v=>v.map(a=>a.id===item.id?{...a,uploading:false,error:e.message}:a));notify(e.message,true);}}
  };
  const create=async()=>{const title=(text||items[0]?.name||(kind==='agent'?'Nova tarefa':'Nova conversa'));const c=await api('/conversations',{title:Array.from(title).slice(0,60).join(''),kind});created.current=c.id;setCid(c.id);await refresh();return c.id;};
+ const [grant,setGrant]=useState(null),[confirmSearch,setConfirmSearch]=useState(null),[updatingGrant,setUpdatingGrant]=useState(false);
+ const searchesAllowed=!!cid&&grant===cid;
+ const changeSearch=async enabled=>{
+   setUpdatingGrant(true);
+   try{
+     const id=cid||await create();
+     const saved=await api('/conversations/'+id+'/search-consent',{enabled},'PUT');
+     setGrant(saved.enabled?id:null);
+     setConfirmSearch(null);
+   }catch(e){notify(e.message,true);}
+   finally{setUpdatingGrant(false);}
+ };
+ const toggleInternet=enabled=>{
+   setInternet(enabled);
+   if(!enabled&&searchesAllowed)changeSearch(false);
+ };
  const run=async(action='send',approved=null)=>{
-   if(blocked)return;
+   if(blocked||updatingGrant)return;
    if(external && !approved){
      if(checking||preview||busy||otherBusy||!text.trim())return;
      if(items.length){notify('Remova os anexos ou selecione Local.',true);return;}
@@ -162,7 +178,19 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    <button className="primary" onClick={()=>{setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
  </Dialog>}
  {!external&&<ContextBudget {...{limits,memory,busy}} job={contextJob} onClear={clearMemory}/>}
- <Composer external={external} {...{text,setText,items,setItems,engine,kind,agentMode,setAgentMode,access,setAccess,internet,setInternet,workspace,setWorkspace,notify,extensions,skills,setSkills,onExtensions,autoSkills,setAutoSkills,automation}} inputRef={composer} busy={busy} disabled={blocked||checking||!!preview||historyLoading||historyError||otherBusy} onFiles={addFiles} onSend={()=>run()}/></div>
+ {(searchesAllowed||(internet&&access!=='full'&&(!external||kind==='agent')))&&
+   <button type="button" className={'search-consent'+(searchesAllowed?' primary':'')} aria-pressed={searchesAllowed}
+     aria-label="Permitir pesquisas nesta conversa" disabled={updatingGrant||(!searchesAllowed&&(historyLoading||historyError||busy||!!preview))}
+     onClick={()=>searchesAllowed?changeSearch(false):setConfirmSearch(cid)}>
+     {searchesAllowed?'Pesquisas sem revisão · Desativar':'Permitir pesquisas nesta conversa'}
+   </button>}
+ {confirmSearch===cid&&<Dialog title="Permitir pesquisas nesta conversa?" onClose={()=>setConfirmSearch(null)}>
+   <p>Consultas escritas pelo modelo serão enviadas ao serviço de busca sem revisão e podem incluir dados da conversa ou dos arquivos.</p>
+   <p>Vale só para pesquisas nesta conversa até você desativar ou fechar o aplicativo. Links desconhecidos continuam exigindo aprovação fora do acesso completo. Desativar não desfaz envios já iniciados.</p>
+   <div className="dialog-actions"><button onClick={()=>setConfirmSearch(null)}>Cancelar</button>
+     <button className="primary" disabled={updatingGrant||!internet} onClick={()=>changeSearch(true)}>Permitir</button></div>
+ </Dialog>}
+ <Composer external={external} {...{text,setText,items,setItems,engine,kind,agentMode,setAgentMode,access,setAccess,internet,setInternet:toggleInternet,workspace,setWorkspace,notify,extensions,skills,setSkills,onExtensions,autoSkills,setAutoSkills,automation}} inputRef={composer} busy={busy} disabled={updatingGrant||blocked||checking||!!preview||historyLoading||historyError||otherBusy} onFiles={addFiles} onSend={()=>run()}/></div>
  {editing&&<Dialog title={editing.type==='rename'?'Renomear conversa':editing.type==='delete'?'Excluir conversa':'Editar mensagem'} onClose={()=>{if(!saving)setEditing(null);}}>{editing.type==='delete'?<p>Excluir “{editing.target.title}” e suas mensagens/anexos? Esta ação não pode ser desfeita.</p>:<label className="field"><span>{editing.type==='rename'?'Título':'Conteúdo'}</span>{editing.type==='rename'?<input autoFocus maxLength={200} value={editing.value} onChange={e=>setEditing({...editing,value:e.target.value})}/>:<textarea autoFocus value={editing.value} onChange={e=>setEditing({...editing,value:e.target.value})}/>}</label>}<div className="dialog-actions"><button disabled={saving} onClick={()=>setEditing(null)}>Cancelar</button><button className={editing.type==='delete'?'danger':'primary'} disabled={saving||(editing.type==='rename'&&!editing.value.trim())} onClick={saveEdit}>{editing.type==='delete'?'Excluir conversa':'Salvar'}</button></div></Dialog>}
  </div>;
 }

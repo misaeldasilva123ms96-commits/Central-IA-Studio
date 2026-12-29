@@ -38,7 +38,10 @@ def definitions(kind,mode,workspace,internet,attachments=False):
 
 
 class ApprovalBroker:
-    def __init__(self):self.pending={}
+    def __init__(self):
+        self.pending = {}
+        self.search_grants: set[str] = set()
+
     def create(self,proposal):
         aid=uuid.uuid4().hex;event=asyncio.Event()
         self.pending[aid]={'proposal':proposal,'event':event,'decision':None}
@@ -73,7 +76,26 @@ def resolve_path(workspace,value):
 
 # Only raw user messages and structured search results confer permission.
 # Preserve the entire token, including path, query, casing and percent escapes.
-USER_URL = re.compile(r"""(?<!\S)https?://[^\s]+|(?<=<)https?://[^\s<>]+(?=>)""", re.I)
+USER_URL = re.compile(r"""<(?P<exact>https?://[^\s<>]+)>|(?<!\S)[(\[“"]?(?P<bare>https?://[^\s<>]+)""", re.I)
+
+
+def typed_urls(text):
+    for match in USER_URL.finditer(text):
+        if match['exact']:
+            yield match['exact']
+            continue
+        url = match['bare']
+        pairs = {')': '(', ']': '[', '}': '{'}
+        excess = {end: url.count(end) - url.count(start) for end, start in pairs.items()}
+        n = len(url)
+        while n:
+            end = url[n - 1]
+            if excess.get(end, 0) > 0:
+                excess[end] -= 1
+            elif end not in '.,;:!?…“”"»':
+                break
+            n -= 1
+        yield url[:n]
 
 
 def search_urls(result):
@@ -91,10 +113,10 @@ def user_query(text):
 
 
 def conversation_urls(history, current_text):
-    urls = set(USER_URL.findall(current_text))
+    urls = set(typed_urls(current_text))
     for message in history:
         if message['role'] == 'user':
-            urls.update(USER_URL.findall(message['content']))
+            urls.update(typed_urls(message['content']))
         elif message['role'] == 'assistant':
             for activity in (message.get('stats') or {}).get('activities', []):
                 if activity.get('name') == 'web_search' and activity.get('status') == 'done':

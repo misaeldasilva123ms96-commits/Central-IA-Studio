@@ -109,6 +109,11 @@ class UndoInput(BaseModel):
 class ApprovalInput(BaseModel):
     allow: bool
 
+class SearchConsent(BaseModel):
+    model_config = ConfigDict(strict=True, extra='forbid')
+    enabled: bool
+
+
 class EditInput(BaseModel):
     content: str = Field(max_length=200000)
 
@@ -146,6 +151,7 @@ def create_app(data_dir=None):
         logger.info('Gerenciador iniciado')
         try:yield
         finally:
+            approvals.search_grants.clear()
             library_manager.cancel.set()
             await media.close()
             try:await mcp.close()
@@ -377,6 +383,20 @@ def create_app(data_dir=None):
             if not db.execute('SELECT 1 FROM conversations WHERE id=?',(cid,)).fetchone():
                 raise HTTPException(404,'Conversa não encontrada')
 
+    @app.get('/api/conversations/{cid}/search-consent')
+    async def get_search_consent(cid: str):
+        await asyncio.to_thread(ensure_conversation, cid)
+        return {'enabled': cid in approvals.search_grants}
+
+    @app.put('/api/conversations/{cid}/search-consent')
+    async def set_search_consent(cid: str, value: SearchConsent):
+        await asyncio.to_thread(ensure_conversation, cid)
+        if value.enabled:
+            approvals.search_grants.add(cid)
+        else:
+            approvals.search_grants.discard(cid)
+        return {'enabled': cid in approvals.search_grants}
+
     @app.get('/api/conversations/{cid}')
     def get_conversation(cid: str):
         ensure_conversation(cid)
@@ -400,6 +420,7 @@ def create_app(data_dir=None):
         with store.db() as db:
             attached=[r[0] for r in db.execute('SELECT attachment_id FROM message_attachments WHERE message_id IN (SELECT id FROM messages WHERE conversation=?)',(cid,))]
             db.execute('DELETE FROM conversations WHERE id=?',(cid,))
+            approvals.search_grants.discard(cid)
             for aid in attached:
                 db.execute('DELETE FROM attachments WHERE id=? AND id NOT IN (SELECT attachment_id FROM message_attachments)',(aid,))
             db.execute('DELETE FROM settings WHERE key=?',('session:'+cid,))
