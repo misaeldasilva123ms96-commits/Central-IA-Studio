@@ -49,3 +49,9 @@ Uma confirmação cobre a tarefa inteira e pode gerar várias chamadas cobradas.
 O limite é de uma a oito chamadas por tarefa, quatro por padrão. A última chamada não executa novas ferramentas se não houver orçamento para encaminhar o resultado. O limite de chamadas não substitui o limite financeiro do provedor. **Parar** interrompe a espera, a aprovação e o ciclo. Não desfaz ações anteriores nem garante estorno.
 
 **Compactar histórico na API** começa desmarcado. Com histórico, envia seu texto para uma chamada de resumo sem ferramentas, incluída no limite. O resumo temporário é usado como dados na tarefa atual. As mensagens originais e a memória compactada local são preservadas. Se o contexto ou orçamento não comportar uma solicitação, a operação para sem trocar de provedor.
+
+## Pesquisas na conversa
+
+No chat local ou no agente, ative Internet e escolha **Permitir pesquisas nesta conversa**. Leia o aviso antes de confirmar. O modelo poderá enviar consultas com dados da conversa ou dos arquivos ao buscador sem revisão. Clique em **Pesquisas sem revisão · Desativar** para voltar a revisar as próximas consultas, mesmo durante uma tarefa. Fechar o aplicativo encerra essa permissão. O acesso completo mantém suas próprias regras.
+
+Essa escolha não autoriza outras ferramentas. Fora do acesso completo, um endereço desconhecido ainda precisa de aprovação. O Studio ignora pontuação de frase no fim do endereço digitado e preserva parênteses equilibrados. Se o endereço terminar de propósito com pontuação, use `<https://example.org/a.>`.

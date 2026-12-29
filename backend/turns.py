@@ -121,13 +121,20 @@ async def run_turn(engine: InferenceProvider,store,broker,cid,messages,profile,p
                     protect_transfer(action, options)
                 for hop in range(4):
                     activity.update(public_action(action))
-                    if action['approval']:
+                    # Only built-in searches can use the live, conversation-scoped grant.
+                    granted = (action['approval'] and action['name'] == 'web_search'
+                               and not action.get('provider') and options['internet']
+                               and cid in broker.search_grants)
+                    if action['approval'] and not granted:
                         aid=broker.create(public_action(action));activity.update(status='approval',approval_id=aid)
                         yield 'activity',dict(activity)
                         allowed=await broker.wait(aid,engine.abort_event)
                         if not allowed:raise ValueError('Ação negada ou aprovação expirada. Nenhuma execução foi autorizada.')
                     if engine.abort_event.is_set():return
                     activity['status']='running';yield 'activity',dict(activity)
+                    # Streaming the activity yields control to the UI before dispatch.
+                    if granted and cid not in broker.search_grants:
+                        continue
                     try:
                         if action['name']=='load_skill':
                             from .extensions import load_skill
