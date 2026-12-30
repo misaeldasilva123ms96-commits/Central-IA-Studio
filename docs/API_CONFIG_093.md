@@ -1,6 +1,6 @@
-# Manual da candidata interna 0.9.3 para Windows x64
+# API opcional do Central IA Studio 0.9.3 Beta para Windows x64
 
-Use o [manual da 0.9.2](MANUAL_092.md) para requisitos, modelos locais e cópias de segurança. Os links de download desse manual são da versão pública anterior. Para testar a candidata, confira a origem e o SHA-256 do Setup da compilação em análise e use um ambiente isolado com dados fictícios. Interrompa se o Windows bloquear a instalação. Não substitua o perfil real por uma base de teste.
+Consulte o [manual da versão](MANUAL_093.md) para instalação, requisitos e backup.
 
 ## Configuração opcional de API
 

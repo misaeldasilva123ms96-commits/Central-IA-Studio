@@ -1,10 +1,10 @@
 # Instalação Windows 11 x64
 
-## Desktop 0.9.2 Beta no canal estável
+## Desktop 0.9.3 Beta no canal estável
 
-Para instalar pela primeira vez, baixe `CentralIAStudio-Setup-0.9.2-x64.exe` na [release oficial](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.2). Confira o SHA-256 e os [requisitos do computador](MANUAL_092.md#antes-de-instalar). O instalador ainda não tem Authenticode. Interrompa se o Windows bloquear.
+Para instalar pela primeira vez, baixe `CentralIAStudio-Setup-0.9.3-x64.exe` na [release oficial](https://github.com/misaeldasilva123ms96-commits/Central-IA-Studio/releases/tag/v0.9.3). Confira o SHA-256 e os [requisitos do computador](MANUAL_093.md#antes-de-instalar). O instalador ainda não tem Authenticode. Interrompa se o Windows bloquear.
 
-Se você já usa o Desktop 0.9.1, siga a [atualização integrada](MANUAL_092.md#atualização-pelo-studio). Para trazer dados de versões portáteis, consulte o [guia de migração](MIGRACAO_DE_DADOS.md) antes de iniciar.
+Se você já usa o Desktop 0.9.2, siga a [atualização integrada](MANUAL_093.md#atualização-pelo-studio). Para trazer dados de versões portáteis, consulte o [guia de migração](MIGRACAO_DE_DADOS.md) antes de iniciar.
 
 ## Pacote portátil ONEDIR
 
