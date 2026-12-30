@@ -246,9 +246,9 @@ def model_limits(item):
         return min((v for v in values if type(v) is int and v >= minimum), default=default)
 
     window = smallest(("context_length", "context_window", "max_context_length"), 128, None)
-    context = min(window or 4096, 2097152)
+    context = min(window, 2097152) if window else None
     output = smallest(("max_completion_tokens", "max_output_tokens"), 1, 2048)
-    return {"context": context, "max_output": min(output, context // 4, 2048 if window else 1024)}
+    return {"context": context, "max_output": min(output, context // 4, 2048) if context else min(output,512)}
 
 
 async def list_models(base, key):

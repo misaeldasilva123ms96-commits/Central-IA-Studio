@@ -1,17 +1,34 @@
 """Studio routes use the application's existing Host, Origin and CSRF guards."""
-import asyncio,csv,io,json,os,re,uuid,zipfile
+import asyncio,csv,io,json,os,re,tempfile,zipfile
 from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
 from fastapi.responses import FileResponse,Response
 from pydantic import BaseModel,ConfigDict,Field
-from starlette.background import BackgroundTask
+from starlette.responses import StreamingResponse
+
+
 from .providers import InferenceProvider
 from .media_config import MediaConfig
 from .media_domain import MediaParameters
 from .media_service import MediaService
 from .media_store import safe_output
 from .domain import Profile
+
+class FrameDownload(StreamingResponse):
+    def __init__(self, file, aid):
+        self.file=file
+        size=file.tell()
+        file.seek(0)
+        super().__init__(iter(lambda:file.read(256*1024),b''),media_type='application/zip',
+                         headers={'Content-Disposition':f'attachment; filename="quadros-{aid}.zip"',
+                                  'Content-Length':str(size)})
+
+    async def __call__(self,scope,receive,send):
+        try:
+            await super().__call__(scope,receive,send)
+        finally:
+            self.file.close()
 
 class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -115,17 +132,22 @@ def mount_media(app,media,store,engine,provider: InferenceProvider):
         folder=safe_output(parent['output_root'],parent['id'])
         paths=sorted(folder.glob('frame_*.png'))
         if not paths:raise HTTPException(404,'Quadros originais não encontrados')
-        destination=safe_output(parent['output_root'],parent['id']+'/export-'+uuid.uuid4().hex+'.zip')
-        with zipfile.ZipFile(destination,'x',zipfile.ZIP_DEFLATED) as archive:
-            for index,path in enumerate(paths):
-                if not path.resolve().is_relative_to(folder.resolve()):raise ValueError('Quadro fora da pasta gerenciada')
-                archive.write(path,f'frame_{index:06d}.png')
-            archive.writestr('metadata.json',json.dumps(item['metadata'],ensure_ascii=False,indent=2))
-        return FileResponse(destination,filename='quadros-'+item['id']+'.zip',background=BackgroundTask(destination.unlink,missing_ok=True))
+        file=tempfile.TemporaryFile(mode='w+b')
+        try:
+            with zipfile.ZipFile(file,'w',zipfile.ZIP_DEFLATED) as archive:
+                for index,path in enumerate(paths):
+                    if path.is_symlink() or not path.resolve().is_relative_to(folder.resolve()):
+                        raise ValueError('Quadro fora da pasta gerenciada')
+                    archive.write(path,f'frame_{index:06d}.png')
+                archive.writestr('metadata.json',json.dumps(item['metadata'],ensure_ascii=False,indent=2))
+            return FrameDownload(file,item['id'])
+        except BaseException:
+            file.close()
+            raise
     @router.get('/jobs/{jid}/frames')
     def frames(jid:str):
         current=job(jid)
-        return frame_download(dict(id=jid,job=jid,metadata=dict(source_job=jid,parameters=current['parameters'])))
+        return frame_download(dict(id=jid,job=jid,metadata=dict(source_job=current['runtime'].get('source_job',jid),parameters=current['parameters'])))
     @router.post('/open-folder')
     def open_folder(value:FolderInput):
         config=media.config()

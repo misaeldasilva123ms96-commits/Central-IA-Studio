@@ -1,5 +1,7 @@
 """Local exports with validated frames and explicit native codec capabilities."""
 import json,re,shutil,time
+from contextlib import contextmanager
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from PIL import Image,UnidentifiedImageError
 from .media_native import run_owned
@@ -26,13 +28,23 @@ def validate_frames(folder,count,width,height):
         except (OSError,UnidentifiedImageError) as error:raise ValueError('Quadro PNG inválido: '+path.name) from error
     return paths
 
+@contextmanager
+def temporary_output(target):
+    with NamedTemporaryFile(dir=target.parent, prefix='.studio-', suffix='.partial'+target.suffix, delete=False) as file:
+        path=Path(file.name)
+    try:
+        yield path
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def export_image(source,target,fmt):
     if fmt not in ('png','jpg'):raise ValueError('Formato de imagem não suportado')
     target=Path(target);target.parent.mkdir(parents=True,exist_ok=True)
-    temporary=target.with_name(target.name+'.tmp')
-    with Image.open(source) as image:
-        image.convert('RGB').save(temporary,format='PNG' if fmt=='png' else 'JPEG',**({'quality':95} if fmt=='jpg' else {}))
-    temporary.replace(target)
+    with temporary_output(target) as temporary:
+        with Image.open(source) as image:
+            image.convert('RGB').save(temporary,format='PNG' if fmt=='png' else 'JPEG',**({'quality':95} if fmt=='jpg' else {}))
+        temporary.replace(target)
     return dict(path=str(target),format=fmt)
 
 def export_gif(frames,target,fps,cancelled=lambda:False):
@@ -44,10 +56,11 @@ def export_gif(frames,target,fps,cancelled=lambda:False):
         for path in frames:
             if cancelled():raise ValueError('Exportação cancelada; quadros preservados')
             with Image.open(path) as image:images.append(image.convert('RGB'))
-        target=Path(target);temporary=target.with_name(target.name+'.tmp')
-        images[0].save(temporary,format='GIF',save_all=True,append_images=images[1:],duration=duration,loop=0,optimize=False)
-        if cancelled():temporary.unlink(missing_ok=True);raise ValueError('Exportação cancelada; quadros preservados')
-        temporary.replace(target)
+        target=Path(target)
+        with temporary_output(target) as temporary:
+            images[0].save(temporary,format='GIF',save_all=True,append_images=images[1:],duration=duration,loop=0,optimize=False)
+            if cancelled():raise ValueError('Exportação cancelada; quadros preservados')
+            temporary.replace(target)
         with Image.open(target) as result:
             actual_frames=result.n_frames
             actual_duration=0
@@ -114,18 +127,19 @@ def export_video(executable,ffprobe,folder,target,parameters,encoder,on_line,can
     frames=validate_frames(folder,parameters.frames,parameters.width,parameters.height)
     started=time.monotonic()
     # Keep suffix so FFmpeg selects the intended muxer; originals remain intact.
-    temporary=target.with_name(target.stem+'.partial'+target.suffix)
-    command=build_video_command(executable,'frame_%06d.png',temporary,
-                                fps=parameters.fps,frames=parameters.frames,encoder=encoder,
-                                start_number=int(frames[0].stem.removeprefix('frame_')))
-    result=run_owned(command,folder,on_line,cancelled=cancelled)
-    if result.get('cancelled') or cancelled():
-        temporary.unlink(missing_ok=True);raise ValueError('Exportação cancelada; quadros preservados')
-    if result['returncode']!=0:raise ValueError('Falha na conversão; quadros originais preservados')
-    probe=json.loads(native_text(ffprobe,['-v','error','-count_frames','-show_streams','-show_format','-of','json',str(temporary)],timeout=120))
-    stream=next((s for s in probe.get('streams',[]) if s.get('codec_type')=='video'),None)
-    if not stream or int(stream.get('nb_read_frames',0))!=len(frames) or (stream['width'],stream['height'])!=(parameters.width,parameters.height):
-        raise ValueError('A exportação alterou a quantidade de quadros ou dimensões; originais preservados')
-    temporary.replace(target)
+    with temporary_output(target) as temporary:
+        command=build_video_command(executable,'frame_%06d.png',temporary,
+                                    fps=parameters.fps,frames=parameters.frames,encoder=encoder,
+                                    start_number=int(frames[0].stem.removeprefix('frame_')))
+        result=run_owned(command,folder,on_line,cancelled=cancelled)
+        if result.get('cancelled') or cancelled():
+            raise ValueError('Exportação cancelada; quadros preservados')
+        if result['returncode']!=0:raise ValueError('Falha na conversão; quadros originais preservados')
+        probe=json.loads(native_text(ffprobe,['-v','error','-count_frames','-show_streams','-show_format','-of','json',str(temporary)],timeout=120))
+        stream=next((s for s in probe.get('streams',[]) if s.get('codec_type')=='video'),None)
+        if not stream or int(stream.get('nb_read_frames',0))!=len(frames) or (stream['width'],stream['height'])!=(parameters.width,parameters.height):
+            raise ValueError('A exportação alterou a quantidade de quadros ou dimensões; originais preservados')
+        if cancelled():raise ValueError('Exportação cancelada; quadros preservados')
+        temporary.replace(target)
     return dict(path=str(target),encoder=encoder,probe=probe,elapsed=time.monotonic()-started,
                 frames=len(frames),fps=parameters.fps)

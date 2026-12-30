@@ -51,6 +51,8 @@ def run(directory):
                     page.get_by_role("button", name="Carregar modelos").click()
                     listing.assert_not_awaited()
                     page.get_by_role("button", name="Consultar modelos").click()
+                    page.get_by_label("Modelos do provedor").select_option("org/demo")
+                    expect(page.get_by_text("Contexto não informado",exact=False)).to_be_visible()
                     page.get_by_label("Filtrar modelos").fill("small")
                     page.get_by_label("Modelos do provedor").select_option("~org/small:free")
                     expect(page.get_by_label("Identificador do modelo")).to_have_value("~org/small:free")
@@ -101,6 +103,7 @@ def run(directory):
                 assert probe.await_args.args[0]["parameter"] == "max_completion_tokens"
                 page.get_by_label("Endereço base HTTPS").fill("https://second.example/v1")
                 expect(test).to_be_disabled()
+                expect(policy).to_have_value("auto")
                 page.get_by_role("button", name="Remover credencial").click()
                 page.get_by_role("button", name="Confirmar remoção").click()
                 expect(test).to_be_disabled()
@@ -132,10 +135,11 @@ def run(directory):
                     prompt = page.get_by_role("dialog", name="Confirmar envio à API")
                     expect(prompt).to_contain_text("cobrança")
                     expect(prompt).to_contain_text("não garante um teto de gastos")
-                    expect(prompt.get_by_role("checkbox")).to_be_checked()
+                    expect(prompt.get_by_role("checkbox")).not_to_be_checked()
                     prompt.get_by_role("button", name="Cancelar").click()
                     assert not calls
                     submit.click()
+                    prompt.get_by_role("checkbox").check()
                     prompt.get_by_role("button", name="Confirmar envio", exact=True).click()
                     expect(page.get_by_text("Streaming OK", exact=True)).to_be_visible()
                     page.get_by_role("button", name="Interromper", exact=True).click()
@@ -159,6 +163,8 @@ def run(directory):
                     prompt.get_by_role("button", name="Cancelar").click()
                     assert len(calls) == 2
                     submit.click()
+                    expect(prompt.get_by_role("checkbox")).not_to_be_checked()
+                    prompt.get_by_role("checkbox").check()
                     confirm_send.click()
                     expect(alerts.filter(has_text="Resposta truncada")).to_be_visible()
                     assert len(calls) == 3 and "stream_options" not in calls[-1]

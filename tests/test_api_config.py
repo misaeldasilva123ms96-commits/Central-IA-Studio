@@ -404,12 +404,12 @@ def test_model_catalog_transport(monkeypatch, status, code):
 
 
 @pytest.mark.parametrize("item,expected", [
-    ({}, {"context":4096, "max_output":1024}),
+    ({}, {"context":None, "max_output":512}),
     ({"context_length":100000, "top_provider":{"context_length":32000, "max_completion_tokens":768}},
      {"context":32000, "max_output":768}),
     ({"context_length":2048, "max_output_tokens":300}, {"context":2048, "max_output":300}),
     ({"context_window":8192, "max_completion_tokens":99999}, {"context":8192, "max_output":2048}),
-    ({"context_length":False, "max_tokens":"bad", "top_provider":[]}, {"context":4096, "max_output":1024}),
+    ({"context_length":False, "max_tokens":"bad", "top_provider":[]}, {"context":None, "max_output":512}),
     ({"context_length":128}, {"context":128, "max_output":32}),
 ])
 def test_model_token_defaults(item, expected):
