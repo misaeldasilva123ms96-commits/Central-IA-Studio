@@ -3,7 +3,7 @@ import {api} from './api';
 import Dialog from './Dialog';
 
 const defaults = {max_output:512, context:4096};
-const autoDefaults = {...defaults,max_output:1024};
+const autoDefaults = defaults;
 const initial = {base_url:'', model:'', ...autoDefaults};
 const presets = {
   OpenRouter:'https://openrouter.ai/api/v1',
@@ -55,7 +55,15 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
   const [filter,setFilter] = useState('');
   const visible = models.filter(m=>(!freeOnly||m.endsWith(':free')||m==='openrouter/free')&&m.toLowerCase().includes(filter.trim().toLowerCase()));
   const clearList = ()=>{setModels([]);setLimits({});setFilter('');setFreeOnly(false);};
-  const automatic = (id,table=limits)=>Object.hasOwn(table,id)?table[id]:autoDefaults;
+  const automatic = (id,table=limits)=>{
+    const entry=Object.hasOwn(table,id)?table[id]:null;
+    const context=Number.isInteger(entry?.context)&&entry.context>=128?entry.context:defaults.context;
+    const output=Number.isInteger(entry?.max_output)&&entry.max_output>0?entry.max_output:defaults.max_output;
+    return {context,max_output:Math.min(output,Math.floor(context/4))};
+  };
+  const knownContext=Object.hasOwn(limits,form.model)&&Number.isInteger(limits[form.model]?.context);
+  const validTokens=Number.isInteger(form.max_output)&&form.max_output>0&&form.max_output<=524288&&
+    Number.isInteger(form.context)&&form.context>=128&&form.context<=2097152&&form.max_output<form.context;
   const chooseTokens = mode=>{
     setTokenMode(mode);
     if(mode!=='manual')setForm(old=>({...old,...(mode==='auto'?automatic(old.model):defaults)}));
@@ -89,7 +97,7 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
       panel.current?.scrollIntoView({block:'start'});
     }
   },[startOpen]);
-  const dirty = hasKey || !saved || Object.keys(initial).some(k=>form[k]!==saved[k]);
+  const dirty = hasKey || !saved || tokenMode!==saved.token_mode || Object.keys(initial).some(k=>form[k]!==saved[k]);
   const edit = (name,value) => {
     setForm(old=>({...old,[name]:value,...(name==='model'&&tokenMode==='auto'?automatic(value):{})}));
     setMessage('');
@@ -104,7 +112,7 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
     try {
       let data={};
       if(action==='save') {
-        data={...form,key:key.current.value.trim()};
+        data={...form,token_mode:tokenMode,key:key.current.value.trim()};
         key.current.value='';
         setHasKey(false);
       }
@@ -132,8 +140,7 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
       setAlternative(false);
       if(action!=='save'){
         clearList();
-        setTokenMode(res.configured&&
-          (res.max_output!==autoDefaults.max_output||res.context!==autoDefaults.context)?'manual':'auto');
+        setTokenMode(res.configured?res.token_mode:'auto');
       }
       setPreset(presetFor(res.base_url));
       setSaved(res.configured ? res : null);
@@ -206,9 +213,9 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
           <option value="manual">Manual</option>
         </select>
       </label>
-      {tokenMode==='auto'&&<p>{Object.hasOwn(limits,form.model)
+      {tokenMode==='auto'&&<p>{knownContext
         ?'Sugestão do Studio com base no catálogo. Reserva de até 2.048 tokens por resposta. Limites ausentes usam valores conservadores.'
-        :'Carregue os modelos e escolha um para ajustar os limites. Sem dados do catálogo, usamos 1.024 e 4.096.'}</p>}
+        :'Contexto não informado ou catálogo não carregado. Os valores exibidos são limites locais, não a capacidade confirmada do modelo. Escolha Manual para ajustá-los.'}</p>}
       {form.max_output<1024&&form.context>=4096&&<button type="button" disabled={busy} onClick={()=>{
         setTokenMode('manual');
         setForm(old=>({...old,max_output:Math.min(1024,automatic(old.model).max_output)}));
@@ -220,7 +227,7 @@ export default function ApiSettings({startOpen=false,onVaultChange}) {
         </label>)}
       <p>Selecione na lista ou digite o identificador manualmente. Salvar substitui a configuração anterior.</p>
       <p>Use os limites documentados pelo provedor. Ao editar o endereço, digite a chave novamente.</p>
-      <button disabled={busy || !form.base_url || !form.model || (!hasKey && saved?.base_url!==form.base_url)}
+      <button disabled={busy || !validTokens || !form.base_url || !form.model || (!hasKey && saved?.base_url!==form.base_url)}
         onClick={()=>run('save')}>Salvar no cofre</button>
       <button disabled={busy || dirty} onClick={()=>{if(!alternative) setTools(true);setDialog('test');}}>{alternative?'Tentar max_completion_tokens':'Testar conexão da API'}</button>
       <button disabled={busy || !saved} onClick={()=>setDialog('remove')}>Remover credencial</button>

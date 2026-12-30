@@ -14,7 +14,7 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
  const [preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
  const [includeUsage,setIncludeUsage]=useState(true);
  const [budgets,setBudgets]=useState({});
- const [remember,setRemember]=useState(true);
+ const [remember,setRemember]=useState(false);
  const [chatConsent,setChatConsent]=useState('');
  const external=!!remote && !benchmark;
  const blocked=external&&remote.blocked;
@@ -118,6 +118,7 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
          setChecking(false);
          return run(action,next);
        }
+       setRemember(false);
        setPreview(next);
      }catch(e){notify(e.message,true);}finally{setChecking(false);}
      return;

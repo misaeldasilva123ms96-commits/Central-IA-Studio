@@ -121,7 +121,9 @@ class MediaService:
             role=c['role']
             for package in packages.values():
                 if package.get('source_hashes',{}).get(role)==c['sha256'] and role in package['paths']:
-                    yield Path(package['paths'][role])
+                    candidate=Path(package['paths'][role])
+                    if candidate.is_file():
+                        yield candidate
             path=root/c['filename']
             if path.is_file() and path.resolve().is_relative_to(root.resolve()):
                 yield path
@@ -144,6 +146,14 @@ class MediaService:
             models.append(dict(model,local_candidate=available,total_bytes=sum(c['size'] for c in model['components']),installed=present and not busy,
                                installation=self.db.install(model['id']),package=package,
                                status='installing' if busy else 'installed' if present else 'not-installed'))
+        visible={m['id'] for m in models}
+        for key,package in packages.items():
+            if key.startswith('local-') and key not in visible:
+                paths=package['paths']
+                primary=next((paths[r] for r in ('model','diffusion-model','diffusion') if r in paths),key)
+                models.append(dict(id=key,name=Path(primary).name,local=True,unavailable=True,
+                                   categories=['Vínculo local'],capabilities=[],installed=False,package=package,
+                                   quantization='—',total_bytes=0))
         ram=psutil.virtual_memory()
         return dict(config=config.model_dump(),models=models,
                     weight_files=[str(p) for p in media_local.files(config.models_directory)],
@@ -215,7 +225,7 @@ class MediaService:
                 if stopped():raise DownloadCancelled()
                 self.db.set_install(model_id,'verifying',dict(component=component['filename'],progress=None,total_bytes=total,verified_bytes=done))
                 if directory:
-                    matches=[p for p in candidates if p.stat().st_size==component['size'] and (p.name==component['filename'] or p.name.endswith('-'+component['filename']))]
+                    matches=[p for p in candidates if p.is_file() and p.stat().st_size==component['size'] and (p.name==component['filename'] or p.name.endswith('-'+component['filename']))]
                     path=next((p for p in matches if verify_file(p,component)),None)
                     if not path:raise ValueError('Componente ausente ou SHA-256 incorreto: '+component['filename'])
                     owned[component['role']]=False
@@ -244,7 +254,11 @@ class MediaService:
         if model_id in self.installations:self.installations[model_id][0].set()
         return dict(requested=True)
     def uninstall(self,model_id,delete_files=True):
-        model=self.resolve_model(model_id);package=self.db.package(model_id)
+        package=self.db.package(model_id)
+        if model_id.startswith('local-'):
+            delete_files=False
+        else:
+            model=self.resolve_model(model_id)
         if model_id in self.installations or self.db.has_pending(model_id):
             raise ValueError('Cancele as tarefas deste modelo antes de desinstalar')
         if not package:raise ValueError('Modelo não instalado')
@@ -252,7 +266,7 @@ class MediaService:
         if delete_files:
             for component in model['components']:
                 role=component['role'];path=Path(package['paths'][role])
-                if model.get('local') or not package.get('owned',{}).get(role):continue
+                if not package.get('owned',{}).get(role):continue
                 expected=component_target(package['root'],component)
                 shared=any(path==Path(other).resolve() for p in others for other in p.get('paths',{}).values())
                 if path==expected and not shared and not path.is_symlink() and verify_file(path,component):
@@ -287,8 +301,17 @@ class MediaService:
         self.cancellations.setdefault(jid,threading.Event()).set()
         return self.db.change_job(jid,status='cancelled' if job['status']=='waiting' else None,cancel_requested=True)
     def enqueue_export(self,jid,fmt):
+        with self.db.lock:
+            return self._queue_export(jid,fmt)
+
+    def _queue_export(self,jid,fmt):
         if fmt not in ('mp4','gif','webm','png','jpg','frames'):raise ValueError('Formato não suportado')
         original=self.db.job(jid)
+        if original['status'] not in TERMINAL:raise ValueError('Aguarde a geração terminar para exportar')
+        source=original.get('runtime',{}).get('source_job')
+        if source:
+            original=self.db.job(source)
+            jid=source
         parameters=MediaParameters(**original['parameters']);parameters.output_format=fmt
         folder=safe_output(original['output_root'],original['id'])
         if original['status'] not in TERMINAL:raise ValueError('Aguarde a geração terminar para exportar')

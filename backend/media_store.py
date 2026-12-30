@@ -78,6 +78,9 @@ class MediaStore:
             if db.execute("""SELECT 1 FROM media_jobs WHERE json_extract(value,'$.runtime.source_job')=?
                            AND status NOT IN ('completed','failed','cancelled')""",(jid,)).fetchone():
                 raise ValueError('Aguarde a exportação terminar.')
+            if db.execute("""SELECT 1 FROM media_jobs WHERE json_extract(value,'$.runtime.source_job')=?
+                           AND status='completed' LIMIT 1""",(jid,)).fetchone():
+                raise ValueError('Esta geração mantém os quadros de uma exportação derivada. Remova primeiro a exportação derivada do histórico.')
             db.execute('DELETE FROM media_assets WHERE job=?',(jid,))
             db.execute('DELETE FROM media_jobs WHERE id=?',(jid,))
         return dict(deleted=True,files_preserved=True)

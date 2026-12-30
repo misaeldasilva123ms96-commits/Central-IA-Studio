@@ -15,13 +15,16 @@ _FIELDS = {"base_url", "model", "max_output", "context", "key"}
 
 
 def validate(data, previous=None):
-    if set(data) != _FIELDS:
+    if set(data) - {'token_mode'} != _FIELDS:
         raise ValueError
     base = normalize(data["base_url"])
     model, output, context = data["model"], data["max_output"], data["context"]
     if (not isinstance(model, str) or not MODEL_ID.fullmatch(model)
             or type(output) is not int or not 1 <= output <= 524288
             or type(context) is not int or not 128 <= context <= 2097152 or output >= context):
+        raise ValueError
+    mode = data.get('token_mode', 'default' if (output,context)==(512,4096) else 'manual')
+    if mode not in ('manual','default','auto') or (mode=='default' and (output,context)!=(512,4096)):
         raise ValueError
     key = data["key"]
     if key == "" and previous and base == previous["base_url"]:
@@ -38,7 +41,7 @@ def validate(data, previous=None):
         if previous["key"] == key:
             tool_support = previous["tool_support"]
     return dict(base_url=base, model=model, max_output=output, context=context, key=key,
-                parameter=parameter, tool_support=tool_support)
+                parameter=parameter, tool_support=tool_support, token_mode=mode)
 
 
 def read(vault):
@@ -59,7 +62,7 @@ def read(vault):
 def public(record):
     if not record:
         return {"configured": False}
-    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision", "parameter", "tool_support")} | {
+    return {k: record[k] for k in ("base_url", "model", "max_output", "context", "revision", "parameter", "tool_support", "token_mode")} | {
         "configured": True}
 
 
