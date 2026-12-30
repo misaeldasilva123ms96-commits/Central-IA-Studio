@@ -1,3 +1,4 @@
+import {Hardware,Picks} from './Selector';
 import {MemoryAdvice} from './Welcome';
 import ApiSettings from './ApiSettings';
 import Updates from "./Updates";
@@ -35,30 +36,43 @@ function ChatSuggestion({section,scan,notify,models,choose}){
    notify(result.reused?'Modelo encontrado na biblioteca. Nenhuma cópia criada.':'Modelo validado e instalado na biblioteca.');
   }catch(e){notify(e.message,true)}finally{setBusy(false)}
  };
+ const selectStarter=async model=>{
+  if(downloading)return;
+  setBusy(true);
+  try{
+   const verified=await api('/chat-model/verify-starter',{});
+   if(verified.path!==model.path)throw new Error('Atualize a biblioteca antes de selecionar o modelo.');
+   await choose(model);
+   document.getElementById('models-library')?.scrollIntoView();
+  }catch(e){notify(e.message,true)}finally{setBusy(false)}
+ };
  const hw=info.profile;
  const local=models.find(m=>m.size===info.size && m.name.toLowerCase().endsWith('qwen2.5-coder-1.5b-instruct-q4_k_m.gguf') && m.metadata?.['general.architecture']);
  const external=models.filter(m=>m.metadata?.['general.architecture']&&m.size>0&&m!==local&&!m.name.toLowerCase().startsWith('qwen2.5-0.5b-instruct-'));
  return <section className="panel" ref={useCallbackRef}>
-  <h3>{info.recommended?'Recomendado agora · Qwen2.5 Coder 1,5B':hw && hw.max_gguf_mib < 469 ? 'Modelos locais' : hw && hw.max_gguf_mib >= 508 ? 'Modelo de demonstração · Qwen3.5 0,8B' : 'Opção leve · Qwen2.5 0,5B'}</h3>
+  <h2>Modelos recomendados</h2><p>Escolha de acordo com o que você quer fazer.</p>
   <MemoryAdvice status={info}/>
+  <Hardware info={info}>
   <p>{info.cores} núcleos · {info.free_mib} MiB livres · {info.probing?'GPU em verificação':info.gpu?'GPU detectada'+(info.dedicated_mib?' · '+info.dedicated_mib+' MiB dedicados':''):'CPU como referência'}. Para o Coder, recomendamos ao menos {info.required_mib} MiB livres, 8 GB de RAM e dois núcleos.</p>
-  {hw&&<details><summary>Perfil de hardware · {hw.ram_class_gib || 'abaixo de 4'} GB · {{cpu:'CPU',shared:'GPU compartilhada ou limitada',dedicated:'GPU dedicada'}[hw.graphics]}</summary>
+  {hw&&<details><summary>Orçamento de execução · {{cpu:'CPU',shared:'GPU compartilhada ou limitada',dedicated:'GPU dedicada'}[hw.graphics]}</summary>
    <p>{hw.cpu} · {hw.instructions.join(', ')||'instruções não identificadas'}. Dispositivos de mídia detectados: {hw.backends.join(', ')||'sem GPU confirmada'}.</p>
    {hw.unconfirmed_cpu?.length>0&&<p className="warning">Instruções do motor integrado ainda não confirmadas · {hw.unconfirmed_cpu.join(', ')}. Confira a compatibilidade antes de iniciar.</p>}
    <p>Para começar, use {hw.threads} threads e contexto de {hw.context} tokens. Ajustes manuais são preservados.</p>
    <p>Reserva de {hw.reserve_mib} MiB para o sistema. Estimativa conservadora para GGUF externo · até {hw.max_gguf_mib} MiB por arquivo. O consumo varia com a arquitetura e o contexto.</p>
    {external.length>0&&<ul>{external.map(m=><li key={m.path}>{m.name} · {m.size<=hw.max_gguf_mib*1048576?'dentro da estimativa':'acima da estimativa atual'}</li>)}</ul>}
   </details>}
+  </Hardware>
+  <Picks {...{info,models}} choose={selectStarter} coder={local} details={<>
+  {downloading?<><progress max={info.size} value={info.progress.received||0}/> {bytes(info.progress.received||0)} de {bytes(info.size)} <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button></>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
+   <button onClick={()=>{if(window.confirm('Baixar o Qwen Coder do Hugging Face e aceitar a licença Apache 2.0? O SHA-256 será verificado.'))install(false)}}><Download size={16}/>Baixar modelo · {bytes(info.size)}</button>
+  </>}
+  <details><summary>Detalhes</summary>Q4_K_M · Apache 2.0 · Qwen no Hugging Face. Recomendamos {info.required_mib} MiB livres e dois núcleos.</details>
+  </>}/>
   <details><summary>Qwen2.5 0,5B · opção de baixo consumo</summary>
    <p>Modelo original da 0.9.1. O Studio procura uma cópia idêntica na biblioteca antes de baixar do Hugging Face.</p>
    <button disabled={downloading} onClick={()=>install(false,true)}>Aceitar Apache 2.0 e obter Qwen2.5 · {bytes(491400032)}</button>
   </details>
   <ModelCatalog expanded={section==="catalog"} {...{info,scan,notify,setBusy}} busy={downloading}/>
-  <p>O Coder 1,5B Q4_K_M é opcional. O modelo inicial e os seus GGUFs permanecem disponíveis.</p>
-  {downloading?<><progress max={info.size} value={info.progress.received||0}/> {bytes(info.progress.received||0)} de {bytes(info.size)} <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button></>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
-   <p>Ao baixar, você aceita a licença Apache 2.0. Origem oficial Qwen no Hugging Face. O Studio confere o SHA-256 antes de instalar.</p>
-   <button onClick={()=>install(false)}><Download size={16}/>Baixar Coder 1,5B · {bytes(info.size)}</button>
-  </>}
  </section>
 }
 
@@ -77,6 +91,7 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
  };
  useEffect(()=>{scan();},[]);
  const [section,setSection]=useState(initialSection);
+ const [target,setTarget]=useState('suggest');
  useEffect(()=>{
    if(!initialSection)return;
    setSection(initialSection);
@@ -87,10 +102,15 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
  const choose=async m=>{try{if(m.projector){if(!selected){notify('Selecione primeiro o modelo de visão e depois seu projetor.',true);return;}setProfile(p=>({...p,projector:m.path}));setDiagnostic(m);notify('Projetor definido no perfil. Reinicie o motor para aplicar.');return;}const next=await api('/profiles?model='+encodeURIComponent(m.path));setProfile(next);setSelected(m.path);setDiagnostic(m);}catch(e){notify(e.message,true);}};
  const start=async m=>{if(starting)return;setStarting(true);try{await api('/engine/start',{path:m.path,profile});notify('Motor iniciando. O carregamento pode demorar; acompanhe os logs.');refreshEngine();}catch(e){notify(e.message,true);}finally{setStarting(false);}};
  return <section className="page"><div className="section-top"><div><h2>Biblioteca de modelos</h2><p>Seus GGUF permanecem nas pastas originais.</p></div><button disabled={loading} onClick={scan}><RefreshCw size={16}/>Atualizar</button></div>
- <ApiSettings startOpen={initialSection==='api'} onVaultChange={onVaultChange}/>
- <label className="field"><span>Pasta com modelos (GGUF)</span><div className="inline"><input aria-label="Pasta com modelos (GGUF)" value={folder} placeholder="D:\MODELO LOCAL" onChange={e=>setFolder(e.target.value)}/><button onClick={()=>setPicker(true)}><FolderOpen size={17}/>Selecionar pasta</button><button onClick={async()=>{if(folder.trim()){await folders([...settings.folders,folder]);setFolder('');}}}><FolderPlus size={17}/>Adicionar pasta</button></div></label>{picker&&<FolderPicker initial={folder||settings.folders[0]||''} onClose={()=>setPicker(false)} onSelect={path=>{setFolder(path);setPicker(false);}}/>}<div className="folder-list">{settings.folders.map(f=><div key={f}><code>{f}</code><button title="Remover pasta da busca; não apaga arquivos" onClick={()=>folders(settings.folders.filter(x=>x!==f))}>Remover</button></div>)}</div>
- <button onClick={()=>{setSection('');onWelcome();}}>Abrir assistente de primeiro acesso</button>
+ <nav className="smart-nav">{[['suggest','Recomendados'],['library','Meus modelos'],['api','API']].map(([key,name])=><button key={key} aria-current={target===key?'location':undefined} onClick={()=>{setTarget(key);document.getElementById('models-'+key)?.scrollIntoView({block:'start'});}}>{name}</button>)}</nav>
+ <div id="models-suggest">
  <ChatSuggestion section={section} {...{scan,notify,choose}} models={library.models}/>
+ <button onClick={()=>{setSection('');onWelcome();}}>Abrir assistente de primeiro acesso</button>
+ </div>
+ <div id="models-api"> <ApiSettings startOpen={initialSection==='api'} onVaultChange={onVaultChange}/>
+</div>
+ <div id="models-library"> <label className="field"><span>Pasta com modelos (GGUF)</span><div className="inline"><input aria-label="Pasta com modelos (GGUF)" value={folder} placeholder="D:\MODELO LOCAL" onChange={e=>setFolder(e.target.value)}/><button onClick={()=>setPicker(true)}><FolderOpen size={17}/>Selecionar pasta</button><button onClick={async()=>{if(folder.trim()){await folders([...settings.folders,folder]);setFolder('');}}}><FolderPlus size={17}/>Adicionar pasta</button></div></label>{picker&&<FolderPicker initial={folder||settings.folders[0]||''} onClose={()=>setPicker(false)} onSelect={path=>{setFolder(path);setPicker(false);}}/>}<div className="folder-list">{settings.folders.map(f=><div key={f}><code>{f}</code><button title="Remover pasta da busca; não apaga arquivos" onClick={()=>folders(settings.folders.filter(x=>x!==f))}>Remover</button></div>)}</div>
+</div>
  {library.errors.map((e,i)=><p className="warning" key={i}>{e.path}: {e.error}</p>)}
  <div className="table-wrap"><table><thead><tr><th>Modelo (GGUF)</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>{library.models.map(m=><tr key={m.path} className={selected===m.path?'selected':''}><td><button className="text-button" onClick={()=>choose(m)}>{m.name}</button><small>{m.path}</small>{m.projector&&<small className="accent">Projetor de visão (mmproj)</small>}{engine.active_path===m.path&&<small className="accent">Em execução</small>}</td><td>{bytes(m.size)}</td><td>{m.metadata.quantization||'Não identificada'}</td><td><div className="actions"><button onClick={()=>choose(m)}>{m.projector?'Usar projetor':'Selecionar'}</button><button disabled={m.projector||selected!==m.path||engine.owned||starting||!m.metadata.gguf_version} onClick={()=>start(m)}><Play size={14}/>{starting?'Iniciando…':'Iniciar'}</button></div></td></tr>)}</tbody></table>{!library.models.length&&<div className="table-empty"><h3>{loading?'Buscando arquivos…':'Nenhum GGUF encontrado.'}</h3><p>Adicione uma pasta com arquivos .gguf para listar os modelos.</p></div>}</div>
  <h3>Modelos de imagem e vídeo</h3>

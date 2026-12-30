@@ -1,5 +1,6 @@
 """Optional, explicitly requested GGUF. No calls to the Hub at startup."""
 from pathlib import Path
+import platform
 import threading
 import shutil
 from .chat_recommendations import recommend
@@ -7,6 +8,7 @@ from .chat_recommendations import recommend
 import httpx
 import psutil
 from fastapi import HTTPException
+from . import desktop_starter
 from .gguf import discover
 from .runtime import build_info
 from .update_bundle import version
@@ -26,6 +28,23 @@ CODER = _component('chat', 'Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF',
                    'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046')
 
 
+def checked_starter():
+    return {"path": str(desktop_starter.verify_starter())}
+
+
+def selector_summary(hardware):
+    # Browsing bands only. Never round up the executable model budget.
+    total = max(0, hardware.get("ram_total") or 0)
+    gib = total / 1024**3
+    category = None
+    if gib:
+        category = next((n for n in (4, 8, 16, 32) if gib <= n), 64 if gib >= 64 else 32)
+    return dict(category=category, total_mib=total // 1024**2,
+                architecture=platform.machine(), system=platform.system(),
+                logical=hardware.get("cpu_logical"),
+                gpu_names=[g["name"] for g in hardware.get("gpus") or [] if g.get("name")])
+
+
 def advice(hardware, available):
     cores = hardware.get('cpu_physical') or hardware.get('cpu_logical') or 1
     devices = hardware.get('devices', [])
@@ -42,7 +61,7 @@ def advice(hardware, available):
     if pending:
         reserve = max(reserve, 3072)
     ok = cores >= 2 and hardware.get('ram_total',0) >= 7*1024**3 and available >= reserve*1024**2
-    return dict(profile=hardware_profile(hardware,available), recommended=ok, probing=pending, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
+    return dict(selector=selector_summary(hardware), profile=hardware_profile(hardware,available), recommended=ok, probing=pending, cores=cores, gpu=gpu, dedicated_mib=dedicated//1024**2, free_mib=available//1024**2,
                 required_mib=reserve, size=CODER['size'])
 
 
@@ -121,7 +140,10 @@ def mount(app, library, folders, media):
     @app.get('/api/chat-model/status')
     def status():
         return dict(**advice(media.hardware,psutil.virtual_memory().available),
+                    starter_path=str(desktop_starter.starter_path()), starter_size=desktop_starter.SIZE,
                     downloading=library.busy.locked(),progress=library.progress.copy())
+
+    app.post('/api/chat-model/verify-starter')(checked_starter)
 
     @app.post('/api/chat-model/cancel')
     def cancel():

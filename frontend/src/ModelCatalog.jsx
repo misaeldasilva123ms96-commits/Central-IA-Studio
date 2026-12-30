@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {api, bytes} from './api';
+import {tiers} from './Selector';
 import Dialog from './Dialog';
 
 const labels = {chat:'Conversa', code:'Programação', tools:'Ferramentas', reasoning:'Raciocínio',
@@ -10,6 +11,8 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
   const [advice,setAdvice] = useState(null);
   const [preference,setPreference] = useState('balanced');
   const [query,setQuery] = useState('');
+  const [tier,setTier] = useState('');
+  const ceiling=tiers.find(([id])=>String(id)===tier)?.[2];
   const [purpose,setPurpose] = useState('');
   const [selected,setSelected] = useState(null);
   const [refreshing,setRefreshing] = useState(false);
@@ -52,6 +55,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
   }
   const preferred=catalog?.models.find(m=>m.id===advice?.choices[preference]);
   const models=(catalog?.models||[]).filter(m=>
+    (!ceiling||m.size<=ceiling*1024**3) &&
     (!purpose||m.capabilities.includes(purpose)) &&
     [m.name,m.publisher,m.quantization,m.architecture].join(' ').toLocaleLowerCase()
       .includes(query.trim().toLocaleLowerCase()));
@@ -77,6 +81,13 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         {' '}Há memória e espaço para a estimativa atual. A comparação usa velocidade e respostas curtas em teste de referência.
         {' '}O resultado pode variar neste computador.
       </p>:<p>{advice.warning||'Sem recomendação segura com medições comparáveis neste perfil.'}</p>}</div>}
+      <label>Categoria de hardware
+        <select aria-label="Categoria de hardware" value={tier} onChange={e=>setTier(e.target.value)}>
+          <option value="">Todas</option>
+          {tiers.map(([id,label,size])=><option key={id} value={id}>{label} · {id} GB{id===64?'+':''} · até {size} GiB</option>)}
+        </select>
+      </label>
+      <p>O filtro limita o tamanho dos arquivos. As recomendações usam os recursos reais deste computador.</p>
       <label>Buscar modelo, fabricante ou quantização
         <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/>
       </label>

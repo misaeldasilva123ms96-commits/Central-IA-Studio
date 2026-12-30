@@ -91,6 +91,10 @@ def run(directory):
                     "dialog", name="Bem-vindo ao Central IA Studio!"
                 )
                 expect(welcome).to_be_visible()
+                expect(welcome.get_by_role("radio", name="Neste computador")).to_be_checked(timeout=2500)
+                welcome.get_by_role("radio", name="Usar uma API").check()
+                expect(welcome.get_by_role("button", name="Continuar")).to_be_visible()
+                welcome.get_by_role("radio", name="Neste computador").check()
                 expect(welcome).to_contain_text("Pouca memória")
                 expect(welcome).to_contain_text("Feche outros programas")
                 expect(welcome).to_contain_text("cobrança")
@@ -116,6 +120,10 @@ def run(directory):
                 expect(
                     page.get_by_text("Catálogo de modelos · revisão 7")
                 ).to_be_visible()
+                expect(page.get_by_role("heading", name="Modelos recomendados")).to_be_visible()
+                tier = page.get_by_label("Categoria de hardware", exact=True)
+                expect(tier.locator("option")).to_have_count(6)
+                tier.select_option("8")
                 field = page.get_by_role("searchbox")
                 field.fill("inexistente")
                 expect(
