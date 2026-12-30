@@ -124,3 +124,12 @@ header{height:72px;min-height:72px;padding:0 24px}.heading{gap:18px}.model-switc
 .panel p{overflow-wrap:anywhere}.dialog details pre{max-height:45dvh;overflow:auto}
 
 .processing-mode{min-width:0;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;flex-shrink:0}
+
+.chat-mode,.chat-mode label,.chat-mode details>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chat-mode{position:relative;font-size:12px;margin-bottom:5px;overflow-wrap:anywhere}
+.chat-mode :is(button,select,input,summary){width:auto;min-height:0;height:auto;font-size:12px;padding:4px 8px;border-radius:8px;margin:0}
+.chat-mode summary{cursor:pointer}
+.chat-mode details>div{position:absolute;bottom:100%;left:0;background:Canvas;color:CanvasText;padding:12px;border:1px solid #8886;border-radius:12px;z-index:5;max-height:35vh;overflow:auto;box-shadow:0 4px 16px #0003}
+.media-selector{display:grid;gap:6px;margin:8px 0;max-width:100%}
+.media-selector details{max-height:32vh;overflow:auto;max-width:min(480px,70vw)}
+.media-selector select{display:block;width:100%;max-width:100%;margin-top:4px}

@@ -24,6 +24,7 @@ class InstallInput(Confirm):
     accept_license:Literal[True]
     directory:str|None=Field(None,max_length=4096)
     verify_only:bool=False
+    selection:dict[str,str]|None=Field(None,max_length=16)
 class GenerateInput(Confirm):
     model_id:str=Field(max_length=160)
     parameters:MediaParameters=Field(default_factory=MediaParameters)
@@ -63,7 +64,7 @@ def mount_media(app,media,store,engine,provider: InferenceProvider):
         return result
     @router.post('/install')
     async def install(value:InstallInput):
-        return media.begin_install(value.model_id,directory=value.directory,verify_only=value.verify_only)
+        return media.begin_install(value.model_id,directory=value.directory,verify_only=value.verify_only,selection=value.selection)
     @router.get('/installations')
     def installs():return media.db.installs()
     @router.post('/installations/{model_id}/cancel')
@@ -79,6 +80,10 @@ def mount_media(app,media,store,engine,provider: InferenceProvider):
         return [{k:v for k,v in item.items() if k not in ('logs','command')} for item in media.db.jobs()]
     @router.get('/jobs/{jid}')
     def get_job(jid:str):return job(jid)
+    @router.delete('/jobs/{jid}')
+    def remove_generation(jid:str,value:Confirm):
+        job(jid)
+        return media.db.remove_generation(jid)
     @router.post('/jobs/{jid}/cancel')
     def cancel(jid:str,value:Confirm):job(jid);return media.cancel_job(jid)
     @router.post('/jobs/{jid}/export')

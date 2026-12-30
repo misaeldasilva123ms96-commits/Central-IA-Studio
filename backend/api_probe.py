@@ -93,17 +93,24 @@ async def exchange(base, key, payload):
     return status, bytes(raw)
 
 
-async def wire(base, key, payload, *, maximum=131072):
+OPENROUTER = "https://openrouter.ai/api/v1"
+MODEL_ID = re.compile(r"[a-zA-Z0-9_./:@+~-]{1,200}")
+
+
+async def wire(base, key, payload, *, maximum=131072, catalog=False):
     url = urlsplit(normalize(base))
     reader, writer = await connect(url.hostname, url.port or 443)
     try:
-        body = json.dumps(payload).encode()
+        body = b"" if catalog else json.dumps(payload).encode()
         conn = h11.Connection(h11.CLIENT)
         headers = [(b"Host", url.netloc.encode()), (b"Content-Type", b"application/json"),
                    (b"Authorization", b"Bearer " + key.encode("ascii")),
                    (b"Content-Length", str(len(body)).encode()), (b"Connection", b"close")]
-        request = h11.Request(method=b"POST", target=(url.path+"/chat/completions").encode(),
-                              headers=headers)
+        suffix = "/chat/completions"
+        if catalog:
+            suffix = "/models/user" if normalize(base) == OPENROUTER else "/models"
+        request = h11.Request(method=b"GET" if catalog else b"POST",
+                              target=(url.path + suffix).encode(), headers=headers)
         for event in (request, h11.Data(data=body), h11.EndOfMessage()):
             writer.write(conn.send(event))
         await writer.drain()
@@ -223,7 +230,57 @@ async def probe(settings, key, tools):
 
 
 def safe_model(value, key):
-    if (isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_./:@+ -]{1,200}", value)
+    if (isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_./:@+~ -]{1,200}", value)
             and key not in value):
         return value
     return None
+
+
+def model_limits(item):
+    """Use conservative response reservations, never the full output allowance."""
+    top = item.get("top_provider")
+    sources = [item, top] if isinstance(top, dict) else [item]
+
+    def smallest(names, minimum, default):
+        values = (source.get(name) for source in sources for name in names)
+        return min((v for v in values if type(v) is int and v >= minimum), default=default)
+
+    window = smallest(("context_length", "context_window", "max_context_length"), 128, None)
+    context = min(window or 4096, 2097152)
+    output = smallest(("max_completion_tokens", "max_output_tokens"), 1, 2048)
+    return {"context": context, "max_output": min(output, context // 4, 2048 if window else 1024)}
+
+
+async def list_models(base, key):
+    """Read only model identifiers. No inference, redirects, retries or persistence."""
+    try:
+        async with asyncio.timeout(25):
+            body = bytearray()
+            async for status, chunk in wire(base, key, None, maximum=8*1024*1024, catalog=True):
+                body.extend(chunk)
+            if status in (404, 405, 501):
+                return {"code": "no_catalog"}
+            if status != 200:
+                return {"code": classify(status, bytes(body), False)}
+            data = json.loads(body)["data"]
+            if not isinstance(data, list) or len(data) > 10000:
+                return {"code": "no_catalog"}
+            models = {}
+            for item in data:
+                value = item.get("id") if isinstance(item, dict) else None
+                if (isinstance(value, str) and MODEL_ID.fullmatch(value)
+                        and key not in value and not value.lower().startswith("sk-")):
+                    models[value] = model_limits(item)
+            if models:
+                return {"code": "ok", "models": sorted(models, key=str.casefold), "limits": models}
+            return {"code": "no_catalog"}
+    except Blocked:
+        return {"code": "blocked"}
+    except ssl.SSLError:
+        return {"code": "tls"}
+    except TimeoutError:
+        return {"code": "timeout"}
+    except OSError:
+        return {"code": "connection"}
+    except Exception:
+        return {"code": "no_catalog"}

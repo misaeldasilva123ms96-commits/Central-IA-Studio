@@ -36,7 +36,13 @@ def build_command(executable, model, components, parameters, capabilities):
     p=validate_for_model(model,parameters)
     if not p.prompt.strip():raise ValueError('Descreva o conteúdo que deseja gerar')
     if p.backend=='auto':raise ValueError('Resolva o backend antes de preparar a execução')
-    required_roles={'diffusion','text_encoder','vae'} if model['family']=='wan21' else {'checkpoint'}
+    required_roles={'diffusion','text_encoder','vae'} if model['family'] in ('wan21','wan22') else {'checkpoint'}
+    if model['family']=='native':
+        from .media_files import ROLES
+        primary=set(components) & {'model','diffusion-model'}
+        if len(primary)!=1 or set(components)-primary-set(ROLES):
+            raise ValueError('Componentes inválidos')
+        required_roles={c['role'] for c in model['components']}
     if set(components)!=required_roles:raise ValueError('Os componentes obrigatórios estão incompletos')
     checked={}
     for role,value in components.items():
@@ -51,7 +57,10 @@ def build_command(executable, model, components, parameters, capabilities):
         if value is not None:argv.append(str(value))
     video=p.task=='text-to-video'
     add('mode','vid_gen' if video else 'img_gen')
-    if model['family']=='wan21':
+    if model['family']=='native':
+        for flag,path in checked.items():
+            add(flag,path)
+    elif model['family'] in ('wan21','wan22'):
         for role,flag in [('diffusion','diffusion-model'),('text_encoder','t5xxl'),('vae','vae')]:add(flag,checked[role])
     else:add('model',checked['checkpoint'])
     add('prompt',p.prompt);add('negative-prompt',p.negative_prompt)

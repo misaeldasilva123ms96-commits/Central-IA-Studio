@@ -7,10 +7,10 @@ from urllib.parse import quote
 WAN_REV = '1ba777b2426d5717dd0fddb1100078604a9d4667'
 COMPANION_REV = '18b5ae5e93799acd6cd20819f898ff60f4b822d1'
 
-def _component(role, repository, revision, filename, size, sha256):
+def _component(role, repository, revision, filename, size, sha256, folder=""):
     return dict(role=role, repository=repository, revision=revision, filename=filename,
                 size=size, sha256=sha256, required=True, license='Apache-2.0',
-                url=f'https://huggingface.co/{repository}/resolve/{revision}/{quote(filename, safe="")}',
+                url=f'https://huggingface.co/{repository}/resolve/{revision}/{folder}{quote(filename, safe="")}',
                 hash_source='Hugging Face LFS metadata', source_verified=True)
 
 _WAN = dict(
@@ -39,6 +39,21 @@ _WAN = dict(
                    '2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b'),
     ])
 
+_WAN22 = dict(_WAN, id='wan22-ti2v-5b-q4-1', name='Wan 2.2 TI2V 5B — Q4_1',
+              family='wan22', architecture='Wan2.2-TI2V-5B', quantization='Q4_1',
+              description='Texto para vídeo experimental. Mais pesado que o Wan 2.1 1.3B.',
+              requirements=['UMT5 e VAE exclusivo do Wan 2.2 TI2V 5B', 'Perfil experimental de alta memória'],
+              validated_runs=[], components=[
+    _component('diffusion','QuantStack/Wan2.2-TI2V-5B-GGUF','57437632ddd08bdcbd1508c866aa22e126ed51d2',
+               'Wan2.2-TI2V-5B-Q4_1.gguf',3253219680,
+               'dac5c36bf2ae51d5423f6daf7067c185ffe72881f4c0615600b323746770df18'),
+    _WAN['components'][1],
+    _component('vae','Comfy-Org/Wan_2.2_ComfyUI_Repackaged','5df3a4a3ed0628002308022198249dbbbd045d09',
+               'wan2.2_vae.safetensors',1409400960,
+               'e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156',
+               folder='split_files/vae/'),
+])
+
 def validate_component(component):
     c = component
     for key, pattern in [('sha256',r'[0-9a-f]{64}'), ('revision',r'[0-9a-f]{40}'),
@@ -50,16 +65,17 @@ def validate_component(component):
         raise ValueError('Nome de componente inválido')
     if type(c.get('size')) is not int or c['size'] <= 0:
         raise ValueError('Tamanho de componente inválido')
-    expected=f'https://huggingface.co/{c["repository"]}/resolve/{c["revision"]}/{quote(c["filename"],safe="")}'
+    folder='split_files/vae/' if c['repository']=='Comfy-Org/Wan_2.2_ComfyUI_Repackaged' else ''
+    expected=f'https://huggingface.co/{c["repository"]}/resolve/{c["revision"]}/{folder}{quote(c["filename"],safe="")}'
     if c.get('url') != expected or not c.get('license'):
         raise ValueError('URL ou licença de componente inválida')
     return c
 
 def validate_manifest(model):
-    if model.get('family') not in ('wan21','sd15'):
+    if model.get('family') not in ('wan21','wan22','sd15'):
         raise ValueError('Família multimídia não suportada')
     components=model.get('components',[])
-    required={'diffusion','text_encoder','vae'} if model['family']=='wan21' else {'checkpoint'}
+    required={'diffusion','text_encoder','vae'} if model['family'] in ('wan21','wan22') else {'checkpoint'}
     roles=[c.get('role') for c in components]
     if len(set(roles))!=len(roles) or set(roles)!=required or not all(c.get('required') is True for c in components):
         raise ValueError('Pacote incompleto ou componentes duplicados')
@@ -82,7 +98,7 @@ _SD15=dict(id='sd15-q4',name='Stable Diffusion 1.5 — Q4',
            components=[_SD15_COMPONENT])
 
 def builtin_models():
-    return [deepcopy(validate_manifest(model)) for model in (_WAN,_SD15)]
+    return [deepcopy(validate_manifest(model)) for model in (_WAN,_SD15,_WAN22)]
 
 def get_model(model_id):
     for model in builtin_models():

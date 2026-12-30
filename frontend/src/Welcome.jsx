@@ -9,7 +9,7 @@ export function MemoryAdvice({status,onConfigure}){
    <h3>Pouca memória livre para {lowDemo?'carregar o modelo de demonstração':'o Qwen Coder 1,5B'}</h3>
    <p>Feche outros programas para liberar RAM e tente novamente, ou configure uma API externa.</p>
    <p>Com a API, o texto e o histórico autorizados são enviados para fora do computador. O provedor pode fazer uma cobrança por uso. Configurar a API não ativa o envio.</p>
-   {onConfigure?<button onClick={onConfigure}>Configurar API</button>:<p>Para configurar a API, abra Configurações → API externa opcional.</p>}
+   {onConfigure?<button onClick={onConfigure}>Configurar API</button>:<p>Para configurar a API, abra Modelos → Configurar API externa.</p>}
  </section>;
 }
 

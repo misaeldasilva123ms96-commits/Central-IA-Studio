@@ -56,3 +56,22 @@ def test_registered_package_paths_are_not_duplicated(tmp_path):
     media.register_package('wan',{'paths':paths,'owned':False})
     assert MediaStore(Store(tmp_path)).package('wan')['paths']==paths
     assert not (tmp_path/'external.gguf').exists()
+
+
+@pytest.mark.parametrize('status',['failed','cancelled','completed'])
+def test_remove_generation_keeps_files_and_other_jobs(tmp_path,status):
+    media=MediaStore(Store(tmp_path))
+    jid=media.create_job('wan',{},str(tmp_path))['id']
+    with pytest.raises(ValueError):
+        media.remove_generation(jid)
+    media.change_job(jid,status=status)
+    result=tmp_path/'video.mp4'
+    result.write_bytes(b'original')
+    media.add_asset(jid,'video',result.name,'test',{})
+    other=media.create_job('wan',{},str(tmp_path),dict(source_job=jid))
+    with pytest.raises(ValueError):
+        media.remove_generation(jid)
+    media.change_job(other['id'],status='cancelled')
+    media.remove_generation(jid)
+    assert not media.assets() and result.read_bytes()==b'original'
+    assert [j['id'] for j in media.jobs()]==[other['id']]

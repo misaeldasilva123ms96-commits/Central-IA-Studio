@@ -102,3 +102,18 @@ def test_live_metrics_come_from_owned_process_measurements(tmp_path):
     assert samples and any(s['rss']>0 for s in samples)
     assert max(s['peak_rss'] for s in samples)<=result['peak_ram_bytes']
     assert all(s['pid']>0 for s in samples)
+
+
+def test_wan22_video_command_and_chat_filter(tmp_path):
+    from backend.gguf import media_weights
+    model=get_model('wan22-ti2v-5b-q4-1')
+    components={}
+    for c in model['components']:
+        p=tmp_path/c['filename']
+        p.write_bytes(b'fixture')
+        components[c['role']]=str(p)
+    args=build_command('/trusted/sd-cli',model,components,MediaParameters(prompt='bola',backend='cpu'),cli_capabilities(HELP))
+    assert args[args.index('--vae')+1].endswith('wan2.2_vae.safetensors')
+    assert args[args.index('--diffusion-model')+1].endswith('Wan2.2-TI2V-5B-Q4_1.gguf')
+    assert media_weights('renamed.gguf',{'general.architecture':'wan'})
+    assert not media_weights('wan2.2.gguf',{'general.architecture':'qwen2'})

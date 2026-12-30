@@ -352,3 +352,65 @@ def test_removed_during_probe_is_not_restored(client, vault, monkeypatch):
     response = client.post(ROOT+"test", json=dict(confirmed=True, revision=rev, tools=False,
                                                   parameter="max_completion_tokens"))
     assert response.status_code == 409 and vault.data is None
+
+
+def test_list_models_requires_consent_and_exact_vault_scope(client, vault, monkeypatch):
+    listing = AsyncMock(return_value={"code": "ok", "models": ["org/a"]})
+    monkeypatch.setattr(config, "list_models", listing)
+    path = ROOT + "models"
+    data = dict(base_url=BASE, key=MARK, confirmed=True, revision=None)
+    assert client.post(path, json=data | {"confirmed": 1}).status_code == 400
+    assert client.post(path, json=data | {"base_url": "http://internal"}).status_code == 400
+    assert client.post(path, json=data | {"history": "private"}).status_code == 400
+    listing.assert_not_awaited()
+    assert client.post(path, json=data).json()["models"] == ["org/a"]
+    assert vault.data is None
+    rev = save(client).json()["revision"]
+    previous = vault.data
+    reuse = data | {"key": "", "revision": rev}
+    assert client.post(path, json=reuse | {"base_url": "https://other.example/v1"}).status_code == 400
+    assert client.post(path, json=reuse | {"revision": "stale"}).status_code == 409
+    assert client.post(path, json=reuse).is_success
+    assert listing.await_count == 2 and previous == vault.data
+
+
+@pytest.mark.parametrize("status,code", [(200, "ok"), (301, "redirect"), (302, "redirect"),
+    (303, "redirect"), (307, "redirect"), (308, "redirect"), (401, "auth"), (403, "permission"),
+    (404, "no_catalog"), (429, "rate"), (503, "temporary")])
+def test_model_catalog_transport(monkeypatch, status, code):
+    from unittest.mock import Mock
+
+    async def run():
+        reader = asyncio.StreamReader()
+        body = json.dumps({"data": [{"id": "org/demo:free", "description": MARK},
+                                    {"id": "org/demo:free"}, {"id": MARK}, {"id": "<html>"}, {"id": "~org/new"}, None],
+                           "ignored": "x" * 150000}).encode()
+        reader.feed_data(f"HTTP/1.1 {status} Reply\r\nLocation: https://other.example/\r\n"
+                         f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
+        reader.feed_eof()
+        writer = Mock()
+        writer.drain = AsyncMock()
+        connect = AsyncMock(return_value=(reader, writer))
+        monkeypatch.setattr(probe, "connect", connect)
+        result = await probe.list_models("https://openrouter.ai/api/v1", MARK)
+        connect.assert_awaited_once_with("openrouter.ai", 443)
+        sent = b"".join(c.args[0] for c in writer.write.call_args_list)
+        assert sent.startswith(b"GET /api/v1/models/user HTTP/1.1") and sent.endswith(b"\r\n\r\n")
+        assert sent.count(MARK.encode()) == 1 and MARK not in str(result)
+        assert result["code"] == code
+        if status == 200:
+            assert result["models"] == ["org/demo:free", "~org/new"]
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("item,expected", [
+    ({}, {"context":4096, "max_output":1024}),
+    ({"context_length":100000, "top_provider":{"context_length":32000, "max_completion_tokens":768}},
+     {"context":32000, "max_output":768}),
+    ({"context_length":2048, "max_output_tokens":300}, {"context":2048, "max_output":300}),
+    ({"context_window":8192, "max_completion_tokens":99999}, {"context":8192, "max_output":2048}),
+    ({"context_length":False, "max_tokens":"bad", "top_provider":[]}, {"context":4096, "max_output":1024}),
+    ({"context_length":128}, {"context":128, "max_output":32}),
+])
+def test_model_token_defaults(item, expected):
+    assert probe.model_limits(item) == expected

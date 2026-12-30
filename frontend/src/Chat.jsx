@@ -8,14 +8,21 @@ import ContextBudget from './ContextBudget';
 import Dialog from './Dialog';
 import {ArrowDown,Download,SlidersHorizontal,Paperclip} from 'lucide-react';
 import {api,generate,uploadFile} from './api';
-export default function Chat({remote,setRemote,onVaultChange,engine,profile,notify,onConfigure,onModels,onNavigate,historyHost,benchmark=false,onStats,defaultSystemPrompt,active=true,kind='chat',onBusy,otherBusy=false,toolsHost,extensions=[],onExtensions,automation=true}){
+export default function Chat({remote,setRemote,onVaultChange,engine,profile,notify,onConfigure,onConfigureApi,onModels,onNavigate,historyHost,benchmark=false,onStats,defaultSystemPrompt,active=true,kind='chat',onBusy,otherBusy=false,toolsHost,extensions=[],onExtensions,automation=true}){
  const [conversations,setConversations]=useState([]),[cid,setCid]=useState(''),[messages,setMessages]=useState([]),[text,setText]=useState(''),[system,setSystem]=useState(defaultSystemPrompt),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[live,setLive]=useState(null),[limits,setLimits]=useState(null),[away,setAway]=useState(false),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false),[historyLoading,setHistoryLoading]=useState(false),[historyError,setHistoryError]=useState(false),[historyVersion,setHistoryVersion]=useState(0);
  const [starterTools,setStarterTools]=useState(false);
  const [preview,setPreview]=useState(null),[checking,setChecking]=useState(false);
  const [includeUsage,setIncludeUsage]=useState(true);
  const [budgets,setBudgets]=useState({});
+ const [remember,setRemember]=useState(true);
+ const [chatConsent,setChatConsent]=useState('');
  const external=!!remote && !benchmark;
  const blocked=external&&remote.blocked;
+ const [maxCalls,setMaxCalls]=useState(4),[compact,setCompact]=useState(false);
+ const scope=external&&!blocked&&cid&&kind==='chat'&&!compact
+   ?JSON.stringify([cid,remote.revision,remote.base_url,remote.model,system,includeUsage,budgets[cid]||'']):'';
+ const authorized=!!scope&&scope===chatConsent;
+ useEffect(()=>{setChatConsent('');},[scope]);
  useEffect(()=>{
    if(blocked){setPreview(null);return;}
    if(!external||!active)return;
@@ -27,14 +34,13 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    window.addEventListener('focus',refresh);
    return ()=>{alive=false;window.removeEventListener('focus',refresh);};
  },[active,external,blocked,remote?.revision,onVaultChange]);
- const [maxCalls,setMaxCalls]=useState(4),[compact,setCompact]=useState(false);
  const changeMode=async mode=>{
    if(mode==='local'){setCompact(false);setRemote(null);return;}
    setChecking(true);
    try{
      const config=await api('/provider/status',{});
      onVaultChange(config);
-     if(!config.configured)throw Error('Configure a API externa nos ajustes antes de selecioná-la.');
+     if(!config.configured){onConfigureApi();return;}
      if(kind==='agent'&&config.tool_support==='unsupported')throw Error('Modelo sem suporte a ferramentas. Use o chat convencional.');
      setIncludeUsage(true);setRemote(config);
    }catch(e){notify(e.message,true);}finally{setChecking(false);}
@@ -107,7 +113,12 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
        if(!cid)setBudgets(v=>({...v,[conversation]:budget,new:0}));
        const policy=kind==='agent'?{agent_mode:agentMode,access,workspace,internet,skills,auto_skills:autoSkills,max_calls:Number(maxCalls)}:{};
        const info=await api('/chat-api/preview',{conversation,kind,compact,...policy,revision:remote.revision,content:text,system,budget,include_usage:includeUsage});
-       setPreview({...info,conversation,text,system});
+       const next={...info,conversation,text,system};
+       if(authorized&&!info.compact){
+         setChecking(false);
+         return run(action,next);
+       }
+       setPreview(next);
      }catch(e){notify(e.message,true);}finally{setChecking(false);}
      return;
    }
@@ -122,16 +133,16 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
      if(event==='limits')setLimits(previous=>({...data,compaction:data.compaction||previous?.compaction}));
      if(event==='delta')setLive(v=>{const timeline=[...(v?.timeline||[])];for(const [type,content] of [['reasoning',data.reasoning],['text',data.content]]){if(!content)continue;const previous=timeline.at(-1);if(previous?.type===type)timeline[timeline.length-1]={...previous,content:previous.content+content};else timeline.push({type,content});}return {...v,content:(v?.content||'')+(data.content||''),reasoning:(v?.reasoning||'')+(data.reasoning||''),timeline};});
      if(event==='activity'){setLive(v=>{const known=v?.activities?.some(a=>a.id===data.id);return {...v,activities:known?v.activities.map(a=>a.id===data.id?data:a):[...(v?.activities||[]),data],timeline:known?v.timeline:[...(v?.timeline||[]),{type:'activity',id:data.id}]};});if(data.status==='approval'&&!activeRef.current)notify((kind==='agent'?'Agente':'Conversa')+' aguarda sua aprovação.');}
-     if(event==='error')notify(data.detail,true);
+     if(event==='error'){if(external)setChatConsent('');notify(data.detail,true);}
      if(event==='done'){if(external&&data.usage_rejected)setText(text);onStats?.(data);if(data.truncated&&!external)notify('A resposta atingiu o limite de saída. Você pode continuar a geração.');}
    },external);}
-   catch(e){if(action==='send'){setText(text);setItems(sentItems);}notify(e.message,true);}
+   catch(e){if(external)setChatConsent('');if(action==='send'){setText(text);setItems(sentItems);}notify(e.message,true);}
    finally{try{const [history,list]=await Promise.all([currentId?api('/conversations/'+currentId):Promise.resolve([]),api(listPath)]);setMessages(history);setConversations(list);}catch(e){notify(e.message,true);}finally{sending.current=false;setBusy(false);onBusy?.(null);setLive(null);}}
  };
  const saveEdit=async()=>{if(saving)return;setSaving(true);try{
    if(editing.type==='rename')await api('/conversations/'+editing.target.id,{title:editing.value},'PATCH');
    if(editing.type==='delete'){await api('/conversations/'+editing.target.id,{},'DELETE');if(cid===editing.target.id)newConversation();}
-   if(editing.type==='message'){await api('/messages/'+editing.target.id,{content:editing.value},'PATCH');setMessages(await api('/conversations/'+cid));}
+   if(editing.type==='message'){setChatConsent('');await api('/messages/'+editing.target.id,{content:editing.value},'PATCH');setMessages(await api('/conversations/'+cid));}
    await refresh();setEditing(null);
  }catch(e){notify(e.message,true);}finally{setSaving(false);}};
  return <div className={'chat-module '+(kind==='agent'?'agent-module':'')} onDragEnter={e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();}} onDragLeave={e=>{if(e.dataTransfer.types.includes('Files')){dragDepth.current--;if(dragDepth.current<=0)setDragging(false);}}} onDrop={e=>{if(!e.dataTransfer.types.includes('Files'))return;e.preventDefault();dragDepth.current=0;setDragging(false);addFiles(Array.from(e.dataTransfer.files));}}>
@@ -144,21 +155,23 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
  <div className="composer-area">{away&&<button className="jump-latest" aria-label="Ir para a última mensagem" onClick={()=>{follow.current=true;messageArea.current.scrollTop=messageArea.current.scrollHeight;setAway(false);}}><ArrowDown size={18}/></button>}
  {starterChat && <button type="button" onClick={onModels} title="Encontrar modelos melhores para meu computador">Qwen3.5 0.8B — Demonstração · Trocar modelo</button>}
  {starterChat && <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13}} title="Anexos de documentos, internet e habilidades selecionadas já ativam as ferramentas."><input type="checkbox" style={{width:'auto'}} checked={starterTools} disabled={busy} onChange={e=>setStarterTools(e.target.checked)}/>Usar ferramentas e habilidades automáticas com o modelo inicial</label>}
- {!benchmark&&<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',fontSize:13,overflowWrap:'anywhere'}}>
+ {!benchmark&&<div className="chat-mode">
    <label>Modo <select aria-label={kind==='agent'?'Processamento do agente':'Modo de processamento'} value={external?'api':'local'} disabled={checking||busy||otherBusy||!!preview} onChange={e=>changeMode(e.target.value)}>
      <option value="local">Local</option><option value="api">API</option>
    </select></label>
    {blocked&&<><span role="alert">Configuração da API alterada ou indisponível. Envio bloqueado. Escolha Local ou configure a API novamente.</span>
-     <button type="button" onClick={onConfigure}>Configurar API</button>
+     <button type="button" onClick={onConfigureApi}>Configurar API</button>
      <button type="button" disabled={checking} onClick={()=>changeMode('api')}>Reler configuração</button></>}
    {external&&!blocked&&<>
+     {authorized&&<button type="button" aria-label="Voltar a confirmar cada envio" disabled={checking} onClick={()=>setChatConsent('')}>Confirmar sempre</button>}
+     <details><summary>Opções da API{compact?' · +1 chamada':''}</summary><div>
      {kind==='agent'&&<label>Máximo de chamadas <input type="number" min="1" max="8" style={{width:60}} value={maxCalls} disabled={busy||checking} onChange={e=>setMaxCalls(e.target.value)}/></label>}
      <label><input type="checkbox" checked={compact} disabled={busy||checking} onChange={e=>setCompact(e.target.checked)}/> Compactar histórico na API (+1 chamada)</label>
      <label><input type="checkbox" checked={includeUsage} disabled={busy||checking||!!preview}
        onChange={e=>setIncludeUsage(e.target.checked)}/> Solicitar consumo</label>
      <label>Limite estimado de tokens <input type="number" style={{width:105}} min="1" placeholder="Sem limite" disabled={busy||checking}
        value={budgets[cid||'new']||''} onChange={e=>setBudgets({...budgets,[cid||'new']:e.target.value})}/></label>
-     <button type="button" disabled={busy||checking} onClick={()=>changeMode('api')}>Reler configuração</button></>}
+     <button type="button" disabled={busy||checking} onClick={()=>changeMode('api')}>Reler configuração</button></div></details></>}
  </div>}
  {preview&&!blocked&&<Dialog title="Confirmar envio à API" onClose={()=>setPreview(null)}>
    <p><bdi>{remote.base_url}</bdi> · {preview.model}</p>
@@ -174,8 +187,9 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    <p>{preview.include_usage?'Solicitar consumo ao provedor (stream_options.include_usage).':'Enviar sem stream_options. O consumo pode ficar apenas estimado.'}</p>
    <p>Estimativa inicial de {preview.estimate} tokens, incluindo reserva de {preview.reserve} para a resposta. Consumo acumulado de {preview.used} tokens, estimado quando não informado.</p>
    <p><strong>O limite de tokens é estimativo e não garante um teto de gastos.</strong> Novas chamadas e resultados de ferramentas podem ampliar o consumo. O envio pode gerar cobrança. Parar a resposta pode não impedir cobranças pelo processamento já realizado.</p>
+   {scope&&!preview.compact&&<label><input type="checkbox" style={{width:'auto'}} checked={remember} onChange={e=>setRemember(e.target.checked)}/> Não perguntar de novo nesta conversa enquanto eu usar esta API. Cada mensagem poderá gerar cobrança.</label>}
    <div className="dialog-actions"><button onClick={()=>setPreview(null)}>Cancelar</button>
-   <button className="primary" onClick={()=>{setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
+   <button className="primary" onClick={()=>{setChatConsent(remember&&!preview.compact?scope:'');setPreview(null);run('send',preview);}}>Confirmar envio</button></div>
  </Dialog>}
  {!external&&<ContextBudget {...{limits,memory,busy}} job={contextJob} onClear={clearMemory}/>}
  {(searchesAllowed||(internet&&access!=='full'&&(!external||kind==='agent')))&&

@@ -26,6 +26,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  const [duration,setDuration]=useState(null);
  const generationForm=useRef(null), promptField=useRef(null);
  const [modelIds,setModelIds]=useState({});
+ const [bindings,setBindings]=useState({});
  const appliedChoice=useRef(null);
  useEffect(()=>{
    if(!choice||choice===appliedChoice.current)return;
@@ -65,7 +66,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  if(video&&duration!==null&&validDuration){
    parameters.frames=Math.max(1,Math.min(4097,1+4*Math.round((durationValue*parameters.fps-1)/4)));
  }
- const estimate=3840+Math.ceil(128*parameters.width*parameters.height/192**2*Math.ceil(parameters.frames/4));
+ const estimate=3840+(model?.family==='wan22'?5120:0)+Math.ceil(128*parameters.width*parameters.height/192**2*Math.ceil(parameters.frames/4));
  const needsCpuPermission=backend==='auto'&&data.config.backend==='auto'&&!data.hardware.devices.length;
  const playback=(parameters.frames/parameters.fps).toLocaleString('pt-BR',{maximumFractionDigits:2});
  const backendPicker=<label className="field">{video?'Processamento':'Backend'}<select value={backend} onChange={e=>setBackend(e.target.value)}><option value="auto">Automático</option><option value="cpu">CPU</option>{Array.from(new Set(data.hardware.devices.map(d=>d.backend))).map(b=><option key={b} value={b}>{b==='vulkan'?'GPU (Vulkan)':'GPU (CUDA)'}</option>)}</select></label>;
@@ -90,21 +91,47 @@ export default function MediaStudio({notify,active,choice,onModels}){
    setOptions({});setProfile('leve');setBackend('cpu');setDetail(null);
    requestAnimationFrame(()=>generationForm.current?.scrollIntoView({block:'start'}));
  }
+ const tooLarge=video&&estimate>data.hardware.ram_total/1048576;
+ const selection=model&&(bindings[model.id]||model.suggested);
+ const setSelection=next=>setBindings({...bindings,[model.id]:next});
+ const label=video?'Modelo de vídeo':'Modelo de imagem';
+ const selector=model&&compatible.length>1&&<div className="media-selector">
+   <label>{label}<select aria-label={label} value={model.id} disabled={busy} onChange={e=>setModelIds({...modelIds,[tab]:e.target.value})}>
+     {compatible.map(m=><option key={m.id} value={m.id}>{m.name} · {m.installed?'Instalado':m.local_candidate?'Verificar arquivos':'Instalar'}</option>)}
+   </select></label>
+   {model.local&&<small>Arquivo local · {model.architecture} · confira a origem antes de usar. O hash local detecta alterações posteriores.</small>}
+   {model.family==='native'&&<>
+     <small>Experimental · {model.capabilities.length>1?'Tipo incerto. ':''}A compatibilidade será confirmada pelo motor ao gerar. Use apenas arquivos de origem confiável.</small>
+     <details><summary>Componentes do modelo · {Object.keys(selection).length} arquivo(s)</summary>
+       <label>Arquivo principal<select disabled={installing||model.installed} value={selection.model?'model':'diffusion-model'}
+         onChange={e=>{const next={...selection};delete next.model;delete next['diffusion-model'];next[e.target.value]=model.local_path;setSelection(next);}}>
+         <option value="model">Modelo completo</option><option value="diffusion-model">Difusão separada</option>
+       </select></label>
+       {data.component_roles.map(role=><label key={role}>{role}<select disabled={installing||model.installed} value={selection[role]||''} onChange={e=>{
+         const next={...selection};if(e.target.value)next[role]=e.target.value;else delete next[role];setSelection(next);
+       }}><option value="">Sem arquivo separado</option>{data.weight_files.filter(f=>f!==model.local_path).map(f=><option key={f} value={f}>{f.slice(data.config.models_directory.length+1)}</option>)}</select></label>)}
+       {model.installed&&<small>Para trocar componentes, desinstale o vínculo. Os arquivos locais serão preservados.</small>}
+     </details>
+   </>}
+   {model.family==='wan22'&&<small>Experimental · texto para vídeo · requer VAE 2.2 e UMT5. Mais pesado que o Wan 2.1.</small>}
+   {tooLarge&&<p role="alert">A estimativa de {estimate} MiB supera a RAM total deste computador. Escolha um modelo ou perfil menor.</p>}
+   {!model.installed&&!installing&&model.local_candidate&&<button onClick={()=>install(model.family==='native'?{selection}:{directory:data.config.models_directory})}>Verificar e usar arquivos locais</button>}
+ </div>;
  return <section className="page media-studio">
- <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>{if(key==='gallery')setTab(key);else if(key!==tab)select(key);}}>{name}</button>)}<button className="model-switch" onClick={onModels}>Escolher modelo na biblioteca</button></div>
+ <div className="actions media-tabs">{tabs.map(([key,name])=><button key={key} aria-pressed={tab===key} onClick={()=>{if(key==='gallery')setTab(key);else if(key!==tab)select(key);}}>{name}</button>)}</div>
  {tab==='image-to-video'&&<p>O Wan 2.1 instalado gera vídeo a partir de texto. A animação de imagens aguarda validação com um modelo condicionado por imagem.</p>}
  {model&&<>
  <section className="panel media-generator" ref={generationForm}>
- <div className="media-model-row"><div><h2>{video?'Criar vídeo':'Criar imagem'}</h2><p className="muted">{model.name} · {model.installed?'Instalado':bytes(model.total_bytes)+' para instalar'}</p></div>
+ <div className="media-model-row"><div><h2>{video?'Criar vídeo':'Criar imagem'}</h2>{selector}<p className="muted">{!selector&&model.name+' · '}{model.installed?'Instalado':bytes(model.total_bytes)+' para instalar'}</p></div>
  <div className="actions">{installing?<button onClick={()=>act(()=>api('/media/installations/'+model.id+'/cancel',confirmBody))}>Pausar instalação</button>:<>
- {!model.installed&&<button className="primary" onClick={()=>setDialog('install')}>{inst?.status==='paused'?'Continuar instalação':video?'Instalar gerador de vídeos':'Instalar gerador de imagens'}</button>}
+ {!model.local&&!model.installed&&<button className="primary" onClick={()=>setDialog('install')}>{inst?.status==='paused'?'Continuar instalação':video?'Instalar gerador de vídeos':'Instalar gerador de imagens'}</button>}
  <button onClick={()=>setDialog('setup')}>Gerenciar modelo</button>
  </>}</div></div>
  {installing&&<p role="status">{inst?.component} {progress&&<><progress value={progress.overall_received} max={progress.overall_total}/> {bytes(progress.overall_received)} de {bytes(progress.overall_total)} · {((progress.bytes_per_second||0)/1e6).toFixed(1)} MB/s</>}</p>}
  {inst?.error&&<p role="alert">{inst.error}</p>}
  <div className={video?'media-composer':undefined}>
  <label className="field media-prompt">Descreva {video?'o vídeo':'a imagem'}<textarea ref={promptField} value={prompt} onChange={e=>setPrompt(e.target.value)} rows={video?4:3} placeholder={video?'Descreva a cena, a ação e o movimento da câmera.':undefined}/></label>
- {video&&plan&&<p className={estimate>plan.available_mib?'warning':''}>Estimativa de RAM livre para vídeo · {estimate} MiB necessários · {plan.available_mib} MiB disponíveis. {estimate>plan.available_mib?'Libere memória antes de gerar. ':''}O modo automático pode pausar o chat gerenciado e retomar o perfil após a geração.</p>}
+ {video&&plan&&<p className={estimate>plan.available_mib?'warning':''}>Estimativa de RAM livre para vídeo · {estimate} MiB necessários · {plan.available_mib} MiB disponíveis. {estimate>plan.available_mib?'Abaixo da estimativa. A geração pode ficar lenta ou falhar. ':''}O modo automático pode pausar o chat gerenciado e retomar o perfil após a geração.</p>}
  <div className="parameter-grid"><label className="field">Perfil de geração<select value={profile} onChange={e=>{setProfile(e.target.value);setOptions({});setDuration(null);}}><option value="automatico">Automático · {plan?.tier||8} GB · {profiles[automatic]?.name}</option>{Object.entries(profiles).map(([k,v])=><option key={k} value={k}>{v.name}</option>)}</select></label>
  {video&&<label className="field">Duração desejada (s)<input type="number" min="0.1" step="0.1" value={duration??(parameters.frames/parameters.fps).toFixed(2)} onChange={e=>setDuration(e.target.value)} aria-invalid={!validDuration}/></label>}
  {video&&backendPicker}
@@ -116,7 +143,7 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {singlePass&&<p className="media-generation-summary">CFG 1 economiza memória e desativa o prompt negativo. A cena pode seguir menos fielmente a descrição.</p>}
  {video&&!validDuration&&<p role="alert">Informe uma duração válida para o FPS selecionado.</p>}
  {video&&duration!==null&&validDuration&&parameters.frames>preset.parameters.frames&&<p className="warning">Mais quadros aumentam o tempo de geração e o uso de memória.</p>}
- <div className="actions media-generate-actions"><button className="primary" disabled={busy||!model.installed||!prompt.trim()||(video&&!validDuration)} onClick={()=>setDialog('generate')}>{video?'Gerar vídeo':'Gerar imagem'}</button>
+ <div className="actions media-generate-actions"><button className="primary" disabled={busy||tooLarge||!model.installed||!prompt.trim()||(video&&!validDuration)} onClick={()=>setDialog('generate')}>{video?'Gerar vídeo':'Gerar imagem'}</button>
  {backend==='auto'&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Permitir CPU sem GPU disponível</label>}</div>
  </div>
  {video&&<div className="media-examples" role="group" aria-label="Exemplos de descrição">
@@ -142,12 +169,16 @@ export default function MediaStudio({notify,active,choice,onModels}){
  {jobs.length>0&&<section className="panel"><h3>Fila e histórico</h3>{data.summary.memory&&<p>RAM em uso pelo motor · {bytes(data.summary.memory.rss)} · VRAM dedicada do processo · {bytes(data.summary.memory.vram_bytes)}</p>}{jobs.map(j=><div key={j.id} className="media-job"><span>{j.parameters.prompt} · {j.phase||labels[j.status]||j.status}</span>
  {j.progress?.total_steps>0&&<progress value={j.progress.completed_steps} max={j.progress.total_steps}/>}
  {j.error&&<p role="alert">{j.error}</p>}<div className="actions"><button onClick={()=>act(async()=>setDetail(await api('/media/jobs/'+j.id)))}>Detalhes</button>
+  {finished.includes(j.status)&&<button disabled={busy} onClick={()=>{
+   if(window.confirm('Excluir esta geração do histórico e da galeria? Os arquivos da pasta de resultados serão preservados.'))
+     act(()=>api('/media/jobs/'+j.id,confirmBody,'DELETE'));
+ }}>Excluir geração</button>}
  {!finished.includes(j.status)&&<button onClick={()=>act(()=>api('/media/jobs/'+j.id+'/cancel',confirmBody))}>Cancelar tarefa</button>}{assets.filter(a=>a.job===j.id).map(a=><button key={a.id} onClick={()=>setView(a)}>Visualizar resultado</button>)}</div></div>)}</section>}
  {dialog==='install'&&model&&<Dialog className="media-dialog" title="Autorizar instalação" onClose={()=>setDialog('')}><p>{model.name} · {bytes(model.total_bytes)} de modelos, além dos componentes de execução que estiverem ausentes.</p>{model.components.map(c=><p key={c.role}><a href={c.url} target="_blank" rel="noreferrer">{c.filename}</a><br/><small>{c.license}</small></p>)}<button className="primary" disabled={busy} onClick={()=>install()}>Aceitar licenças e instalar</button></Dialog>}
  {dialog==='remove'&&<Dialog className="media-dialog" title="Desinstalar modelo" onClose={()=>setDialog('')}><p>Excluir os componentes baixados pelo Studio e remover o registro deste modelo? Arquivos importados ficam no disco.</p><button disabled={busy} onClick={()=>act(async()=>{await api('/media/models/'+model.id,confirmBody,'DELETE');setDialog('');})}>Desinstalar modelo</button></Dialog>}
- {dialog==='generate'&&<Dialog className="media-dialog" title="Iniciar geração experimental" onClose={()=>setDialog('')}><p>{model.name} · {parameters.width} × {parameters.height}{video&&' · '+playback+' s de reprodução'} · {parameters.steps} etapas · CFG {parameters.cfg_scale}</p>{needsCpuPermission&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Autorizar geração na CPU deste computador</label>}<button className="primary" disabled={busy||(needsCpuPermission&&!fallback)} onClick={()=>act(async()=>{await api('/media/jobs',{...confirmBody,model_id:model.id,parameters,experimental:true,auto_memory:video&&profile==="automatico",unload_text:unload});setDialog('');})}>Iniciar geração</button></Dialog>}
- {dialog==='setup'&&<Dialog className="media-dialog" title="Gerenciar modelo e armazenamento" onClose={()=>setDialog('')}><div className="actions">
- {model&&<button onClick={()=>{setDialog('');setPicker('import');}}>Importar pasta</button>}
+ {dialog==='generate'&&<Dialog className="media-dialog" title="Iniciar geração experimental" onClose={()=>setDialog('')}>{selector}{!model.installed&&<p>Instale ou importe o modelo antes de gerar.</p>}<p>{model.name} · {parameters.width} × {parameters.height}{video&&' · '+playback+' s de reprodução'} · {parameters.steps} etapas · CFG {parameters.cfg_scale}</p>{needsCpuPermission&&<label className="media-check"><input type="checkbox" checked={fallback} onChange={e=>setFallback(e.target.checked)}/> Autorizar geração na CPU deste computador</label>}<button className="primary" disabled={busy||!model.installed||tooLarge||(needsCpuPermission&&!fallback)} onClick={()=>act(async()=>{await api('/media/jobs',{...confirmBody,model_id:model.id,parameters,experimental:true,auto_memory:video&&profile==="automatico",unload_text:unload});setDialog('');})}>Iniciar geração</button></Dialog>}
+ {dialog==='setup'&&<Dialog className="media-dialog" title="Gerenciar modelo e armazenamento" onClose={()=>setDialog('')}>{selector}<div className="actions">
+ {model&&!model.local&&<button onClick={()=>{setDialog('');setPicker('import');}}>Importar pasta</button>}
  {model?.installed&&!installing&&<><button onClick={()=>install({verify_only:true})}>Verificar arquivos</button><button onClick={()=>setDialog('remove')}>Desinstalar</button></>}</div>{[['models_directory','Modelos'],['outputs_directory','Resultados']].map(([k,label])=><p key={k}>{label} · {data.config[k]} <button onClick={()=>{setDialog('');setPicker(k);}}>Escolher pasta de {label.toLowerCase()}</button></p>)}<p>{data.hardware.cpu} · RAM disponível · {bytes(data.hardware.ram_available)}</p>
  {data.hardware.gpus.map((gpu,i)=><p key={i}>{gpu.name} · VRAM dedicada · {bytes(gpu.dedicated_bytes)}{gpu.shared_bytes!=null&&<> · limite compartilhado {bytes(gpu.shared_bytes)} (parte da RAM)</>}{gpu.probe_local_budget_bytes!=null&&<> · orçamento DXGI da sonda {bytes(gpu.probe_local_budget_bytes)} (pode diferir do motor)</>}</p>)}
  <p>Dispositivos do motor · {data.hardware.devices.map(d=>d.description).join(', ')||'CPU'}</p>
