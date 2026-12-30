@@ -105,6 +105,7 @@ def run(directory):
                 reopen = page.get_by_role("button", name="Abrir assistente de primeiro acesso")
                 reopen.click()
                 welcome.get_by_role("button", name="Configurar API").click()
+                expect(page.get_by_role("heading", name="Biblioteca de modelos")).to_be_visible()
                 expect(page.get_by_label("Chave de API", exact=True)).to_be_visible()
                 assert not any("/provider/test" in u or "/provider/save" in u for u in requests)
                 page.get_by_role("button", name="Conversas", exact=True).click()

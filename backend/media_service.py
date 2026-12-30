@@ -4,6 +4,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 import httpx,psutil
 from PIL import Image,ImageOps
+from . import media_local
 from .media_catalog import builtin_models,get_model,component_target
 from .media_config import MediaConfig,load_config
 from .media_components import RuntimeComponents,file_sha
@@ -113,16 +114,40 @@ class MediaService:
             try:self.components.verify(ffmpeg);self.ffmpeg_probe=probe_ffmpeg(ffmpeg)
             except Exception as error:errors['ffmpeg']=str(error)
         return self.hardware
+    def local_components(self, model, root):
+        # Reuse pinned files from earlier installations without copying them.
+        packages=self.db.packages()
+        for c in model['components']:
+            role=c['role']
+            for package in packages.values():
+                if package.get('source_hashes',{}).get(role)==c['sha256'] and role in package['paths']:
+                    yield Path(package['paths'][role])
+            path=root/c['filename']
+            if path.is_file() and path.resolve().is_relative_to(root.resolve()):
+                yield path
+
+    def resolve_model(self, model_id):
+        if not model_id.startswith('local-'):
+            return get_model(model_id)
+        for model in media_local.scan(self.config().models_directory, self.db.packages()):
+            if model['id']==model_id:
+                return model
+        raise ValueError('Modelo local alterado ou removido. Selecione novamente.')
+
     def bootstrap(self):
         config=self.config();packages=self.db.packages();models=[]
-        for model in builtin_models():
+        for model in [*builtin_models(), *media_local.scan(config.models_directory, packages)]:
             package=packages.get(model['id']);present=bool(package) and all(Path(p).is_file() for p in package.get('paths',{}).values())
             busy=model['id'] in self.installations
-            models.append(dict(model,total_bytes=sum(c['size'] for c in model['components']),installed=present and not busy,
+            local=Path(config.models_directory)/model['components'][0]['filename']
+            available=bool(model.get('local')) or local.is_file() and local.stat().st_size==model['components'][0]['size']
+            models.append(dict(model,local_candidate=available,total_bytes=sum(c['size'] for c in model['components']),installed=present and not busy,
                                installation=self.db.install(model['id']),package=package,
                                status='installing' if busy else 'installed' if present else 'not-installed'))
         ram=psutil.virtual_memory()
-        return dict(config=config.model_dump(),models=models,hardware=dict(self.hardware,ram_available=ram.available),
+        return dict(config=config.model_dump(),models=models,
+                    weight_files=[str(p) for p in media_local.files(config.models_directory)],
+                    component_roles=media_local.ROLES,hardware=dict(self.hardware,ram_available=ram.available),
                     memory_plan=budget(ram.total,ram.available),
                     recommendation=hardware_profile(self.hardware,ram.available),runtimes=self.components.status(config),
                     runtime_error=self.runtime_error,probes={k:dict(executable=v['executable'],sha256=v['sha256'],capabilities=v['capabilities'],revision_verified=v['revision_verified']) for k,v in self.probes.items()},
@@ -131,15 +156,15 @@ class MediaService:
         return dict(active_job=self.active,native_pid=self.native_pid,memory=self.live_sample,installing=list(self.installations),queued=sum(j['status']=='waiting' for j in self.db.jobs(200)),experimental=True)
     def excluded_paths(self):
         return {str(Path(path).resolve()) for package in self.db.packages().values() for path in package.get('paths',{}).values()}
-    def begin_install(self,model_id,*,directory=None,verify_only=False):
-        get_model(model_id)
+    def begin_install(self,model_id,*,directory=None,verify_only=False,selection=None):
+        self.resolve_model(model_id)
         if self.installations:raise ValueError('Aguarde a instalação em andamento antes de instalar outro modelo.')
         if self.db.has_pending(model_id):raise ValueError('Aguarde a conclusão das tarefas deste modelo.')
         event=threading.Event()
-        self.db.set_install(model_id,'preparing',dict(progress=None,component=None,error=None,total_bytes=sum(c['size'] for c in get_model(model_id)['components']),operation='import' if directory else 'verify' if verify_only else 'download'))
+        self.db.set_install(model_id,'preparing',dict(progress=None,component=None,error=None,total_bytes=sum(c['size'] for c in self.resolve_model(model_id)['components']),operation='import' if directory else 'verify' if verify_only else 'download'))
         async def run():
             try:
-                result=await asyncio.to_thread(self._install,model_id,event,directory,verify_only)
+                result=await asyncio.to_thread(self._install,model_id,event,directory,verify_only,selection)
             except DownloadCancelled:
                 status,result='paused',dict(error=None,notice='Cancelado com arquivos parciais preservados. Utilize Continuar.',progress=None)
             except Exception as error:
@@ -151,10 +176,12 @@ class MediaService:
             self.db.set_install(model_id,status,result)
         task=asyncio.create_task(run());self.installations[model_id]=(event,task)
         return self.db.install(model_id)
-    def _install(self,model_id,event,directory,verify_only):
-        model=get_model(model_id);config=self.config();root=Path(config.models_directory)
+    def _install(self,model_id,event,directory,verify_only,selection=None):
+        model=self.resolve_model(model_id);config=self.config();root=Path(config.models_directory)
         stopped=lambda:event.is_set() or self.closing.is_set()
         total=sum(c['size'] for c in model['components']);done=0;paths={};owned={}
+        if model.get('local'):
+            return media_local.register(self,model,root,stopped,selection)
         if directory:
             source=Path(directory).expanduser().resolve()
             if not source.is_dir():raise ValueError('Pasta de importação não encontrada')
@@ -164,6 +191,7 @@ class MediaService:
                 if path.is_file() and path.suffix.lower() in ('.gguf','.safetensors') and path.resolve().is_relative_to(source):
                     candidates.append(path.resolve())
                     if len(candidates)>10000:raise ValueError('Pasta muito extensa; selecione a pasta específica do modelo')
+            candidates=list(dict.fromkeys([*candidates,*self.local_components(model,root)]))
         if verify_only:
             package=self.db.package(model_id)
             if not package:raise ValueError('Modelo não instalado')
@@ -216,7 +244,7 @@ class MediaService:
         if model_id in self.installations:self.installations[model_id][0].set()
         return dict(requested=True)
     def uninstall(self,model_id,delete_files=True):
-        model=get_model(model_id);package=self.db.package(model_id)
+        model=self.resolve_model(model_id);package=self.db.package(model_id)
         if model_id in self.installations or self.db.has_pending(model_id):
             raise ValueError('Cancele as tarefas deste modelo antes de desinstalar')
         if not package:raise ValueError('Modelo não instalado')
@@ -224,7 +252,7 @@ class MediaService:
         if delete_files:
             for component in model['components']:
                 role=component['role'];path=Path(package['paths'][role])
-                if not package.get('owned',{}).get(role):continue
+                if model.get('local') or not package.get('owned',{}).get(role):continue
                 expected=component_target(package['root'],component)
                 shared=any(path==Path(other).resolve() for p in others for other in p.get('paths',{}).values())
                 if path==expected and not shared and not path.is_symlink() and verify_file(path,component):
@@ -234,7 +262,12 @@ class MediaService:
 
     def enqueue(self,model_id,parameters,*,experimental=False,unload_text=False,allow_external_overlap=False,purpose='generation',auto_memory=False):
         if model_id in self.installations:raise ValueError('Aguarde a instalação ou verificação do modelo.')
-        model=get_model(model_id);validate_for_model(model,parameters)
+        model=self.resolve_model(model_id);validate_for_model(model,parameters)
+        if model['family']=='wan22':
+            ram=psutil.virtual_memory()
+            minimum=budget(ram.total,ram.available,parameters.width,parameters.height,parameters.frames)['minimum_mib']+5120
+            if minimum*MIB>ram.total:
+                raise ValueError(f'Wan 2.2 TI2V requer uma estimativa de {minimum} MiB livres, superior à RAM total. Escolha um modelo ou perfil menor.')
         package=self.db.package(model_id)
         if not package:raise ValueError('Instale ou importe o modelo e todos os componentes antes de gerar')
         if experimental is not True:raise ValueError('Confirme o uso experimental deste motor e modelo')
@@ -330,9 +363,15 @@ class MediaService:
         ram=psutil.virtual_memory()
         self.hardware=dict(self.hardware,ram_total=ram.total,ram_available=ram.available)
         plan=budget(ram.total,ram.available,p.width,p.height,p.frames)
+        if p.task=='text-to-video' and job.get('model_id') and self.resolve_model(job['model_id'])['family']=='wan22':
+            # Conservative extra headroom for larger diffusion weights and 2.2 VAE.
+            plan['minimum_mib']+=5120
+            plan['deficit_mib']=max(0,plan['minimum_mib']-plan['available_mib'])
+            plan['sufficient']=not plan['deficit_mib']
         if p.task=='text-to-video' and not plan['sufficient']:
             self.db.change_job(job['id'],runtime=dict(job['runtime'],memory_plan=plan))
-            raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Faltam {plan['deficit_mib']} MiB, incluindo a reserva de {plan['reserve_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
+            if plan['available_mib'] < plan['reserve_mib'] or plan['minimum_mib'] > ram.total//MIB:
+                raise ValueError(f"Estimativa para vídeo: {plan['minimum_mib']} MiB livres. Disponíveis: {plan['available_mib']} MiB. Faltam {plan['deficit_mib']} MiB, incluindo a reserva de {plan['reserve_mib']} MiB. Feche aplicativos ou escolha um perfil menor.")
         return plan
 
     def _execute(self,job,event):
@@ -386,7 +425,7 @@ class MediaService:
                 original=safe_output(source_job['output_root'],source_job['id'])
                 self.db.change_job(job['id'],status='exporting',phase='Reexportando quadros originais')
             else:
-                model=get_model(job['model_id']);package=self.db.package(job['model_id'])
+                model=self.resolve_model(job['model_id']);package=self.db.package(job['model_id'])
                 if not package:raise ValueError('Modelo não instalado')
                 # Avoid reading multi-GiB weights on a machine already under pressure.
                 # The second check just before launch handles concurrent changes.
@@ -402,6 +441,15 @@ class MediaService:
                 for component in model['components']:
                     if stopped():raise DownloadCancelled()
                     path=Path(package['paths'][component['role']])
+                    if model['family']=='native':
+                        if (path.is_symlink() or not path.resolve().is_relative_to(Path(config.models_directory).resolve())
+                                or media_local.digest(path,stopped)!=component['sha256']):
+                            raise ValueError('Verifique a origem e a integridade dos componentes locais.')
+                        continue
+                    if model.get('local') and component['role']=='diffusion':
+                        if str(path)!=model['local_path'] or media_local.digest(path,stopped)!=component['sha256']:
+                            raise ValueError('Integridade do GGUF local inválida')
+                        continue
                     if not verify_file(path,component):raise ValueError('Integridade do modelo inválida: '+component['filename'])
                 if not self.probes:self.probe_available()
                 requested=p.backend if p.backend!='auto' else config.backend
@@ -544,7 +592,7 @@ class MediaService:
             native=(job.get('metrics') or {}).get('native') or {}
             export=(job.get('metrics') or {}).get('export') or {}
             rows.append(dict(id=job['id'],created=job['created'],model=job['model_id'],backend=job.get('backend'),
-                             quantization=get_model(job['model_id'])['quantization'],width=params.get('width'),
+                             quantization='GGUF local' if job['model_id'].startswith('local-') else get_model(job['model_id'])['quantization'],width=params.get('width'),
                              height=params.get('height'),frames=params.get('frames'),fps=params.get('fps'),
                              steps=params.get('steps'),seed=job.get('seed',params.get('seed')),elapsed=job.get('elapsed'),
                              generation_seconds=native.get('elapsed'),export_seconds=export.get('elapsed'),

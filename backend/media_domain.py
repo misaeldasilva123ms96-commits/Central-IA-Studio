@@ -52,11 +52,16 @@ def validate_for_model(model, parameters):
     if p.task not in model.get('capabilities', []):
         raise ValueError('Este pacote não suporta a operação selecionada.')
     family = model.get('family')
-    if family == 'wan21':
+    if family in ('wan21','wan22'):
+        if family == 'wan22' and (p.width % 32 or p.height % 32):
+            raise ValueError('Wan 2.2 TI2V exige dimensões múltiplas de 32.')
         if p.width % 16 or p.height % 16:
             raise ValueError('Wan 2.1 exige largura e altura múltiplas de 16.')
         if (p.frames - 1) % 4:
-            raise ValueError('Wan 2.1 exige quantidade de quadros no formato 4n+1.')
+            raise ValueError('Wan exige quantidade de quadros no formato 4n+1.')
+    elif family == 'native' and model.get('local'):
+        if p.width % 8 or p.height % 8:
+            raise ValueError('Use dimensões múltiplas de 8 para modelos locais.')
     elif family == 'sd15':
         if p.width % 8 or p.height % 8:
             raise ValueError('Stable Diffusion 1.5 exige dimensões múltiplas de 8.')
@@ -69,7 +74,7 @@ def validate_for_model(model, parameters):
 
 def cli_capabilities(help_text):
     """Expose only documented options; inference still requires a real test."""
-    options = set(re.findall(r'(?<![\w-])--([a-z][a-z0-9-]*)', help_text))
+    options = set(re.findall(r'(?<![\w-])--([a-z][a-z0-9_-]*)', help_text))
     flash = next((name for name in ('flash-attn', 'fa', 'diffusion-fa') if name in options), None)
     return {
         'options': sorted(options),

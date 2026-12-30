@@ -7,7 +7,7 @@ import secrets
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from .api_probe import normalize, probe
+from .api_probe import MODEL_ID, list_models, normalize, probe
 from .api_vault import WindowsVault
 
 _PARAMETERS = ("max_tokens", "max_completion_tokens")
@@ -19,7 +19,7 @@ def validate(data, previous=None):
         raise ValueError
     base = normalize(data["base_url"])
     model, output, context = data["model"], data["max_output"], data["context"]
-    if (not isinstance(model, str) or not re.fullmatch(r"[a-zA-Z0-9_./:@+-]{1,200}", model)
+    if (not isinstance(model, str) or not MODEL_ID.fullmatch(model)
             or type(output) is not int or not 1 <= output <= 524288
             or type(context) is not int or not 128 <= context <= 2097152 or output >= context):
         raise ValueError
@@ -87,7 +87,7 @@ def mount(app):
 
     @app.post("/api/provider/{action}", include_in_schema=False)
     async def configure(action: str, request: Request):
-        if action not in ("status", "save", "remove", "test"):
+        if action not in ("status", "save", "remove", "test", "models"):
             return error(404, "Ação desconhecida.")
         try:
             data = await body(request)
@@ -101,6 +101,22 @@ def mount(app):
                 record = read(vault)
                 if action == "status":
                     return public(record)
+                if action == "models":
+                    if set(data) != {"base_url", "key", "confirmed", "revision"} or data["confirmed"] is not True:
+                        return error(400, "Confirme a consulta de modelos.")
+                    if data["key"] == "" and (not record or record["revision"] != data["revision"]):
+                        return error(409, "Configuração alterada. Reabra o painel.")
+                    try:
+                        base = normalize(data["base_url"])
+                        key = data["key"]
+                        if key == "" and base == record["base_url"]:
+                            key = record["key"]
+                        if (not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,1536}", key)
+                                or key.lower() in base.lower()):
+                            raise ValueError
+                    except ValueError:
+                        return error(400, "Confira o endereço HTTPS e informe a chave desse provedor.")
+                    return await list_models(base, key)
                 if action == "save":
                     try:
                         updated = validate(data, record)

@@ -10,7 +10,9 @@ O chat integrado processa os dados localmente. Conversas, anexos e backups podem
 
 ### Candidata interna 0.9.3
 
-A 0.9.3 não foi publicada. O instalador de teste não tem Authenticode. O modo Local continua padrão. A [API opcional](docs/API_CONFIG_093.md) usa o Gerenciador de Credenciais do Windows e exige confirmação antes de enviar dados. No agente, histórico, arquivos lidos e resultados podem ir ao provedor em várias chamadas cobradas. Revise o domínio e as permissões antes de confirmar. Remover a chave local não a revoga no provedor.
+A 0.9.3 não foi publicada. O instalador de teste não tem Authenticode. O modo Local continua padrão. No chat por API, a confirmação pode valer para as próximas mensagens na mesma conversa enquanto a configuração estiver ativa. É possível voltar a confirmar cada envio. A permissão não se estende a tarefas do agente nem à compactação. A [API opcional](docs/API_CONFIG_093.md) usa o Gerenciador de Credenciais do Windows e exige confirmação antes de enviar dados. No agente, histórico, arquivos lidos e resultados podem ir ao provedor em várias chamadas cobradas. Revise o domínio e as permissões antes de confirmar. Remover a chave local não a revoga no provedor.
+
+Os provedores predefinidos são atalhos de configuração. O Studio não testa uma chave em vários domínios. Ao confirmar **Consultar modelos**, ele autentica uma consulta HTTPS ao catálogo do provedor selecionado. O OpenRouter usa `/models/user` e os demais usam `/models`. Essa consulta não inclui mensagens, ferramentas ou anexos. Os identificadores são filtrados e ficam na memória da interface até a troca de configuração ou o fechamento do painel. O resultado não garante acesso ao modelo nem disponibilidade de saldo.
 
 ### Permissões de internet
 

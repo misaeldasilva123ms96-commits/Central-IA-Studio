@@ -68,6 +68,20 @@ class MediaStore:
     def job(self,jid):
         with self.store.db() as db:return self._job(db.execute('SELECT * FROM media_jobs WHERE id=?',(jid,)).fetchone())
 
+    def remove_generation(self,jid):
+        # Remove library references atomically. Never unlink user files or frame directories.
+        with self.lock,self.store.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT status FROM media_jobs WHERE id=?',(jid,)).fetchone()
+            if not row or row['status'] not in TERMINAL:
+                raise ValueError('Aguarde a geração terminar ou cancele a tarefa.')
+            if db.execute("""SELECT 1 FROM media_jobs WHERE json_extract(value,'$.runtime.source_job')=?
+                           AND status NOT IN ('completed','failed','cancelled')""",(jid,)).fetchone():
+                raise ValueError('Aguarde a exportação terminar.')
+            db.execute('DELETE FROM media_assets WHERE job=?',(jid,))
+            db.execute('DELETE FROM media_jobs WHERE id=?',(jid,))
+        return dict(deleted=True,files_preserved=True)
+
     def jobs(self,limit=60):
         with self.store.db() as db:
             return [self._job(r) for r in db.execute("SELECT id,status,created,updated,json_remove(value,'$.logs','$.command') AS value FROM media_jobs ORDER BY created DESC LIMIT ?",(max(1,min(limit,200)),))]

@@ -9,7 +9,7 @@ export default function MessageItem({message:m,notify,busy,onEdit,onRegenerate,o
    s.error?'Erro na resposta · '+s.error:
    s.finish_reason==='interrompida'?'Resposta interrompida · O texto pode estar incompleto.':
    s.finish_reason==='tool_limit'?'Limite de chamadas atingido. A tarefa foi encerrada.':
-   s.truncated?'Resposta truncada · O limite de tokens foi atingido.':null;
+   s.truncated?'Resposta truncada · '+(m.content?.trim()?'':'O provedor não enviou texto visível. ')+'Limite de geração atingido'+(s.reserve?' (reserva de '+s.reserve+' tokens)':'')+'. Isso não indica falta de saldo. Em Modelos → API, aumente os tokens por resposta e salve antes de tentar de novo.':null;
  const date=typeof m.created==='number'&&Number.isFinite(m.created)?new Date(m.created*1000):null;
  const timestamp=date&&!Number.isNaN(date.getTime())?<time className="message-time" dateTime={date.toISOString()} title={date.toLocaleString('pt-BR')} data-copy-exclude="true">{date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time>:null;
  const activities=m.activities||s?.activities||[],sequence=m.timeline||s?.timeline;

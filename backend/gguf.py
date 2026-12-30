@@ -66,11 +66,48 @@ def _cached_metadata(path,size,mtime,ctime,inode,prefix):
             v = value(number('I'))
             if v is not None and (key.startswith('general.') or key.endswith('.context_length') or key == 'tokenizer.chat_template'):
                 result[key] = v
+        if 1 <= tensors <= 32768 and not any(k.endswith('.context_length') for k in result):
+            signatures=set()
+            shapes = {}
+            try:
+                for _ in range(tensors):
+                    name = string().removeprefix('model.diffusion_model.').removeprefix('diffusion_model.')
+                    for token in ('input_blocks.', 'down_blocks.', 'double_blocks.', 'single_blocks.', 'transformer_blocks.', 'patch_embedding.', 'first_stage_model.', 'cond_stage_model.', 'model.diffusion_model.', 'lora_down.', 'time_embed.', 'temporal_transformer.', 'adaln_single.', 'img_in.', 'joint_blocks.', 'video_embeddings_connector.'):
+                        if name.startswith(token):
+                            signatures.add(token)
+                    rank = number('I')
+                    if not 1 <= rank <= 5:
+                        break
+                    dims = [number('Q') for _ in range(rank)]
+                    read(12)
+                    if name in ('blocks.0.self_attn.q.weight','patch_embedding.weight','head.head.weight','blocks.29.self_attn.q.weight'):
+                        shapes[name] = dims
+                else:
+                    if signatures:
+                        result['diffusion_keys']=sorted(signatures)
+                    if shapes:
+                        result['wan_shapes'] = shapes
+            except (ValueError,struct.error):
+                pass
         result['quantization'] = FILE_TYPES.get(result.get('general.file_type'), 'Não identificada')
         template = result.pop('tokenizer.chat_template', '')
         result['has_template'] = bool(template)
         result['thinking_switch_in_template'] = 'enable_thinking' in template
         return result
+
+def media_weights(path, info=None):
+    if info is None:
+        try:
+            info = metadata(path)
+        except (ValueError, OSError, struct.error):
+            return False
+    arch = str(info.get('general.architecture', '')).lower()
+    if info.get('wan_shapes') or info.get('diffusion_keys') or arch.startswith(('flux','sdxl','qwen_image','qwen-image','ltx','hunyuanvideo','stable-diffusion','wan2','z-image','z_image','sd3','chroma','hidream','lumina','pixart','aura-flow')):
+        return True
+    if arch:
+        return arch in {'wan', 'wan2', 'wan2.1', 'wan2.2', 't5encoder', 'sd1', 'sdxl', 'flux', 'ltxv', 'hunyuanvideo'}
+    # Legacy diffusion files may omit architecture. This only filters the chat list.
+    return Path(path).name.lower().startswith(('wan2.', 'wan2_', 'stable-diffusion-', 'umt5-'))
 
 def discover(folders):
     found, errors, seen = [], [], set()
@@ -90,6 +127,8 @@ def discover(folders):
                 item = {'path':str(path),'name':path.name,'size':path.stat().st_size}
                 try:
                     item['metadata'] = metadata(path)
+                    if media_weights(path, item['metadata']):
+                        continue
                     item['projector'] = item['metadata'].get('general.architecture')=='clip'
                     item['status'] = 'Projetor multimodal; selecione com um modelo compatível' if item['projector'] else 'Metadados lidos; inferência não validada'
                 except (ValueError,OSError,struct.error) as e:

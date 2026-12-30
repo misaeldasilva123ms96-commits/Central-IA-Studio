@@ -120,7 +120,7 @@ def test_installed_package_runs_the_real_service_command_builder(
                         lambda: SimpleNamespace(total=16*1024**3, available=8*1024**3))
     if ram_failure=='preflight':
         monkeypatch.setattr(media_service.psutil, 'virtual_memory',
-                            lambda: SimpleNamespace(total=8*1024**3, available=3*1024**3))
+                            lambda: SimpleNamespace(total=8*1024**3, available=512*1024**2))
         monkeypatch.setattr(media_service,'verify_file',lambda *_:pytest.fail('unexpected weight read'))
     run_commands = []
 
@@ -195,7 +195,7 @@ def test_installed_package_runs_the_real_service_command_builder(
             sleep(0.05)
         if ram_failure=='preflight':
             assert not run_commands and job['status']=='failed'
-            assert job['runtime']['memory_plan']['available_mib']==3072
+            assert job['runtime']['memory_plan']['available_mib']==512
             assert 'Estimativa' in job['error']
             return
         assert len(run_commands) == 1
