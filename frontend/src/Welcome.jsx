@@ -57,6 +57,7 @@ export default function Welcome({onFinish}){
      <h2>Conheça seu computador</h2>
      <p>O Studio começa no modo local. Você pode continuar sem chave de API e sem baixar outros modelos.</p>
      {status&&<Hardware info={status}/>}
+     {status?.balanced?.ready&&<p><strong>Recomendado para 8 GB · Qwen3.5 2B</strong> · Download opcional</p>}
      <Comparison/>
      <MemoryAdvice status={status} onConfigure={()=>onFinish('api')}/>
      <div className="smart-links">
@@ -70,9 +71,10 @@ export default function Welcome({onFinish}){
      <div className="smart-option">
        <label>
          <input type="radio" name="processing" aria-label="Neste computador" checked={!remote} onChange={()=>setRemote(false)}/>
-         <Monitor/><span><strong>Neste computador</strong> {canRecommend(status)&&<b>Recomendado</b>}
+         <Monitor/><span><strong>Neste computador</strong> {(status?.balanced?.ready||canRecommend(status))&&<b>Recomendado</b>}
          <small>Converse offline. Suas mensagens ficam no computador.</small></span>
        </label>
+       {status?.balanced&&<p>{status.balanced.ready?'Recomendado para 8 GB · Qwen3.5 2B. Escolha em Trocar modelo.':'Qwen3.5 2B é opcional para 8 GB. Deixe '+status.balanced.required_mib+' MiB livres antes de usar.'}</p>}
        <div className="smart-installed"><Box/> Qwen3.5 0.8B
          <span>{status?.starter_present?'✓ Já instalado':'Integrado ao instalador'}</span>
          <button onClick={()=>onFinish('suggest')}>Trocar modelo</button>

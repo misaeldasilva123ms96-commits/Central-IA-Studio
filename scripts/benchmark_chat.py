@@ -28,7 +28,15 @@ def free():
     return psutil.virtual_memory().available // 1048576
 
 
-def run(p, exe, context, w, suite='092'):
+# Minimum free MiB for the exact GGUFs measured on the 8 GiB Dell.
+DELL_MINIMUM = {
+    "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8": 4096,  # Qwen3.5 2B
+    "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5": 5617,  # Granite 4.2 3B
+    "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4": 5655,  # Qwen3.5 4B
+}
+
+
+def run(p, exe, context, w, suite='092', *, max_tokens=24, batch=128, model_sha=None):
     m = metadata(p)
     r = dict(
         suite=suite,
@@ -36,8 +44,10 @@ def run(p, exe, context, w, suite='092'):
         cpu=platform.processor(),
         ram_bytes=psutil.virtual_memory().total,
         threads=2,
+        batch=batch,
+        finish_reasons=[],
         temperature=0,
-        max_tokens=24,
+        max_tokens=max_tokens,
         context=context,
         model=p.name,
         arch=m["general.architecture"],
@@ -50,13 +60,15 @@ def run(p, exe, context, w, suite='092'):
     required = (p.stat().st_size + 1048575) // 1048576 + 2048
     if context >= 4096:
         required = max(required, 3072)
+    required = max(required, DELL_MINIMUM.get(model_sha or digest(p), 0))
+    r["required_mib"] = required
     if free() < required:
         return r | dict(skip="RAM")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     args = build_command(
-        exe, p, Profile(threads=2, context=context, cache_ram_mib=0), port
+        exe, p, Profile(threads=2, batch_size=batch, context=context, cache_ram_mib=0), port
     )
     start = time.monotonic()
     with (
@@ -107,7 +119,7 @@ def run(p, exe, context, w, suite='092'):
                 payload = dict(
                     messages=[dict(role="user", content=question)],
                     temperature=0,
-                    max_tokens=24,
+                    max_tokens=max_tokens,
                     stream=True,
                 )
                 if r["thinking"]:
@@ -116,6 +128,7 @@ def run(p, exe, context, w, suite='092'):
                 first = None
                 answer = ""
                 finished = False
+                reason = None
                 with c.stream("POST", "/v1/chat/completions", json=payload) as resp:
                     resp.raise_for_status()
                     for line in resp.iter_lines():
@@ -125,12 +138,14 @@ def run(p, exe, context, w, suite='092'):
                         if line.startswith("data: ") and "[DONE]" not in line:
                             data = json.loads(line[6:])
                             if data.get("choices"):
+                                reason = data["choices"][0].get("finish_reason") or reason
                                 piece = data["choices"][0]["delta"].get("content") or ""
                                 if piece and first is None:
                                     first = round(time.monotonic() - begin, 3)
                                 answer += piece
                 if not finished:
                     return r | dict(error="incomplete_stream")
+                r["finish_reasons"].append(reason)
                 answers.append(
                     [
                         domain,
@@ -158,7 +173,9 @@ def main():
     parser.add_argument("--suite", choices=("092", "central100-v1"), default="092")
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--context", type=int, choices=(2048, 4096))
+    parser.add_argument("--max-tokens", type=int, choices=(24, 96), default=24)
+    parser.add_argument("--batch", type=int, choices=(32, 128), default=128)
+    parser.add_argument("--context", type=int, choices=(1024, 2048, 4096))
     parser.add_argument("models", type=Path, nargs="+")
     args = parser.parse_args()
     if args.engine.stem != "central-engine-nocuda" or not args.engine.is_file():
@@ -171,7 +188,8 @@ def main():
     for context in contexts:
         for model in args.models:
             sha = digest(model)
-            result = run(model, args.engine, context, args.out, args.suite)
+            result = run(model, args.engine, context, args.out, args.suite,
+                         max_tokens=args.max_tokens, batch=args.batch, model_sha=sha)
             result.update(
                 sha256=sha, engine_sha256=engine_hash, bytes=model.stat().st_size
             )

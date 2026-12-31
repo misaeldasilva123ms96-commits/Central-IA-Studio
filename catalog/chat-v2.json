@@ -251,6 +251,154 @@
       "released": "2026-03-02",
       "validated": "2026-12-30",
       "benchmarks": []
+    },
+    {
+      "id": "smollm2-17",
+      "name": "SmolLM2 1.7B Instruct",
+      "publisher": "HuggingFaceTB",
+      "repository": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+      "revision": "2d4a76a30b4af41ecd395c35725ac11688d4cfe4",
+      "filename": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "size": 1055609536,
+      "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+      "license": "Apache-2.0",
+      "architecture": "llama",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3439,
+      "released": "2024-10-31",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "internlm25-18",
+      "name": "InternLM2.5 1.8B Chat",
+      "publisher": "InternLM",
+      "repository": "internlm/internlm2_5-1_8b-chat-gguf",
+      "revision": "916410ad25d03d5dee11b451fe2b6e0353913b64",
+      "filename": "internlm2_5-1_8b-chat-q4_k_m.gguf",
+      "size": 1172364032,
+      "sha256": "ceb5ea45cddf01b024f6d5d082bcac2d3fffbc62e72fcfa543cfc6f84b805873",
+      "license": "Apache-2.0",
+      "architecture": "internlm2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3551,
+      "released": "2024-07-29",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "phi35-mini",
+      "name": "Phi-3.5 Mini 3.8B Instruct",
+      "publisher": "Microsoft",
+      "repository": "bartowski/Phi-3.5-mini-instruct-GGUF",
+      "revision": "6d70da17e749a471ccb62ade694486011a75cda3",
+      "filename": "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+      "size": 2393232672,
+      "sha256": "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5",
+      "license": "MIT",
+      "architecture": "phi3",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 4715,
+      "released": "2024-08-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "mistral-7",
+      "name": "Mistral 7B Instruct v0.3",
+      "publisher": "Mistral AI",
+      "repository": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
+      "revision": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+      "filename": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+      "size": 4372812000,
+      "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6",
+      "license": "Apache-2.0",
+      "architecture": "llama",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 6603,
+      "released": "2024-05-22",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "ministral3-3",
+      "name": "Ministral 3 3B Instruct 2512",
+      "publisher": "Mistral AI",
+      "repository": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+      "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+      "filename": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "size": 2146497824,
+      "sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4",
+      "license": "Apache-2.0",
+      "architecture": "mistral3",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 4480,
+      "released": "2025-12-02",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "deepseek-r1-15",
+      "name": "DeepSeek R1 Distill Qwen 1.5B",
+      "publisher": "DeepSeek",
+      "repository": "unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF",
+      "revision": "3cb4d15544a2a5e07439592b9a0965b6445fbd34",
+      "filename": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+      "size": 1117321312,
+      "sha256": "f3bdf9cf31dee4b57ae4e455a1cb0d01b5c2c1b50d72d3112141c195506c2840",
+      "license": "Apache-2.0",
+      "architecture": "qwen2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat",
+        "reasoning"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3498,
+      "released": "2025-01-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "glm47-flash",
+      "name": "GLM-4.7 Flash 30B",
+      "publisher": "Z.ai",
+      "repository": "unsloth/GLM-4.7-Flash-GGUF",
+      "revision": "0d32489ecb9db6d2a4fc93bd27ef01519f95474d",
+      "filename": "GLM-4.7-Flash-Q4_K_M.gguf",
+      "size": 18312339808,
+      "sha256": "29837ed2c0fc5f51981adf8ac8083fcf80743c598381f13e9f06cbad0498b174",
+      "license": "MIT",
+      "architecture": "glm4moe",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 19897,
+      "released": "2026-01-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
     }
   ]
 }

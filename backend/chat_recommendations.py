@@ -1,5 +1,6 @@
 """Conservative CPU recommendations for a signed, benchmarked catalog."""
 
+from .chat_pilot import FLOORS, PILOT
 from .media_budget import MIB, hardware_profile
 from .update_bundle import version
 
@@ -21,6 +22,11 @@ def recommend(models, *, hardware, available, disk, current, purpose, max_size_g
         required = max(
             model.ram_mib, profile["reserve_mib"] + max(weights + 384, peak + 128)
         )
+        ref = PILOT.get(model.id)
+        measured = (ref and ref["sha256"] == getattr(model, "sha256", None)
+                    and ref["size"] == model.size and hardware.get("ram_total", 0) >= 7168 * MIB)
+        if measured:
+            required = max(required, FLOORS[model.id], ref["peak"] + 2048)
         if not scores or len(scores) != 1:
             reasons.append("Sem medição comparável a 2.048 tokens")
         if purpose not in model.capabilities:
@@ -29,7 +35,7 @@ def recommend(models, *, hardware, available, disk, current, purpose, max_size_g
             reasons.append("CPU ou instruções sem confirmação")
         if (
             available < required * MIB
-            or weights > profile["max_gguf_mib"]
+            or (not measured and weights > profile["max_gguf_mib"])
             or profile["below_minimum"]
         ):
             blocked.append("Memória insuficiente para recomendar agora")
@@ -67,6 +73,7 @@ def recommend(models, *, hardware, available, disk, current, purpose, max_size_g
     def balanced(b):
         return min(b.tokens_per_second / fastest, b.hits / best)
 
+    result["choices"]["memory"] = min(eligible, key=lambda pair: pair[1].peak_mib)[0]
     for label, score in (
         ("speed", lambda b: b.tokens_per_second),
         ("quality", lambda b: b.hits),

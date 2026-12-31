@@ -9,7 +9,7 @@ const states = {recommended:'Recomendado', compatible:'Compatível',
 const labels = {chat:'Conversa', code:'Programação', tools:'Ferramentas', reasoning:'Raciocínio',
   documents:'Documentos', vision:'Visão', json:'JSON'};
 
-export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy}) {
+export default function ModelCatalog({folder,expanded,info, scan, notify, busy, setBusy}) {
   const [catalog,setCatalog] = useState(null);
   const [advice,setAdvice] = useState(null);
   const [preference,setPreference] = useState('balanced');
@@ -30,11 +30,11 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     let active=true;
     if(!catalog)return;
     setAdvice(null);
-    api('/chat-model/recommendations?purpose='+encodeURIComponent(purpose||'chat')+(ceiling?'&max_size_gib='+ceiling:'')).then(result=>{
+    api('/chat-model/recommendations?purpose='+encodeURIComponent(purpose||'chat')+(ceiling?'&max_size_gib='+ceiling:''),{folder}).then(result=>{
       if(active && result.version===catalog.version)setAdvice(result);
     }).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
-  },[catalog,purpose,ceiling,info.free_mib,info.probing]);
+  },[catalog,purpose,ceiling,folder,info.free_mib,info.probing]);
   async function refresh(){
     setRefreshing(true);
     try {
@@ -50,7 +50,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     setBusy(true);
     try {
       const params=new URLSearchParams({model_id:model.id,sha256:model.sha256,confirmed:true});
-      const result=await api('/chat-model/catalog/install?'+params,{});
+      const result=await api('/chat-model/catalog/install?'+params,{folder});
       await scan();
       notify(result.reused?'Modelo verificado e localizado na biblioteca.':'Modelo verificado e salvo na biblioteca.');
     } catch(e){notify(e.message,true);}
@@ -63,7 +63,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     [m.name,m.publisher,m.quantization,m.architecture].join(' ').toLocaleLowerCase()
       .includes(query.trim().toLocaleLowerCase()));
   const preferred=models.find(m=>m.id===advice?.choices[preference]);
-  const groups=[['Modelos disponíveis',false],['Não recomendados neste computador',true]];
+  const groups=[['Modelos disponíveis','available'],['Experimentais · validação pendente','experimental'],['Não recomendados neste computador','not_recommended']];
   const focusCatalog=React.useCallback(node=>{
     if(node&&expanded){node.open=true;node.scrollIntoView({block:'start'});}
   },[expanded]);
@@ -75,6 +75,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     {catalog&&<>
       <label>Preferência para {labels[purpose||'chat'].toLowerCase()}
         <select value={preference} onChange={e=>setPreference(e.target.value)}>
+          <option value="memory">Menor consumo medido</option>
           <option value="speed">Velocidade</option>
           <option value="balanced">Equilíbrio</option>
           <option value="quality">Inteligência · respostas exatas</option>
@@ -89,7 +90,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
       <label>Categoria de hardware
         <select aria-label="Categoria de hardware" value={tier} onChange={e=>setTier(e.target.value)}>
           <option value="">Todas</option>
-          {tiers.map(([id,label,size])=><option key={id} value={id}>{label} · {id} GB{id===64?'+':''} · até {size} GiB</option>)}
+          {tiers.map(([id,label,size,range])=><option key={id} value={id}>{label} · até {id} GB · {range} · arquivos até {size} GiB</option>)}
         </select>
       </label>
       <p>O filtro limita o tamanho dos arquivos. As recomendações usam os recursos reais deste computador.</p>
@@ -103,15 +104,19 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         </select>
       </label>
       {!models.length&&<p>Nenhum modelo corresponde aos filtros.</p>}
-      {groups.map(([title,blocked])=>{
-        const items=models.filter(m=>(assessments.get(m.id)?.compatibility==='not_recommended')===blocked);
+      {groups.map(([title,group])=>{
+        const items=models.filter(m=>{
+          const state=assessments.get(m.id)?.compatibility;
+          return (state==='not_recommended'?state:(!state||state==='experimental'?'experimental':'available'))===group;
+        });
         if(!items.length)return null;
         return <section key={title} className="smart-results"><h3>{title}</h3>
         {items.map(m=><article key={m.id}>
         <strong>{states[assessments.get(m.id)?.compatibility]||'Avaliação indisponível'}</strong>
         <h4>{m.name} · {m.quantization}</h4>
         <p>{m.publisher} · {m.architecture} · {bytes(m.size)} · {m.license}</p>
-        <p>{m.capabilities.map(c=>labels[c]).join(' · ')}</p>
+        <p>Finalidades declaradas · {m.capabilities.map(c=>labels[c]).join(' · ')}</p>
+        <p>Parâmetros · {m.name.match(/\b\d+(?:\.\d+)?B\b/i)?.[0]||'não informados'} · Central Engine CPU · referência de contexto 2.048</p>
         <p>RAM livre estimada · {assessments.get(m.id)?.required_mib ?? m.ram_mib} MiB.</p>
         {assessments.get(m.id)?.reasons.map(reason=><p key={reason}>{reason}</p>)}
         {m.benchmarks.map(b=><p key={b.suite+b.hardware+b.context}>
@@ -119,7 +124,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         </p>)}
         <p>Data da fonte · {m.released} · Última verificação · {m.validated} · Studio mínimo · {m.min_engine}</p>
         <details><summary>Fonte e integridade</summary>
-          <p style={{overflowWrap:'anywhere'}}>https://huggingface.co/{m.repository}/tree/{m.revision}<br/>{m.filename}<br/>SHA-256 · {m.sha256}</p>
+          <p style={{overflowWrap:'anywhere'}}><a href={'https://huggingface.co/'+m.repository+'/tree/'+m.revision} target="_blank" rel="noopener noreferrer">{m.repository} · revisão {m.revision}</a><br/>{m.filename}<br/>SHA-256 · {m.sha256}</p>
         </details>
         <button disabled={busy||refreshing} onClick={()=>setSelected(m)}>Revisar download de {m.name}</button>
       </article>)}</section>;
@@ -127,6 +132,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     </>}
     {selected&&<Dialog title="Confirmar download" onClose={()=>setSelected(null)}>
       <p>{selected.name} · {selected.quantization} · {bytes(selected.size)}</p>
+      <p>Destino · {folder?folder+' / CentralIAStudio':'Pasta do Studio'}</p>
       <p>O Studio procura uma cópia local antes de baixar do Hugging Face. O modelo atual será mantido.</p>
       {!selected.benchmarks.length&&<p className="warning">Candidato sem homologação no catálogo. A execução pode falhar mesmo com um arquivo íntegro.</p>}
       <p style={{overflowWrap:'anywhere'}}>Origem · https://huggingface.co/{selected.repository}/tree/{selected.revision}<br/>{selected.filename}<br/>SHA-256 · {selected.sha256}</p>

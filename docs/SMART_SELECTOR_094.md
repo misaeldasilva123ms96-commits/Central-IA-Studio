@@ -4,21 +4,17 @@
 
 A versão pública de referência é a 0.9.3. A branch parte de 2e83b42. Antes dos novos testes, a suíte no Windows registrou 797 aprovações e um teste ignorado.
 
-O instalador continua com Qwen3.5 0.8B Q4_K_M. O código em desktop_starter.py mantém o nome, o tamanho e o SHA-256 de referência. A biblioteca local continua oferecendo perfis personalizados e importação de GGUF. O Coder é uma opção para programação. Seu download requer confirmação.
+O instalador continua com Qwen3.5 0.8B Q4_K_M. O código em desktop_starter.py mantém o nome, o tamanho e o SHA-256 de referência. A biblioteca e o assistente usam a RAM total utilizável como aproximação para navegação. Sem leitura não há categoria. Acima de 128 GiB a última faixa permanece visível e o orçamento interno continua granular.
 
-## Primeira etapa
+| Perfil | Até | Candidatos | Arquivo até |
+|---|---|---|---|
+| Essencial | 8 GB | 0,5–3B | 4 GiB |
+| Intermediário | 16 GB | 1,5–8B | 10 GiB |
+| Avançado | 32 GB | 7–20B | 24 GiB |
+| Profissional | 64 GB | 14–40B | 50 GiB |
+| Especialista | 128 GB | 30–70B ou mais | 96 GiB |
 
-A biblioteca e o assistente usam o mesmo resumo local. A RAM utilizável reportada pelo sistema pode ser menor do que a instalada. A categoria de navegação usa uma aproximação baseada na RAM total utilizável. Computadores acima de 32 e abaixo de 64 GiB ficam na categoria de 32. Se a memória total for desconhecida, o resumo não atribui categoria.
-
-| Categoria | Referência | Filtro por tamanho do GGUF |
-|---|---:|---:|
-| Ultra leve | 4 GB | até 1 GiB |
-| Forte e leve | 8 GB | até 4 GiB |
-| Equilibrado | 16 GB | até 10 GiB |
-| Forte e pesado | 32 GB | até 24 GiB |
-| Máxima inteligência | 64 GB ou mais | até 50 GiB |
-
-Os filtros são cumulativos. A estimativa conservadora de execução em media_budget.py continua separada. O filtro não aumenta o orçamento nem habilita aceleração. A recomendação do catálogo em chat_recommendations.py compara medições da mesma suíte, hardware e contexto. O catálogo assinado continua sendo validado por model_catalog.py. Nenhuma alteração de catálogo ou modelo acompanha esta etapa.
+Os filtros são cumulativos. A estimativa conservadora de execução em media_budget.py continua separada. O filtro não aumenta o orçamento nem habilita aceleração. A recomendação do catálogo em chat_recommendations.py compara medições da mesma suíte, hardware e contexto. O catálogo assinado continua sendo validado por model_catalog.py. O [catálogo candidato](CATALOGO_094.md) permanece separado da revisão pública.
 
 ## Triagem de modelos ternários
 

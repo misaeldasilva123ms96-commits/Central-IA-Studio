@@ -1,4 +1,4 @@
-import {Hardware,Picks} from './Selector';
+import {Pilot,Hardware,Picks} from './Selector';
 import {MemoryAdvice} from './Welcome';
 import ApiSettings from './ApiSettings';
 import Updates from "./Updates";
@@ -20,11 +20,13 @@ function Transfer({progress,notify}){
    <progress aria-label="Download do modelo" max={total||1} value={received}/>
    {total? <span>{Math.floor(100*received/total)}% · {bytes(received)} de {bytes(total)}</span>:'Preparando arquivos…'}
    {seconds>0&&<span>{(rate/1048576).toFixed(1)} MiB/s · cerca de {seconds>=60?Math.ceil(seconds/60)+' min':seconds+' s'}</span>}
-   <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button>
+   <button onClick={()=>api('/chat-model/cancel',{}).catch(e=>notify(e.message,true))}>Cancelar download</button><small>Para pausar, cancele e repita o download depois. O Studio tenta aproveitar a parte já baixada e verifica o arquivo completo.</small>
  </div>;
 }
 
-function ChatSuggestion({section,scan,notify,models,choose}){
+function ChatSuggestion({section,scan,notify,models,choose,folders}){
+ const [location,setLocation]=useState('');
+ const folder=folders.includes(location)?location:'';
  const [info,setInfo]=useState(null),[busy,setBusy]=useState(false);
  useEffect(()=>{
   let active=true;
@@ -37,10 +39,10 @@ function ChatSuggestion({section,scan,notify,models,choose}){
  },[section]);
  if(!info)return null;
  const downloading=busy||info.downloading;
- const install=async(verifyOnly=false,legacy=false)=>{
+ const install=async(verifyOnly=false,legacy=false,balanced=false)=>{
   setBusy(true);
   try{
-   const result=await api(legacy?'/chat-model/legacy?confirmed=true':'/chat-model/install?confirmed=true&verify_only='+verifyOnly,{});
+   const result=await api(legacy?'/chat-model/legacy?confirmed=true':'/chat-model/'+(balanced?'balanced':'install')+'?confirmed=true&verify_only='+verifyOnly,{folder:verifyOnly?'':folder});
    const verified=models.find(m=>m.path===result.path);
    if(verifyOnly&&verified)await choose(verified);
    await scan();
@@ -72,8 +74,18 @@ function ChatSuggestion({section,scan,notify,models,choose}){
    {external.length>0&&<ul>{external.map(m=><li key={m.path}>{m.name} · {m.size<=hw.max_gguf_mib*1048576?'dentro da estimativa':'acima da estimativa atual'}</li>)}</ul>}
   </details>}
   </Hardware>
+  <Pilot info={info}/>
+  <details className="smart-explain"><summary>Destino dos downloads · {folder||'Pasta do Studio'}</summary>
+   <label className="field">Salvar novos modelos em
+    <select disabled={downloading} value={folder} onChange={e=>setLocation(e.target.value)}>
+     <option value="">Pasta do Studio</option>
+     {folders.map(f=><option key={f} value={f}>{f} / CentralIAStudio</option>)}
+    </select>
+   </label>
+   <small>Para escolher outro disco, adicione a pasta em Meus modelos. Vale enquanto esta tela estiver aberta. Para retomar, escolha a mesma pasta e o mesmo modelo.</small>
+  </details>
   {info.downloading&&<Transfer progress={info.progress} notify={notify}/>}
-  <Picks {...{info,models}} choose={selectStarter} coder={local} details={<>
+  <Picks {...{info,models,downloading}} selectBalanced={local=>install(local,false,true)} choose={selectStarter} coder={local} details={<>
   {downloading?<span>Operação em andamento</span>:local?<button onClick={()=>install(true)}>Verificar e selecionar Coder 1,5B local</button>:<>
    <button onClick={()=>{if(window.confirm('Baixar o Qwen Coder do Hugging Face e aceitar a licença Apache 2.0? O SHA-256 será verificado.'))install(false)}}>Baixar modelo</button>
   </>}
@@ -87,7 +99,7 @@ function ChatSuggestion({section,scan,notify,models,choose}){
    <p>Modelo original da 0.9.1. O Studio procura uma cópia idêntica na biblioteca antes de baixar do Hugging Face.</p>
    <button disabled={downloading} onClick={()=>install(false,true)}>Aceitar Apache 2.0 e obter Qwen2.5 · {bytes(491400032)}</button>
   </details>
-  <ModelCatalog expanded={section==="catalog"} {...{info,scan,notify,setBusy}} busy={downloading}/>
+  <ModelCatalog folder={folder} expanded={section==="catalog"} {...{info,scan,notify,setBusy}} busy={downloading}/>
  </section>
 }
 
@@ -117,6 +129,13 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
  const folders=async values=>{try{const v=await api('/settings',{...settings,folders:values},'PUT');setSettings(v);await scan();}catch(e){notify(e.message,true);}};
  const choose=async m=>{try{if(m.projector){if(!selected){notify('Selecione primeiro o modelo de visão e depois seu projetor.',true);return;}setProfile(p=>({...p,projector:m.path}));setDiagnostic(m);notify('Projetor definido no perfil. Reinicie o motor para aplicar.');return;}const next=await api('/profiles?model='+encodeURIComponent(m.path));setProfile(next);setSelected(m.path);setDiagnostic(m);}catch(e){notify(e.message,true);}};
  const start=async m=>{if(starting)return;setStarting(true);try{await api('/engine/start',{path:m.path,profile});notify('Motor iniciando. O carregamento pode demorar; acompanhe os logs.');refreshEngine();}catch(e){notify(e.message,true);}finally{setStarting(false);}};
+ const visibility=async(path,visible)=>{
+   try{
+     await api('/chat-model/visibility',{path,visible});
+     if(!visible&&selected===path){setSelected('');setDiagnostic(null);}
+     await scan();
+   }catch(e){notify(e.message,true);}
+ };
  const tabs=[['suggest','Recomendados'],['library','Meus modelos'],['api','API']];
  const navigate=(e,i)=>{
   const index={ArrowLeft:(i+2)%3,ArrowRight:(i+1)%3,Home:0,End:2}[e.key];
@@ -132,7 +151,7 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
     onClick={()=>setTarget(key)}>{name}</button>)}
  </nav>
  <div id="models-suggest" role="tabpanel" aria-labelledby="tab-suggest" hidden={target!=='suggest'}>
- <ChatSuggestion section={section} scan={scan} notify={notify} choose={async model=>{await choose(model);setTarget("library");}} models={library.models}/>
+ <ChatSuggestion folders={settings.folders} section={section} scan={scan} notify={notify} choose={async model=>{await choose(model);setTarget("library");}} models={library.models}/>
  <button onClick={()=>{setSection('');onWelcome();}}>Abrir assistente de primeiro acesso</button>
  </div>
  <div id="models-api" role="tabpanel" aria-labelledby="tab-api" hidden={target!=='api'}><h2>Biblioteca de modelos</h2> <ApiSettings startOpen={initialSection==='api'} onVaultChange={onVaultChange}/>
@@ -140,8 +159,11 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
  <div id="models-library" role="tabpanel" aria-labelledby="tab-library" hidden={target!=='library'}>
  <div className="section-top"><div><h2>Biblioteca de modelos</h2><p>Seus GGUF permanecem nas pastas originais.</p></div><button disabled={loading} onClick={scan}><RefreshCw size={16}/>Atualizar</button></div>
  <label className="field"><span>Pasta com modelos (GGUF)</span><div className="inline"><input aria-label="Pasta com modelos (GGUF)" value={folder} placeholder="D:\MODELO LOCAL" onChange={e=>setFolder(e.target.value)}/><button onClick={()=>setPicker(true)}><FolderOpen size={17}/>Selecionar pasta</button><button onClick={async()=>{if(folder.trim()){await folders([...settings.folders,folder]);setFolder('');}}}><FolderPlus size={17}/>Adicionar pasta</button></div></label>{picker&&<FolderPicker initial={folder||settings.folders[0]||''} onClose={()=>setPicker(false)} onSelect={path=>{setFolder(path);setPicker(false);}}/>}<div className="folder-list">{settings.folders.map(f=><div key={f}><code>{f}</code><button title="Remover pasta da busca; não apaga arquivos" onClick={()=>folders(settings.folders.filter(x=>x!==f))}>Remover</button></div>)}</div>
+ {library.hidden?.length>0&&<details><summary>Modelos ocultos · {library.hidden.length}</summary>
+  {library.hidden.map(path=><p key={path}>{path} <button onClick={()=>visibility(path,true)}>Restaurar na biblioteca</button></p>)}
+ </details>}
  {library.errors.map((e,i)=><p className="warning" key={i}>{e.path}: {e.error}</p>)}
- <div className="table-wrap"><table><thead><tr><th>Modelo (GGUF)</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>{library.models.map(m=><tr key={m.path} className={selected===m.path?'selected':''}><td><button className="text-button" onClick={()=>choose(m)}>{m.name}</button><small>{m.path}</small>{m.projector&&<small className="accent">Projetor de visão (mmproj)</small>}{engine.active_path===m.path&&<small className="accent">Em execução</small>}</td><td>{bytes(m.size)}</td><td>{m.metadata.quantization||'Não identificada'}</td><td><div className="actions"><button onClick={()=>choose(m)}>{m.projector?'Usar projetor':'Selecionar'}</button><button disabled={m.projector||selected!==m.path||engine.owned||starting||!m.metadata.gguf_version} onClick={()=>start(m)}><Play size={14}/>{starting?'Iniciando…':'Iniciar'}</button></div></td></tr>)}</tbody></table>{!library.models.length&&<div className="table-empty"><h3>{loading?'Buscando arquivos…':'Nenhum GGUF encontrado.'}</h3><p>Adicione uma pasta com arquivos .gguf para listar os modelos.</p></div>}</div>
+ <div className="table-wrap"><table><thead><tr><th>Modelo (GGUF)</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>{library.models.map(m=><tr key={m.path} className={selected===m.path?'selected':''}><td><button className="text-button" onClick={()=>choose(m)}>{m.name}</button><small>{m.path}</small>{m.projector&&<small className="accent">Projetor de visão (mmproj)</small>}{engine.active_path===m.path&&<small className="accent">Em execução</small>}</td><td>{bytes(m.size)}</td><td>{m.metadata.quantization||'Não identificada'}</td><td><div className="actions"><button onClick={()=>choose(m)}>{m.projector?'Usar projetor':'Selecionar'}</button><button disabled={m.projector||selected!==m.path||engine.owned||starting||!m.metadata.gguf_version} onClick={()=>start(m)}><Play size={14}/>{starting?'Iniciando…':'Iniciar'}</button><button title="Remover da lista sem apagar o arquivo" disabled={loading||starting||engine.active_path===m.path} onClick={()=>visibility(m.path,false)}>Ocultar</button></div></td></tr>)}</tbody></table>{!library.models.length&&<div className="table-empty"><h3>{loading?'Buscando arquivos…':'Nenhum GGUF encontrado.'}</h3><p>Adicione uma pasta com arquivos .gguf para listar os modelos.</p></div>}</div>
  <h3>Modelos de imagem e vídeo</h3>
  {mediaError&&<p role="alert">{mediaError}</p>}
  {mediaModels.length>0&&<div className="table-wrap"><table><thead><tr><th>Modelo</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>

@@ -45,6 +45,11 @@ class Benchmark(Record):
 
 # Additional publishers are restricted to the reviewed conversion, not all their repositories.
 REVIEWED_REPOSITORIES = frozenset({
+    "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+    "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
+    "bartowski/Phi-3.5-mini-instruct-GGUF",
+    "internlm/internlm2_5-1_8b-chat-gguf",
+
     "ibm-granite/granite-4.2-3b-GGUF",
     "openbmb/MiniCPM5-2B-GGUF",
     "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",

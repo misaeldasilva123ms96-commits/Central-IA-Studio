@@ -79,11 +79,16 @@ def run(directory):
                 requests = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda request: requests.append(request.url))
+                ready = False
                 def low_memory(route):
                     response = route.fetch()
                     data = response.json()
                     data.update(free_mib=512, recommended=False)
                     data["profile"]["max_gguf_mib"] = 0
+                    data["balanced"] = dict(ready=ready, required_mib=4096, size=1396198496)
+                    if ready:
+                        data["free_mib"] = 4608
+                        data["profile"]["max_gguf_mib"] = 1024
                     route.fulfill(response=response, json=data)
                 page.route("**/api/chat-model/status", low_memory)
                 page.goto(url)
@@ -97,6 +102,7 @@ def run(directory):
                 next_step.click()
                 expect(welcome.get_by_text("2 de 3")).to_be_visible()
                 expect(welcome.get_by_role("radio", name="Neste computador")).to_be_checked(timeout=2500)
+                expect(welcome).to_contain_text("4096 MiB livres")
                 welcome.get_by_role("radio", name="Usar uma API").check()
                 expect(welcome.get_by_role("button", name="Continuar")).to_be_visible()
                 welcome.get_by_role("radio", name="Neste computador").check()
@@ -111,17 +117,22 @@ def run(directory):
                 expect(welcome).to_contain_text("fora do computador")
                 expect(welcome.get_by_role("button", name="Configurar API")).to_be_visible()
                 assert not any("/provider/" in u for u in requests)
+                ready = True
                 welcome.get_by_role("button", name="Concluir sem baixar modelo").click()
                 mode = page.get_by_label("Modo de processamento", exact=True)
                 expect(mode).to_have_value("local")
                 assert not any("/provider/" in u or "/install" in u for u in requests)
                 page.get_by_title("Escolher modelo na biblioteca").click()
+                expect(page.locator(".smart-grid .highlight")).to_contain_text("Qwen3.5 2B")
+                page.get_by_role("button", name="Baixar Qwen3.5 2B").click()
+                assert not any("/chat-model/balanced" in u for u in requests)
                 reopen = page.get_by_role("button", name="Abrir assistente de primeiro acesso")
                 expect(page.get_by_role("tab", name="Recomendados")).to_have_attribute("aria-selected", "true")
                 expect(page.locator("#models-library")).to_be_hidden()
                 page.get_by_role("tab", name="Meus modelos").click()
                 expect(page.locator("#models-library")).to_be_visible()
                 page.get_by_role("tab", name="Recomendados").click()
+                ready = False
                 reopen.click()
                 welcome.get_by_role("button", name="Configurar API").click()
                 expect(page.get_by_role("heading", name="Biblioteca de modelos")).to_be_visible()
@@ -138,6 +149,12 @@ def run(directory):
                 expect(page.get_by_role("heading", name="Modelos recomendados")).to_be_visible()
                 tier = page.get_by_label("Categoria de hardware", exact=True)
                 expect(tier.locator("option")).to_have_count(6)
+                expect(tier).to_contain_text("Especialista")
+                expect(tier).to_contain_text("Essencial")
+                page.get_by_text("Comparar modelos por finalidade", exact=True).click()
+                page.get_by_label("Prioridade do comparativo").select_option("tools")
+                expect(page.get_by_text("As tarefas de texto",exact=False)).to_be_visible()
+                page.get_by_text("Comparar modelos por finalidade", exact=True).click()
                 tier.select_option("8")
                 expect(page.get_by_text("Não recomendados neste computador")).to_be_visible()
                 page.get_by_role("tab", name="Recomendados").press("ArrowRight")
