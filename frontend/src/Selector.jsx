@@ -7,6 +7,11 @@ export const tiers = [
   [32,'Forte e pesado',24], [64,'Máxima inteligência',50]
 ];
 
+export function canRecommend(info) {
+ return Boolean(info?.starter_present && info.profile.max_gguf_mib>=508 &&
+   !info.profile.unconfirmed_cpu?.length && !info.profile.below_minimum);
+}
+
 export function Hardware({info,children}) {
  const hw=info.profile, summary=info.selector;
  const tier=tiers.find(([id])=>id===summary?.category);
@@ -23,8 +28,7 @@ export function Hardware({info,children}) {
 
 export function Picks({info,models,choose,coder,details}) {
  const starter=models.find(m=>m.path===info.starter_path&&m.size===info.starter_size&&!m.projector);
- const enough=info.profile.max_gguf_mib>=508&&!info.profile.unconfirmed_cpu?.length;
- const recommended=starter&&enough&&!info.profile.below_minimum;
+ const recommended=starter&&canRecommend(info);
  return <>
  <div className="smart-grid">
   <article className={recommended?'highlight':''}>

@@ -4,12 +4,15 @@ from .media_budget import MIB, hardware_profile
 from .update_bundle import version
 
 
-def recommend(models, *, hardware, available, disk, current, purpose):
+def recommend(models, *, hardware, available, disk, current, purpose, max_size_gib=None):
     profile = hardware_profile(hardware, available)
     entries = []
     eligible = []
     for model in models:
+        if max_size_gib is not None and model.size > max_size_gib * 1024 * MIB:
+            continue
         reasons = []
+        blocked = []
         weights = (model.size + MIB - 1) // MIB
         # The measured peak already includes resident weights and the 2048-token KV cache.
         # Keep a separate floor for cold loads, unpaged weights and allocator overhead.
@@ -29,12 +32,15 @@ def recommend(models, *, hardware, available, disk, current, purpose):
             or weights > profile["max_gguf_mib"]
             or profile["below_minimum"]
         ):
-            reasons.append("Memória insuficiente para recomendar agora")
+            blocked.append("Memória insuficiente para recomendar agora")
         if disk < model.size + 256 * MIB:
-            reasons.append("Espaço insuficiente para novo download")
+            blocked.append("Espaço insuficiente para novo download")
         if version("v" + current) < version("v" + model.min_engine):
-            reasons.append("Atualize o Studio para usar este modelo")
-        entries.append(dict(id=model.id, required_mib=required, reasons=reasons))
+            blocked.append("Atualize o Studio para usar este modelo")
+        status = "not_recommended" if blocked else "experimental" if reasons else "compatible"
+        reasons.extend(blocked)
+        entries.append(dict(id=model.id, required_mib=required, reasons=reasons,
+                            compatibility=status))
         if not reasons:
             eligible.append((model.id, scores[0]))
     result = dict(
@@ -69,4 +75,7 @@ def recommend(models, *, hardware, available, disk, current, purpose):
         result["choices"][label] = max(
             eligible, key=lambda pair: (score(pair[1]), -pair[1].peak_mib)
         )[0]
+    for entry in entries:
+        if entry["id"] == result["choices"]["balanced"]:
+            entry["compatibility"] = "recommended"
     return result

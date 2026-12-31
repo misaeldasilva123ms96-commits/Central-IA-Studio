@@ -120,14 +120,16 @@ def mount(app, library, folders, media):
         return library.catalog.read()
 
     @app.get('/api/chat-model/recommendations')
-    def suggestions(purpose: str='chat'):
+    def suggestions(purpose: str='chat', max_size_gib: int | None = None):
+        if max_size_gib not in (None, 1, 4, 10, 24, 50):
+            raise HTTPException(422, 'Faixa de tamanho desconhecida.')
         data = library.catalog.read()
         if data is None:
             return dict(version=None, entries=[], choices={})
         return dict(version=data.version, **recommend(
             data.models, hardware=media.hardware, available=psutil.virtual_memory().available,
             disk=shutil.disk_usage(library.root.parent).free, current=build_info()['version'],
-            purpose=purpose))
+            purpose=purpose, max_size_gib=max_size_gib))
 
     @app.post('/api/chat-model/catalog/refresh')
     def refresh_catalog(confirmed: bool=False):
@@ -139,8 +141,14 @@ def mount(app, library, folders, media):
 
     @app.get('/api/chat-model/status')
     def status():
+        starter = desktop_starter.starter_path()
+        try:
+            present = (starter.is_file() and starter.resolve() == starter
+                       and starter.stat().st_size == desktop_starter.SIZE)
+        except OSError:
+            present = False
         return dict(**advice(media.hardware,psutil.virtual_memory().available),
-                    starter_path=str(desktop_starter.starter_path()), starter_size=desktop_starter.SIZE,
+                    starter_present=present, starter_path=str(starter), starter_size=desktop_starter.SIZE,
                     downloading=library.busy.locked(),progress=library.progress.copy())
 
     app.post('/api/chat-model/verify-starter')(checked_starter)

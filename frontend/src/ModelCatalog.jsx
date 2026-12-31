@@ -3,6 +3,9 @@ import {api, bytes} from './api';
 import {tiers} from './Selector';
 import Dialog from './Dialog';
 
+const states = {recommended:'Recomendado', compatible:'Compatível',
+  experimental:'Experimental', not_recommended:'Não recomendado'};
+
 const labels = {chat:'Conversa', code:'Programação', tools:'Ferramentas', reasoning:'Raciocínio',
   documents:'Documentos', vision:'Visão', json:'JSON'};
 
@@ -27,11 +30,11 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     let active=true;
     if(!catalog)return;
     setAdvice(null);
-    api('/chat-model/recommendations?purpose='+encodeURIComponent(purpose||'chat')).then(result=>{
+    api('/chat-model/recommendations?purpose='+encodeURIComponent(purpose||'chat')+(ceiling?'&max_size_gib='+ceiling:'')).then(result=>{
       if(active && result.version===catalog.version)setAdvice(result);
     }).catch(e=>{if(active)setError(e.message);});
     return ()=>{active=false;};
-  },[catalog,purpose,info.free_mib,info.probing]);
+  },[catalog,purpose,ceiling,info.free_mib,info.probing]);
   async function refresh(){
     setRefreshing(true);
     try {
@@ -53,12 +56,14 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     } catch(e){notify(e.message,true);}
     finally {setBusy(false);}
   }
-  const preferred=catalog?.models.find(m=>m.id===advice?.choices[preference]);
+  const assessments=new Map(advice?.entries.map(item=>[item.id,item]));
   const models=(catalog?.models||[]).filter(m=>
     (!ceiling||m.size<=ceiling*1024**3) &&
     (!purpose||m.capabilities.includes(purpose)) &&
     [m.name,m.publisher,m.quantization,m.architecture].join(' ').toLocaleLowerCase()
       .includes(query.trim().toLocaleLowerCase()));
+  const preferred=models.find(m=>m.id===advice?.choices[preference]);
+  const groups=[['Modelos disponíveis',false],['Não recomendados neste computador',true]];
   const focusCatalog=React.useCallback(node=>{
     if(node&&expanded){node.open=true;node.scrollIntoView({block:'start'});}
   },[expanded]);
@@ -75,7 +80,7 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
           <option value="quality">Inteligência · respostas exatas</option>
         </select>
       </label>
-      {advice && <div role="status">{preferred?<p>
+      {advice && !query.trim() && <div role="status">{preferred?<p>
         Sugestão · <strong>{preferred.name}</strong> · {preferred.quantization}.
         {' '}CPU, {advice.threads} threads e contexto de {advice.context} tokens.
         {' '}Há memória e espaço para a estimativa atual. A comparação usa velocidade e respostas curtas em teste de referência.
@@ -98,18 +103,24 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         </select>
       </label>
       {!models.length&&<p>Nenhum modelo corresponde aos filtros.</p>}
-      {models.map(m=><article key={m.id}>
+      {groups.map(([title,blocked])=>{
+        const items=models.filter(m=>(assessments.get(m.id)?.compatibility==='not_recommended')===blocked);
+        if(!items.length)return null;
+        return <section key={title} className="smart-results"><h3>{title}</h3>
+        {items.map(m=><article key={m.id}>
+        <strong>{states[assessments.get(m.id)?.compatibility]||'Avaliação indisponível'}</strong>
         <h4>{m.name} · {m.quantization}</h4>
         <p>{m.publisher} · {m.architecture} · {bytes(m.size)} · {m.license}</p>
         <p>{m.capabilities.map(c=>labels[c]).join(' · ')}</p>
-        <p>RAM livre estimada · {advice?.entries.find(e=>e.id===m.id)?.required_mib ?? m.ram_mib} MiB.</p>
-        {advice?.entries.find(e=>e.id===m.id)?.reasons.map(reason=><p key={reason}>{reason}</p>)}
+        <p>RAM livre estimada · {assessments.get(m.id)?.required_mib ?? m.ram_mib} MiB.</p>
+        {assessments.get(m.id)?.reasons.map(reason=><p key={reason}>{reason}</p>)}
         {m.benchmarks.map(b=><p key={b.suite+b.hardware+b.context}>
-          {b.hardware} · {b.context} tokens · {b.hits}/{b.samples} respostas exatas · {b.tokens_per_second} tokens/s · pico do motor {b.peak_mib} MiB
+          Teste de referência · {b.hardware} · {b.context} tokens · {b.hits}/{b.samples} respostas exatas · {b.tokens_per_second} tokens/s · pico do motor {b.peak_mib} MiB
         </p>)}
         <p>Lançamento · {m.released} · Validação · {m.validated} · Motor mínimo · {m.min_engine}</p>
         <button disabled={busy||refreshing} onClick={()=>setSelected(m)}>Revisar download de {m.name}</button>
-      </article>)}
+      </article>)}</section>;
+      })}
     </>}
     {selected&&<Dialog title="Confirmar download" onClose={()=>setSelected(null)}>
       <p>{selected.name} · {selected.quantization} · {bytes(selected.size)}</p>

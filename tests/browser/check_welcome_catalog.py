@@ -40,7 +40,7 @@ def run(directory):
         quantization="Q4_0",
         capabilities=["chat"],
         min_engine="0.9.2",
-        ram_mib=3072,
+        ram_mib=1048576,
         released="2026-01-01",
         validated="2026-02-01",
         benchmarks=[],
@@ -91,10 +91,20 @@ def run(directory):
                     "dialog", name="Bem-vindo ao Central IA Studio!"
                 )
                 expect(welcome).to_be_visible()
+                next_step = welcome.get_by_role("button", name="Continuar", exact=True)
+                expect(welcome.get_by_text("1 de 3")).to_be_visible(timeout=2000)
+                expect(welcome.get_by_text("Sem medições comparáveis para este computador.")).to_be_visible()
+                next_step.click()
+                expect(welcome.get_by_text("2 de 3")).to_be_visible()
                 expect(welcome.get_by_role("radio", name="Neste computador")).to_be_checked(timeout=2500)
                 welcome.get_by_role("radio", name="Usar uma API").check()
                 expect(welcome.get_by_role("button", name="Continuar")).to_be_visible()
                 welcome.get_by_role("radio", name="Neste computador").check()
+                next_step.click()
+                expect(welcome.get_by_text("3 de 3")).to_be_visible()
+                back = welcome.get_by_role("button", name="Voltar")
+                back.click()
+                back.click()
                 expect(welcome).to_contain_text("Pouca memória")
                 expect(welcome).to_contain_text("Feche outros programas")
                 expect(welcome).to_contain_text("cobrança")
@@ -107,6 +117,11 @@ def run(directory):
                 assert not any("/provider/" in u or "/install" in u for u in requests)
                 page.get_by_title("Escolher modelo na biblioteca").click()
                 reopen = page.get_by_role("button", name="Abrir assistente de primeiro acesso")
+                expect(page.get_by_role("tab", name="Recomendados")).to_have_attribute("aria-selected", "true")
+                expect(page.locator("#models-library")).to_be_hidden()
+                page.get_by_role("tab", name="Meus modelos").click()
+                expect(page.locator("#models-library")).to_be_visible()
+                page.get_by_role("tab", name="Recomendados").click()
                 reopen.click()
                 welcome.get_by_role("button", name="Configurar API").click()
                 expect(page.get_by_role("heading", name="Biblioteca de modelos")).to_be_visible()
@@ -124,6 +139,10 @@ def run(directory):
                 tier = page.get_by_label("Categoria de hardware", exact=True)
                 expect(tier.locator("option")).to_have_count(6)
                 tier.select_option("8")
+                expect(page.get_by_text("Não recomendados neste computador")).to_be_visible()
+                page.get_by_role("tab", name="Recomendados").press("ArrowRight")
+                expect(page.get_by_role("tab", name="Meus modelos")).to_be_focused()
+                page.get_by_role("tab", name="Meus modelos").press("ArrowLeft")
                 field = page.get_by_role("searchbox")
                 field.fill("inexistente")
                 expect(
@@ -142,6 +161,8 @@ def run(directory):
                 page.get_by_role(
                     "button", name="Abrir assistente de primeiro acesso"
                 ).click()
+                next_step.click()
+                next_step.click()
                 welcome.get_by_role("button", name="Experimentar agora").click()
                 expect(welcome).to_have_count(0)
                 page.reload()

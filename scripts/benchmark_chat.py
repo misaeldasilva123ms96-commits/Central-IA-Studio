@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import platform
 from pathlib import Path
 import socket
 import subprocess
@@ -15,6 +16,7 @@ import psutil
 from backend.domain import build_command, Profile
 from backend.gguf import metadata
 from scripts.evaluate_chat import cases, correct
+from scripts import benchmark_094
 
 
 def digest(path):
@@ -26,9 +28,16 @@ def free():
     return psutil.virtual_memory().available // 1048576
 
 
-def run(p, exe, context, w):
+def run(p, exe, context, w, suite='092'):
     m = metadata(p)
     r = dict(
+        suite=suite,
+        system=platform.system(),
+        cpu=platform.processor(),
+        ram_bytes=psutil.virtual_memory().total,
+        threads=2,
+        temperature=0,
+        max_tokens=24,
         context=context,
         model=p.name,
         arch=m["general.architecture"],
@@ -51,7 +60,7 @@ def run(p, exe, context, w):
     )
     start = time.monotonic()
     with (
-        (w / ("092-" + str(context) + "-" + p.stem + ".log")).open("xb") as log,
+        (w / (suite + "-" + str(context) + "-" + p.stem + ".log")).open("xb") as log,
         httpx.Client(
             base_url=f"http://127.0.0.1:{port}", trust_env=False, timeout=90
         ) as c,
@@ -93,7 +102,8 @@ def run(p, exe, context, w):
             r["load"] = round(time.monotonic() - start, 2)
             answers = r["answers"] = []
 
-            for domain, question, expected in cases():
+            questions = benchmark_094.cases if suite == 'central100-v1' else cases
+            for domain, question, expected in questions():
                 payload = dict(
                     messages=[dict(role="user", content=question)],
                     temperature=0,
@@ -130,6 +140,8 @@ def run(p, exe, context, w):
                         answer,
                     ]
                 )
+            if suite == "central100-v1":
+                r["areas"] = benchmark_094.summarize(answers)
             r["complete"] = True
         except httpx.HTTPError as e:
             r["error"] = type(e).__name__
@@ -143,6 +155,7 @@ def run(p, exe, context, w):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=("092", "central100-v1"), default="092")
     parser.add_argument("--engine", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--context", type=int, choices=(2048, 4096))
@@ -158,11 +171,11 @@ def main():
     for context in contexts:
         for model in args.models:
             sha = digest(model)
-            result = run(model, args.engine, context, args.out)
+            result = run(model, args.engine, context, args.out, args.suite)
             result.update(
                 sha256=sha, engine_sha256=engine_hash, bytes=model.stat().st_size
             )
-            report = args.out / f"092-{context}-{model.stem}.json"
+            report = args.out / f"{args.suite}-{context}-{model.stem}.json"
             report.write_text(json.dumps(result, indent=2), encoding="utf8")
             time.sleep(3)
 

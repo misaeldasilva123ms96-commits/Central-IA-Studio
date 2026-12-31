@@ -3,7 +3,7 @@
 .smart-grid article,.smart-option,.smart-hardware{border:1px solid #515151;border-radius:15px;padding:20px;background:#282828;color:#fafafa;min-width:0}
 .smart-grid article{display:flex;flex-direction:column;gap:15px}
 .smart-grid article.highlight,.smart-option:has(:checked){border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint)}
-.smart-grid header,.smart-grid article>span,.smart-grid article>div,.smart-option,.smart-hardware>summary,.smart-note,.smart-nav,.smart-links{display:flex;align-items:center;gap:12px}
+.smart-grid header,.smart-grid article>span,.smart-grid article>div,.smart-option label,.smart-hardware>summary,.smart-note,.smart-nav,.smart-links{display:flex;align-items:center;gap:12px}
 .smart-grid article>div,.smart-grid header,.smart-links,.smart-nav{flex-wrap:wrap}
 .smart-grid article>div{margin-top:auto}
 .smart-grid h3,.smart-grid p{margin:0}
@@ -17,13 +17,70 @@
 .smart-grid button.primary,.smart-welcome button.primary{background:var(--mint);color:#101010;font-weight:700}
 .smart-nav{border-bottom:1px solid #555;margin-bottom:14px}
 .smart-nav button,.smart-links button{background:none;border:0;border-radius:0}
-.smart-nav button[aria-current],.smart-nav button:hover{border-bottom:2px solid var(--mint)}
-dialog.smart-welcome{width:min(760px,94vw);padding:clamp(14px,3vw,30px);max-height:91vh;overflow:auto}
-.smart-option{margin:12px 0;cursor:pointer}
-.smart-option input{width:18px;height:18px;accent-color:var(--mint);flex-shrink:0}
-.smart-option>svg{flex-shrink:0}
-.smart-option strong{font-size:17px}
-.smart-welcome footer{display:flex;flex-direction:row-reverse;gap:10px;flex-wrap:wrap}
-.smart-links{gap:4px;margin-top:12px}
-.smart-links button{font-size:12px;text-decoration:underline}
-@media(max-width:540px){.smart-option{padding:12px}.smart-option>svg{display:none}.smart-hardware summary{flex-wrap:wrap}.smart-nav{gap:0}}
+.smart-nav button[aria-selected=true],.smart-nav button:hover{border-bottom:2px solid var(--mint)}
+
+.smart-page{padding-top:14px}
+.smart-page [hidden]{display:none!important}
+.smart-nav{gap:24px;margin-bottom:24px}
+.smart-nav button{padding:12px 6px;font-size:16px;border-bottom:3px solid transparent}
+.smart-nav button[aria-selected=true]{border-bottom:3px solid var(--mint);font-weight:650}
+.smart-panel h2{display:flex;align-items:center;gap:14px;font-size:clamp(22px,2.3vw,32px);margin:0}
+.smart-logo{background:linear-gradient(135deg,#008f80,#16ffda);width:38px;height:34px;flex-shrink:0;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%,25% 0,38% 26%,25% 50%,38% 74%,62% 74%,75% 50%,62% 26%,38% 26%)}
+.smart-panel h2+p{margin:3px 0 20px 52px;font-size:16px}
+.smart-panel>details{margin:12px 0}
+.smart-grid article{padding:clamp(14px,1.65vw,26px);gap:16px}
+.smart-grid article header{height:auto;min-height:0;padding:0;border:0;background:none;position:static;justify-content:start}
+.smart-grid h3{font-size:20px;flex:auto}
+.smart-grid article>p{margin:0;line-height:1.5}
+.smart-grid article>div{padding-top:8px}
+.smart-grid button{min-height:44px;padding:10px 22px;font-weight:600}
+.smart-grid summary,.smart-info summary,.smart-installed button{color:var(--mint);list-style:none;text-decoration:underline;cursor:pointer}
+.smart-grid details[open]{flex-basis:100%}
+.smart-note{margin:20px 0}
+.smart-explain{border:1px solid #505050;padding:16px;border-radius:12px}
+.smart-explain summary{display:flex;justify-content:space-between;cursor:pointer}
+.smart-explain summary:after{content:'⌄'}
+.smart-explain[open] summary:after{transform:rotate(180deg)}
+dialog.smart-welcome{width:min(840px,94vw);padding:clamp(18px,2.3vw,36px);max-height:92dvh;overflow:auto}
+.smart-welcome .dialog-heading{margin:0 -12px 20px;padding:0 12px 18px;border-bottom:1px solid #444}
+.smart-welcome .dialog-heading h2,.smart-progress,.smart-installed,.smart-welcome footer{display:flex;align-items:center;gap:10px}
+.smart-welcome .dialog-heading h2{flex:1;justify-content:space-between;font-size:21px}
+.smart-progress{font-weight:400;font-size:15px;gap:6px}
+.smart-progress i{width:32px;height:7px;border-radius:6px;background:#666}
+.smart-progress .filled{background:var(--mint)}
+.smart-welcome>h2{font-size:clamp(22px,2.3vw,32px);margin:0}
+.smart-welcome>p{font-size:16px;color:#ccc;margin:8px 0 22px}
+.smart-option{margin:15px 0;background:transparent}
+.smart-option label{display:flex;align-items:center;cursor:pointer;gap:18px}
+.smart-option label>svg{flex:none;width:32px;height:32px}
+.smart-option label>span{border-left:1px solid #555;padding-left:18px}
+.smart-option input{width:20px;height:20px;accent-color:var(--mint);flex:none;margin:0}
+.smart-option strong{font-size:19px}
+.smart-option small{font-size:15px;line-height:1.4}
+.smart-installed{margin:14px 0 0 106px;padding:8px 14px;border:1px solid #494949;border-radius:10px;background:#303030;font-weight:600;flex-wrap:wrap}
+.smart-installed span{font-weight:400;padding-left:12px;border-left:1px solid #555}
+.smart-installed button{background:none;border:0;margin-left:auto}
+.smart-info{margin:22px 0}
+.smart-welcome footer{border-top:1px solid #444;margin-top:24px;padding-top:18px;flex-wrap:wrap}
+.smart-welcome footer button{padding:12px 20px}
+.smart-welcome .smart-later{margin-left:auto}
+.smart-links{flex-wrap:wrap}
+@media(max-width:650px){
+ .smart-option{padding:14px}.smart-option label{gap:10px}.smart-option label>svg{display:none}
+ .smart-installed{margin-left:0}.smart-installed button{margin:0}
+ .smart-progress i{width:12px}.smart-nav{gap:6px}.smart-nav button{font-size:13px;padding-inline:3px}
+ .smart-option b{display:inline-block}.smart-hardware summary{flex-wrap:wrap}
+ .smart-welcome footer button{padding:9px}.smart-welcome .dialog-heading h2{font-size:16px}
+ .smart-panel h2+p{margin-left:0}.smart-welcome .dialog-heading{padding:0 0 12px;margin:0 0 12px}
+}
+
+.smart-grid .lucide-circle-check,.smart-grid .lucide-check-circle-2{color:#69da66}
+.smart-grid .primary,.smart-welcome footer .primary{border-color:transparent;min-width:140px}
+.smart-welcome::backdrop{background:#0006;backdrop-filter:blur(3px)}
+.smart-transfer,.smart-comparison{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.smart-transfer progress{accent-color:var(--mint);max-width:100%}
+.smart-comparison div,.smart-results article{border:1px solid #505050;padding:14px;border-radius:12px;margin:8px 0;overflow-wrap:anywhere}
+.smart-comparison div{flex:1;min-width:140px}
+.smart-comparison dd{margin:6px 0 0;font-weight:bold}
+.smart-results article>strong{color:var(--mint)}
+.smart-results:last-of-type article>strong{color:inherit}
