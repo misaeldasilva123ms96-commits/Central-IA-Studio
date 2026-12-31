@@ -154,6 +154,9 @@ def run(directory):
                 ).click()
                 dialog = page.get_by_role("dialog", name="Confirmar download")
                 expect(dialog).to_contain_text("a" * 64)
+                expect(dialog).to_contain_text("https://huggingface.co/Qwen/Demo/tree/" + "a"*40)
+                expect(dialog).to_contain_text("Apache-2.0")
+                expect(dialog).to_contain_text("sem homologação")
                 dialog.get_by_role("button", name="Cancelar").click()
                 assert not any(
                     "/catalog/install" in u or "/catalog/refresh" in u for u in requests

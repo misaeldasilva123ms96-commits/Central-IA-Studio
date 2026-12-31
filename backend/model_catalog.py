@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .update_bundle import PUBLIC_KEY
 
@@ -43,12 +43,21 @@ class Benchmark(Record):
         return self
 
 
+# Additional publishers are restricted to the reviewed conversion, not all their repositories.
+REVIEWED_REPOSITORIES = frozenset({
+    "ibm-granite/granite-4.2-3b-GGUF",
+    "openbmb/MiniCPM5-2B-GGUF",
+    "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+    "bartowski/Qwen_Qwen3.5-2B-GGUF",
+})
+
+
 class Model(Record):
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")
     name: Text
     publisher: Text
     repository: str = Field(
-        pattern=r"^(Qwen|ggml-org|unsloth)/[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$",
+        pattern=r"^[a-zA-Z0-9_-]+/[a-zA-Z0-9][a-zA-Z0-9_-]*(\.[a-zA-Z0-9_-]+)*$",
         max_length=120,
     )
     revision: str = Field(pattern=r"^[a-f0-9]{40}$")
@@ -64,6 +73,13 @@ class Model(Record):
     released: date
     validated: date
     benchmarks: list[Benchmark] = Field(max_length=100)
+
+    @field_validator("repository")
+    @classmethod
+    def trusted_repository(cls, value):
+        if value.split("/", 1)[0] not in ("Qwen", "ggml-org", "unsloth") and value not in REVIEWED_REPOSITORIES:
+            raise ValueError("Repositório de modelos não autorizado.")
+        return value
 
     @property
     def url(self):
@@ -146,13 +162,15 @@ class CatalogCache:
         return candidate
 
 
-def refresh(cache, client, *, confirmed=False):
+def refresh(cache, client, *, confirmed=False, current="0.9.3"):
     """Only contact the project's repository after an explicit user action."""
     from .update_bundle import REPO
 
     if confirmed is not True:
         raise ValueError("Confirme a consulta ao GitHub.")
-    base = f"https://raw.githubusercontent.com/{REPO}/main/catalog/chat"
+    # Older clients reject the additional publishers. Keep the original feed intact.
+    channel = "chat-v2" if update_bundle.version("v" + current) >= (0, 9, 4) else "chat"
+    base = f"https://raw.githubusercontent.com/{REPO}/main/catalog/{channel}"
 
     def fetch(suffix, limit):
         with client.stream(

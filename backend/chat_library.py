@@ -135,7 +135,8 @@ def mount(app, library, folders, media):
     def refresh_catalog(confirmed: bool=False):
         try:
             with httpx.Client(timeout=15, trust_env=False) as client:
-                return refresh(library.catalog, client, confirmed=confirmed)
+                return refresh(library.catalog, client, confirmed=confirmed,
+                               current=build_info()["version"])
         except (httpx.HTTPError, OSError):
             raise ValueError('Falha ao consultar o GitHub. O catálogo local foi preservado.') from None
 

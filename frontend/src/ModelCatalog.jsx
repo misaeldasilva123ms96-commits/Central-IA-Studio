@@ -117,7 +117,10 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
         {m.benchmarks.map(b=><p key={b.suite+b.hardware+b.context}>
           Teste de referência · {b.hardware} · {b.context} tokens · {b.hits}/{b.samples} respostas exatas · {b.tokens_per_second} tokens/s · pico do motor {b.peak_mib} MiB
         </p>)}
-        <p>Lançamento · {m.released} · Validação · {m.validated} · Motor mínimo · {m.min_engine}</p>
+        <p>Data da fonte · {m.released} · Última verificação · {m.validated} · Studio mínimo · {m.min_engine}</p>
+        <details><summary>Fonte e integridade</summary>
+          <p style={{overflowWrap:'anywhere'}}>https://huggingface.co/{m.repository}/tree/{m.revision}<br/>{m.filename}<br/>SHA-256 · {m.sha256}</p>
+        </details>
         <button disabled={busy||refreshing} onClick={()=>setSelected(m)}>Revisar download de {m.name}</button>
       </article>)}</section>;
       })}
@@ -125,7 +128,9 @@ export default function ModelCatalog({expanded,info, scan, notify, busy, setBusy
     {selected&&<Dialog title="Confirmar download" onClose={()=>setSelected(null)}>
       <p>{selected.name} · {selected.quantization} · {bytes(selected.size)}</p>
       <p>O Studio procura uma cópia local antes de baixar do Hugging Face. O modelo atual será mantido.</p>
-      <p style={{overflowWrap:'anywhere'}}>Origem · {selected.repository} · {selected.filename}<br/>SHA-256 · {selected.sha256}</p>
+      {!selected.benchmarks.length&&<p className="warning">Candidato sem homologação no catálogo. A execução pode falhar mesmo com um arquivo íntegro.</p>}
+      <p style={{overflowWrap:'anywhere'}}>Origem · https://huggingface.co/{selected.repository}/tree/{selected.revision}<br/>{selected.filename}<br/>SHA-256 · {selected.sha256}</p>
+      {selected.repository==='LiquidAI/LFM2.5-1.2B-Instruct-GGUF'&&<p style={{overflowWrap:'anywhere'}}>Confira os termos de uso comercial antes de baixar. Licença · https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct/blob/main/LICENSE</p>}
       <button onClick={()=>setSelected(null)}>Cancelar</button>
       <button disabled={busy} onClick={install}>Aceitar licença {selected.license} e baixar</button>
     </Dialog>}
