@@ -15,7 +15,7 @@ from typing import Literal
 from urllib.parse import quote
 import httpx
 import psutil
-from . import adaptive
+from . import adaptive, knowledge
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -871,6 +871,7 @@ def create_app(data_dir=None):
             return Response(buffer.getvalue(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename=central-ia-studio-source.zip'})
         return FileResponse(path,filename=path.name)
 
+    knowledge.mount(app,store,engine,provider,uploads)
     mount_media(app,media,store,engine,provider)
     dist = ROOT/'frontend'/'dist'
     if dist.is_dir():

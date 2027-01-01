@@ -104,7 +104,14 @@ def ingest(name,data):
         raise ValueError('Não foi possível ler este arquivo. Confira se o formato é válido.') from error
     if len(text)>MAX_TEXT:
         text=text[:MAX_TEXT];warning='Texto limitado aos primeiros 60.000 caracteres. Divida o documento para enviar o restante.'
-    return {'id':uuid.uuid4().hex,'name':name,'mime':mime,'kind':kind,'size':len(data),
+    pages=[]
+    if extension=='pdf':
+        offset=0
+        for part in parts:
+            if offset>=len(text):break
+            pages.append(offset)
+            offset+=len(part)+2
+    return {**({'pages':pages} if pages else {}),'id':uuid.uuid4().hex,'name':name,'mime':mime,'kind':kind,'size':len(data),
             'text':text,'data':data,'vision':vision,'warning':warning,'sha256':hashlib.sha256(data).hexdigest(),'created':time.time()}
 
 

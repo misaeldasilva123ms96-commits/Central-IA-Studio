@@ -1,10 +1,11 @@
 import React,{useEffect,useState,useRef,useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
-import {MessageSquare,Bot,SlidersHorizontal,Puzzle,Clapperboard,PanelLeft,ChevronDown,X} from 'lucide-react';
+import {MessageSquare,Bot,BookOpen,SlidersHorizontal,Puzzle,Clapperboard,PanelLeft,ChevronDown,X} from 'lucide-react';
 import {api,bootstrap,bytes} from './api';
 import {Parameters} from './Parameters';
 import Chat from './Chat';
 import SidebarFooter from './SidebarFooter';
+import Knowledge from './Knowledge';
 import Extensions from './Extensions';
 import MediaStudio from './MediaStudio';
 import './media.css';
@@ -12,7 +13,7 @@ import './media.css';
 import Dialog from './Dialog';
 import {Settings,Models,Monitor,Benchmarks} from './Modules';
 import './style.css';
-const tabs=[['Conversas',MessageSquare],['Agente',Bot],['Studio Multimídia',Clapperboard],['Plugins e Habilidades',Puzzle]];
+const tabs=[['Conversas',MessageSquare],['Agente',Bot],['Conhecimento',BookOpen],['Studio Multimídia',Clapperboard],['Plugins e Habilidades',Puzzle]];
 import Welcome from './Welcome';
 function App(){
  const [welcome,setWelcome]=useState(false),[modelSection,setModelSection]=useState('');
@@ -70,6 +71,7 @@ function App(){
  {busyKind&&tab!==(busyKind==='agent'?'Agente':'Conversas')&&<div className="task-status" role="status"><span>{busyKind==='agent'?'Agente':'Conversa'} em andamento</span><button onClick={()=>changeTab(busyKind==='agent'?'Agente':'Conversas')}>Voltar à tarefa</button></div>}
  {notice&&<div role="alert" className={'notice '+(notice.error?'error':'')}><span>{notice.text}</span><button aria-label="Fechar aviso" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
  <div className="workspace"><div className="main-content" ref={contentArea}>{[['chat','Conversas'],['agent','Agente']].map(([kind,name])=><div className="chat-host" key={kind} hidden={tab!==name}><Chat remote={providers[kind]} setRemote={config=>setProviders(prev=>({...prev,[kind]:config}))} onVaultChange={onVaultChange} automation={automation} extensions={extensions} onExtensions={()=>{setCatalogKind('skill');changeTab('Plugins e Habilidades');}} kind={kind} active={tab===name} historyHost={historyKind===kind?historyHost:null} toolsHost={historyKind===kind?toolsHost:null} onNavigate={()=>changeTab(name)} defaultSystemPrompt={defaultSystemPrompt} engine={engine} profile={profile} notify={notify} onConfigure={()=>changeTab('Configurações')} onConfigureApi={()=>{setModelSection('api');changeTab('Modelos');}} onModels={()=>changeTab('Modelos')} benchmark={benchmark} onStats={setStats} onBusy={setBusyKind} otherBusy={Boolean(busyKind&&busyKind!==kind)}/></div>)}
+ {tab==='Conhecimento'&&<Knowledge/>}
  {mediaMounted&&<div hidden={tab!=='Studio Multimídia'}><MediaStudio notify={notify} active={tab==='Studio Multimídia'} choice={mediaChoice} onModels={()=>changeTab('Modelos')}/></div>}
  {tab==='Plugins e Habilidades'&&<Extensions automation={automation} onAutomation={setAutomation} initialKind={catalogKind} items={extensions} onChange={setExtensions} notify={notify} busy={Boolean(busyKind)}/>}
  {tab==='Modelos'&&<Models onVaultChange={onVaultChange} initialSection={modelSection} onWelcome={()=>setWelcome(true)} onSectionReady={()=>setModelSection('')} {...{settings,setSettings,profile,setProfile,selected,setSelected,engine,notify,refreshEngine}} onMediaModel={(id,task)=>{setMediaChoice({id,task});changeTab('Studio Multimídia');}}/>}

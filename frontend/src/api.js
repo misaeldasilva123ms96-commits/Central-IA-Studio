@@ -15,14 +15,23 @@ export async function generate(data,onEvent,external=false){
 export function download(name, value, type='application/json'){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export const bytes=n=>n==null?'Não disponível':(n/1024**3).toFixed(2)+' GB';
 
-export async function uploadFile(file){
+export async function uploadFile(file,knowledge=null){
  // Send bounded bytes directly. WebView2 may defer reading file-backed blobs
  // until after React clears the file input.
  if(!file.size || file.size>8*1024*1024)throw Error('Cada arquivo deve ter entre 1 byte e 8 MiB.');
  const body=await file.arrayBuffer();
- const res=await fetch('/api/attachments?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Central-Token':token},body});
+ const dest=knowledge?'/api/knowledge/'+encodeURIComponent(knowledge.id)+'/files?'+new URLSearchParams(knowledge.params)+'&':'/api/attachments?';
+ const res=await fetch(dest+'name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Central-Token':token},body});
  if(!res.ok){const error=await res.json().catch(()=>({detail:res.statusText}));throw Error(error.detail||'Não foi possível anexar o arquivo.');}
  return res.json();
+}
+
+export async function exportOriginal(space,file){
+ const res=await fetch('/api/knowledge/'+encodeURIComponent(space)+'/files/'+encodeURIComponent(file.id)+'/export',
+   {method:'POST',headers:{'X-Central-Token':token}});
+ if(!res.ok)throw Error('Não foi possível exportar o arquivo.');
+ const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');
+ a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 
 export async function importExtension(file,previewOnly=true,digest=''){

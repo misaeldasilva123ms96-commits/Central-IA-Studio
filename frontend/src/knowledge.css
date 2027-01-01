@@ -1,0 +1,9 @@
+.knowledge fieldset{border:0;margin:0;padding:0;min-width:0}
+.knowledge .knowledge-row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+.knowledge-row .field{flex:1 1 190px;min-width:0;margin:0}
+.knowledge-row input,.knowledge-row select{width:100%;min-width:0}
+.knowledge article{border-top:1px solid #80808055;margin-top:16px;padding-top:14px;overflow-wrap:anywhere}
+.knowledge .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.knowledge .actions input{max-width:100%}
+.knowledge-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.knowledge blockquote{border-left:3px solid #00b99a;padding-left:12px;margin:12px 0}
