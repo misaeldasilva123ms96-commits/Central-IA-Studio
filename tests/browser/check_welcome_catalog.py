@@ -131,6 +131,11 @@ def run(directory):
                 expect(page.locator("#models-library")).to_be_hidden()
                 page.get_by_role("tab", name="Meus modelos").click()
                 expect(page.locator("#models-library")).to_be_visible()
+                performance = page.get_by_label("Perfil de execução")
+                expect(performance).to_have_value("custom")
+                expect(performance.locator("option")).to_have_count(6)
+                performance.select_option("eco")
+                expect(page.get_by_label("Descarregar motor local")).to_have_value("0")
                 page.get_by_role("tab", name="Recomendados").click()
                 ready = False
                 reopen.click()

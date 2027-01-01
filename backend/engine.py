@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 import httpx
+from .adaptive import ActivityLock
 from .domain import build_command, thinking_value, bundled_engine
 
 class Engine:
@@ -23,7 +24,10 @@ class Engine:
         self.cancelled = False
         self.kind = "koboldcpp"
         self.abort_event = asyncio.Event()
-        self.generation_lock = asyncio.Lock()
+        self.idle_minutes = 0
+        self.ready_process = None
+        self.last_activity = time.monotonic()
+        self.generation_lock = ActivityLock(self)
         self.lifecycle_lock = asyncio.Lock()
         self._http_pool=None
         self._http_clients={}
@@ -61,10 +65,11 @@ class Engine:
             return r.json()
 
     async def status(self):
+        observed = self.process
         owned = self.process is not None and self.process.poll() is None
         exit_code = self.process.poll() if self.process and not self.stopped else None
         result = {'state':'starting' if owned else 'error' if exit_code is not None else 'disconnected',
-                  'exit_code':exit_code,'uptime':time.monotonic()-self.started if owned and self.started else None,
+                  'economy':owned and getattr(self, 'economy', False), 'exit_code':exit_code,'uptime':time.monotonic()-self.started if owned and self.started else None,
                   'connected':False,'owned':owned,'pid':self.process.pid if owned else None,
                   'active_path':self.active_path if owned else None,'launch_profile':self.launch_profile if owned else None}
         try:
@@ -74,6 +79,9 @@ class Engine:
                 for r in responses:
                     r.raise_for_status()
                 caps, model, ctx = [r.json() for r in responses]
+            if owned and observed is self.process and self.ready_process is not observed:
+                self.ready_process = observed
+                self.last_activity = time.monotonic()
             self.kind = 'central' if caps.get('result') == 'CentralEngine' else 'koboldcpp'
             result.update(connected=True,state='ready',kind=self.kind,capabilities=caps,model=model.get('result'),context=ctx.get('value'),vision=False,tools=False)
             if self.kind=='central':
@@ -104,6 +112,11 @@ class Engine:
                 probe.bind(('127.0.0.1',port))
             except OSError:
                 raise ValueError('Porta ocupada. Conecte ao motor existente ou configure outra porta.')
+        if self.log_handle:
+            self.log_handle.close()
+        self.ready_process = None
+        self.economy = False
+        self.idle_minutes = 0
         self.log_handle = open(self.store.directory/'engine.log','ab',buffering=0)
         try:
             self.process = subprocess.Popen(cmd,stdout=self.log_handle,stderr=subprocess.STDOUT,

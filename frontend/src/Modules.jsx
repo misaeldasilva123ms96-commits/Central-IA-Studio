@@ -128,7 +128,27 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
  },[initialSection]);
  const folders=async values=>{try{const v=await api('/settings',{...settings,folders:values},'PUT');setSettings(v);await scan();}catch(e){notify(e.message,true);}};
  const choose=async m=>{try{if(m.projector){if(!selected){notify('Selecione primeiro o modelo de visão e depois seu projetor.',true);return;}setProfile(p=>({...p,projector:m.path}));setDiagnostic(m);notify('Projetor definido no perfil. Reinicie o motor para aplicar.');return;}const next=await api('/profiles?model='+encodeURIComponent(m.path));setProfile(next);setSelected(m.path);setDiagnostic(m);}catch(e){notify(e.message,true);}};
- const start=async m=>{if(starting)return;setStarting(true);try{await api('/engine/start',{path:m.path,profile});notify('Motor iniciando. O carregamento pode demorar; acompanhe os logs.');refreshEngine();}catch(e){notify(e.message,true);}finally{setStarting(false);}};
+ const [performance,setPerformance]=useState('custom'),[idle,setIdle]=useState(0);
+ const [review,setReview]=useState(null);
+ const start=async m=>{
+   if(starting)return;
+   setStarting(true);
+   try{
+     const plan=await api('/engine/preview',{path:m.path,profile,performance});
+     setReview({...plan,model:m});
+   }catch(e){notify(e.message,true);}finally{setStarting(false);}
+ };
+ const launch=async()=>{
+   if(starting||!review)return;
+   setStarting(true);
+   try{
+     await api('/engine/start',{path:review.model.path,profile:review.profile,performance,
+       idle_minutes:idle,accept_risk:review.risk});
+     setProfile(review.profile);
+     notify('Motor iniciando. Acompanhe o carregamento em Monitoramento.');
+     refreshEngine();
+   }catch(e){notify(e.message,true);}finally{setReview(null);setStarting(false);}
+ };
  const visibility=async(path,visible)=>{
    try{
      await api('/chat-model/visibility',{path,visible});
@@ -163,6 +183,34 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
   {library.hidden.map(path=><p key={path}>{path} <button onClick={()=>visibility(path,true)}>Restaurar na biblioteca</button></p>)}
  </details>}
  {library.errors.map((e,i)=><p className="warning" key={i}>{e.path}: {e.error}</p>)}
+ <div className="session-grid">
+  <label className="field">Perfil de execução
+   <select value={performance} onChange={e=>setPerformance(e.target.value)}>
+    <option value="custom">Personalizado · manter ajustes</option>
+    <option value="eco">Econômico</option><option value="fast">Rápido</option>
+    <option value="balanced">Equilibrado</option><option value="quality">Alta qualidade</option>
+    <option value="max">Desempenho máximo</option>
+   </select>
+  </label>
+  <label className="field">Descarregar motor local após inatividade
+   <select value={idle} onChange={e=>setIdle(Number(e.target.value))}>
+    <option value={0}>Nunca</option>
+    {[5,15,30,60].map(n=><option key={n} value={n}>{n} minutos</option>)}
+   </select>
+  </label>
+ </div>
+ <small>Vale para a próxima inicialização. Perfis automáticos usam CPU. Após descarregar, inicie o modelo novamente aqui.</small>
+ {review&&<Dialog title="Conferir inicialização" onClose={()=>!starting&&setReview(null)}>
+  <strong>{review.model.name}</strong>
+  <p>RAM disponível {review.available_mib} MiB · Estimativa com reserva {review.required_mib} MiB</p>
+  <p>Arquivos {review.files_mib} MiB · Cache KV estimado {review.kv_mib} MiB. O consumo real varia com a arquitetura.</p>
+  <p>{review.profile.threads} threads · Contexto {review.profile.context} · Lote {review.profile.batch_size} · Saída até {review.profile.max_output} tokens</p>
+  <p>KV {review.profile.cache_kv} · Flash Attention {review.profile.flash_attention?'ativa':'inativa'} · Cache adicional {review.profile.cache_ram_mib} MiB · Camadas GPU {review.profile.gpu_layers}</p>
+  <p>Compactação {review.profile.auto_compact?Math.round(review.profile.compact_trigger*100)+'%':'desligada'} · Inatividade {idle?idle+' min':'sem limite'}</p>
+  {review.risk&&<p role="alert" className="warning">{review.unknown_projector?'Tamanho do projetor desconhecido.':'RAM abaixo da estimativa.'} Há risco de lentidão ou falha. Libere memória ou escolha um modelo menor.</p>}
+  <div className="actions"><button disabled={starting} onClick={()=>setReview(null)}>Cancelar</button>
+   <button className="primary" disabled={starting} onClick={launch}>{review.risk?'Iniciar mesmo assim':'Confirmar início'}</button></div>
+ </Dialog>}
  <div className="table-wrap"><table><thead><tr><th>Modelo (GGUF)</th><th>Tamanho</th><th>Quantização</th><th>Ações</th></tr></thead><tbody>{library.models.map(m=><tr key={m.path} className={selected===m.path?'selected':''}><td><button className="text-button" onClick={()=>choose(m)}>{m.name}</button><small>{m.path}</small>{m.projector&&<small className="accent">Projetor de visão (mmproj)</small>}{engine.active_path===m.path&&<small className="accent">Em execução</small>}</td><td>{bytes(m.size)}</td><td>{m.metadata.quantization||'Não identificada'}</td><td><div className="actions"><button onClick={()=>choose(m)}>{m.projector?'Usar projetor':'Selecionar'}</button><button disabled={m.projector||selected!==m.path||engine.owned||starting||!m.metadata.gguf_version} onClick={()=>start(m)}><Play size={14}/>{starting?'Iniciando…':'Iniciar'}</button><button title="Remover da lista sem apagar o arquivo" disabled={loading||starting||engine.active_path===m.path} onClick={()=>visibility(m.path,false)}>Ocultar</button></div></td></tr>)}</tbody></table>{!library.models.length&&<div className="table-empty"><h3>{loading?'Buscando arquivos…':'Nenhum GGUF encontrado.'}</h3><p>Adicione uma pasta com arquivos .gguf para listar os modelos.</p></div>}</div>
  <h3>Modelos de imagem e vídeo</h3>
  {mediaError&&<p role="alert">{mediaError}</p>}
@@ -173,7 +221,7 @@ export function Models({onVaultChange,initialSection,onWelcome,onSectionReady,se
    catch(error){setMediaError(error.message);}
  }}>Desvincular</button>}{model.capabilities.map(task=><button key={task} onClick={()=>onMediaModel(model.id,task)}>Selecionar para {task==='text-to-image'?'imagem':task==='image-to-video'?'animar imagem':'vídeo'}</button>)}</div></td></tr>)}
  </tbody></table></div>}
- {engine.state==='starting'&&<p role="status">Carregando modelo no motor. Acompanhe o progresso em Monitoramento.</p>}{engine.state==='error'&&<p className="warning">O motor encerrou (código {engine.exit_code}). Consulte os logs em Monitoramento.</p>}{engine.owned&&<button className="danger" onClick={async()=>{await api('/engine/stop',{});notify('Motor gerenciado encerrado');refreshEngine();}}><Square size={15}/>Parar motor para trocar modelo</button>}
+ {engine.state==='starting'&&<p role="status">Carregando modelo no motor. Acompanhe o progresso em Monitoramento.</p>}{engine.state==='error'&&<p className="warning">O motor encerrou (código {engine.exit_code}). Confira a RAM em Monitoramento e tente iniciar de novo com o perfil Econômico.</p>}{engine.owned&&<button className="danger" onClick={async()=>{await api('/engine/stop',{});notify('Motor gerenciado encerrado');refreshEngine();}}><Square size={15}/>Parar motor para trocar modelo</button>}
  {diagnostic&&<div className="panel"><h3>Diagnóstico · {diagnostic.name}</h3><p>{diagnostic.status}</p><p>Arquitetura: {diagnostic.metadata['general.architecture']||'Não identificada'} · Template: {diagnostic.metadata.has_template?'Presente':'Ausente'} · Variável enable_thinking: {diagnostic.metadata.thinking_switch_in_template?'Encontrada':'Não encontrada'}</p><p className="warning">A leitura de metadados não comprova compatibilidade de inferência. {diagnostic.size>3*1024**3?'Este arquivo pode pressionar a RAM de um sistema com 8 GB. ':''}Reserve RAM para o Windows, cache KV e aplicativo.</p><details><summary>Metadados verificáveis</summary><pre>{JSON.stringify(diagnostic.metadata,null,2)}</pre></details></div>}
  </div></section>;
 }
