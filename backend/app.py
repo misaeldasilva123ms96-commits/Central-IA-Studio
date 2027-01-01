@@ -126,7 +126,7 @@ def create_app(data_dir=None):
     engine = Engine(store)
     provider: InferenceProvider = LocalProvider(engine)
     media = MediaService(store,engine)
-    library_manager = chat_library.ChatLibrary(store.directory)
+    library_manager = chat_library.ChatLibrary(store.directory, store)
     mcp = MCPBridge(store)
     approvals = ApprovalBroker()
     uploads = asyncio.Semaphore(2)
@@ -256,6 +256,8 @@ def create_app(data_dir=None):
         result=library_manager.scan(Settings(**store.get('settings',{})).folders)
         excluded=media.excluded_paths()
         result['models']=[m for m in result['models'] if m['path'] not in excluded]
+        if 'hidden' in result:
+            result['hidden']=[path for path in result['hidden'] if path not in excluded]
         return result
 
     @app.post('/api/attachments')

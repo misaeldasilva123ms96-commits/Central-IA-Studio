@@ -196,3 +196,73 @@ def test_official_catalog_offline_integrity(tmp_path):
     with pytest.raises(ValueError):
         cache.install(raw + b" ", signature)
     assert CatalogCache(tmp_path).read() == saved
+
+
+@pytest.mark.parametrize("repo", [
+    "ibm-granite/granite-4.2-3b-GGUF",
+    "openbmb/MiniCPM5-2B-GGUF",
+    "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+    "bartowski/Qwen_Qwen3.5-2B-GGUF",
+])
+def test_new_sources_are_exact_repositories(signed, repo):
+    cache, package = signed
+    assert cache.install(*package(repository=repo)).models[0].repository == repo
+    for other in (repo+"-other", repo.split("/")[0]+"/Other", repo+"/extra"):
+        with pytest.raises(ValueError):
+            cache.install(*package(version=2, repository=other))
+    assert cache.read().version == 1
+
+
+def test_candidate_catalog_offline_only(signed):
+    cache, _ = signed
+    root = Path(__file__).resolve().parents[1] / "catalog"
+    raw = (root / "chat-v2.json").read_bytes()
+    # A development key signs only this test copy, never the shipped catalog.
+    private = Ed25519PrivateKey.generate()
+    preview = CatalogCache(cache.path.parent / "preview", private.public_key().public_bytes_raw())
+    preview.path.parent.mkdir()
+    catalog = preview.install(raw, base64.b64encode(private.sign(raw)))
+    assert catalog.version == 2
+    assert len(catalog.models) >= 8
+    original = json.loads((root / "chat.json").read_bytes())
+    assert json.loads(raw)["models"][:len(original["models"])] == original["models"]
+    assert all(m.min_engine == "0.9.4" for m in catalog.models[2:])
+    with pytest.raises(ValueError):
+        CatalogCache(cache.path.parent).install(raw, base64.b64encode(private.sign(raw)))
+    with pytest.raises(ValueError):
+        preview.install(raw+b" ", base64.b64encode(private.sign(raw)))
+
+
+@pytest.mark.parametrize("current,expected", [("0.9.3", "chat"), ("0.9.4", "chat-v2"), ("0.10.0", "chat-v2")])
+def test_catalog_channel_by_client_version(signed, current, expected):
+    import httpx
+    from backend.model_catalog import refresh
+    cache, package = signed
+    raw, sig = package(1 if expected == "chat" else 2)
+    paths = []
+
+    def serve(request):
+        paths.append(request.url.path.split("/")[-1])
+        return httpx.Response(200, content=sig if paths[-1].endswith(".sig") else raw)
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        refresh(cache, client, confirmed=True, current=current)
+    assert paths == [expected + ".json", expected + ".sig"]
+
+
+def test_v2_bad_signature_never_downgrades_to_legacy(signed):
+    import httpx
+    from backend.model_catalog import refresh
+    cache, package = signed
+    cache.install(*package(1))
+    paths = []
+
+    def serve(request):
+        paths.append(request.url.path.split("/")[-1])
+        return httpx.Response(200, content=package(2)[0] if len(paths)==1 else b"!"*88)
+
+    with httpx.Client(transport=httpx.MockTransport(serve)) as client:
+        with pytest.raises(ValueError):
+            refresh(cache, client, confirmed=True, current="0.9.4")
+    assert paths == ["chat-v2.json", "chat-v2.sig"]
+    assert cache.read().version == 1

@@ -26,6 +26,7 @@ with sync_playwright() as p:
     assert page.get_by_text('Saída máxima (tokens)',exact=True).locator('..').locator('input').input_value()=='10000'
     page.get_by_role('button',name='Abrir ajustes do Central IA',exact=True).click()
     page.get_by_role('menuitem',name='Modelos',exact=True).click()
+    page.get_by_role('tab',name='Meus modelos',exact=True).click()
     page.get_by_role('heading',name='Nenhum GGUF encontrado.').wait_for()
     page.wait_for_function('scrollY === 0')
     assert page.locator('header').bounding_box()['y']==0
@@ -47,6 +48,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Abrir menu').click()
     page.get_by_role('button',name='Abrir ajustes do Central IA',exact=True).click()
     page.get_by_role('menuitem',name='Modelos',exact=True).click()
+    page.get_by_role('tab',name='Meus modelos',exact=True).click()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.screenshot(path=str(out/'mobile-models.png'),full_page=True)
     page.get_by_role('button',name='Abrir menu').click()

@@ -147,6 +147,7 @@ async def check(port,directory):
         await page.get_by_role('button',name='Fechar aviso').click()
         await page.get_by_role('button',name='Abrir ajustes do Central IA',exact=True).click()
         await page.get_by_role('menuitem',name='Modelos',exact=True).click()
+        await page.get_by_role('tab',name='Meus modelos',exact=True).click()
         await page.get_by_role('textbox',name='Pasta com modelos (GGUF)',exact=True).fill(directory)
         await page.get_by_role('button',name='Selecionar pasta',exact=True).click()
         picker=page.get_by_role('dialog',name='Selecionar pasta de modelos')

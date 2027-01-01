@@ -40,7 +40,7 @@ def run(directory):
         quantization="Q4_0",
         capabilities=["chat"],
         min_engine="0.9.2",
-        ram_mib=3072,
+        ram_mib=1048576,
         released="2026-01-01",
         validated="2026-02-01",
         benchmarks=[],
@@ -79,11 +79,16 @@ def run(directory):
                 requests = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda request: requests.append(request.url))
+                ready = False
                 def low_memory(route):
                     response = route.fetch()
                     data = response.json()
                     data.update(free_mib=512, recommended=False)
                     data["profile"]["max_gguf_mib"] = 0
+                    data["balanced"] = dict(ready=ready, required_mib=4096, size=1396198496)
+                    if ready:
+                        data["free_mib"] = 4608
+                        data["profile"]["max_gguf_mib"] = 1024
                     route.fulfill(response=response, json=data)
                 page.route("**/api/chat-model/status", low_memory)
                 page.goto(url)
@@ -91,18 +96,43 @@ def run(directory):
                     "dialog", name="Bem-vindo ao Central IA Studio!"
                 )
                 expect(welcome).to_be_visible()
+                next_step = welcome.get_by_role("button", name="Continuar", exact=True)
+                expect(welcome.get_by_text("1 de 3")).to_be_visible(timeout=2000)
+                expect(welcome.get_by_text("Sem medições comparáveis para este computador.")).to_be_visible()
+                next_step.click()
+                expect(welcome.get_by_text("2 de 3")).to_be_visible()
+                expect(welcome.get_by_role("radio", name="Neste computador")).to_be_checked(timeout=2500)
+                expect(welcome).to_contain_text("4096 MiB livres")
+                welcome.get_by_role("radio", name="Usar uma API").check()
+                expect(welcome.get_by_role("button", name="Continuar")).to_be_visible()
+                welcome.get_by_role("radio", name="Neste computador").check()
+                next_step.click()
+                expect(welcome.get_by_text("3 de 3")).to_be_visible()
+                back = welcome.get_by_role("button", name="Voltar")
+                back.click()
+                back.click()
                 expect(welcome).to_contain_text("Pouca memória")
                 expect(welcome).to_contain_text("Feche outros programas")
                 expect(welcome).to_contain_text("cobrança")
                 expect(welcome).to_contain_text("fora do computador")
                 expect(welcome.get_by_role("button", name="Configurar API")).to_be_visible()
                 assert not any("/provider/" in u for u in requests)
+                ready = True
                 welcome.get_by_role("button", name="Concluir sem baixar modelo").click()
                 mode = page.get_by_label("Modo de processamento", exact=True)
                 expect(mode).to_have_value("local")
                 assert not any("/provider/" in u or "/install" in u for u in requests)
                 page.get_by_title("Escolher modelo na biblioteca").click()
+                expect(page.locator(".smart-grid .highlight")).to_contain_text("Qwen3.5 2B")
+                page.get_by_role("button", name="Baixar Qwen3.5 2B").click()
+                assert not any("/chat-model/balanced" in u for u in requests)
                 reopen = page.get_by_role("button", name="Abrir assistente de primeiro acesso")
+                expect(page.get_by_role("tab", name="Recomendados")).to_have_attribute("aria-selected", "true")
+                expect(page.locator("#models-library")).to_be_hidden()
+                page.get_by_role("tab", name="Meus modelos").click()
+                expect(page.locator("#models-library")).to_be_visible()
+                page.get_by_role("tab", name="Recomendados").click()
+                ready = False
                 reopen.click()
                 welcome.get_by_role("button", name="Configurar API").click()
                 expect(page.get_by_role("heading", name="Biblioteca de modelos")).to_be_visible()
@@ -116,6 +146,20 @@ def run(directory):
                 expect(
                     page.get_by_text("Catálogo de modelos · revisão 7")
                 ).to_be_visible()
+                expect(page.get_by_role("heading", name="Modelos recomendados")).to_be_visible()
+                tier = page.get_by_label("Categoria de hardware", exact=True)
+                expect(tier.locator("option")).to_have_count(6)
+                expect(tier).to_contain_text("Especialista")
+                expect(tier).to_contain_text("Essencial")
+                page.get_by_text("Comparar modelos por finalidade", exact=True).click()
+                page.get_by_label("Prioridade do comparativo").select_option("tools")
+                expect(page.get_by_text("As tarefas de texto",exact=False)).to_be_visible()
+                page.get_by_text("Comparar modelos por finalidade", exact=True).click()
+                tier.select_option("8")
+                expect(page.get_by_text("Não recomendados neste computador")).to_be_visible()
+                page.get_by_role("tab", name="Recomendados").press("ArrowRight")
+                expect(page.get_by_role("tab", name="Meus modelos")).to_be_focused()
+                page.get_by_role("tab", name="Meus modelos").press("ArrowLeft")
                 field = page.get_by_role("searchbox")
                 field.fill("inexistente")
                 expect(
@@ -127,6 +171,9 @@ def run(directory):
                 ).click()
                 dialog = page.get_by_role("dialog", name="Confirmar download")
                 expect(dialog).to_contain_text("a" * 64)
+                expect(dialog).to_contain_text("https://huggingface.co/Qwen/Demo/tree/" + "a"*40)
+                expect(dialog).to_contain_text("Apache-2.0")
+                expect(dialog).to_contain_text("sem homologação")
                 dialog.get_by_role("button", name="Cancelar").click()
                 assert not any(
                     "/catalog/install" in u or "/catalog/refresh" in u for u in requests
@@ -134,6 +181,8 @@ def run(directory):
                 page.get_by_role(
                     "button", name="Abrir assistente de primeiro acesso"
                 ).click()
+                next_step.click()
+                next_step.click()
                 welcome.get_by_role("button", name="Experimentar agora").click()
                 expect(welcome).to_have_count(0)
                 page.reload()

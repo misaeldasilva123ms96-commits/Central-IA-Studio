@@ -1,0 +1,404 @@
+{
+  "kind": "central-chat-catalog",
+  "schema_version": 1,
+  "version": 2,
+  "models": [
+    {
+      "id": "qwen35-demo",
+      "name": "Qwen3.5 0.8B",
+      "publisher": "Qwen",
+      "repository": "unsloth/Qwen3.5-0.8B-GGUF",
+      "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+      "filename": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "size": 532517120,
+      "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "license": "Apache-2.0",
+      "architecture": "qwen35",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.2",
+      "ram_mib": 3072,
+      "released": "2026-03-02",
+      "validated": "2026-12-26",
+      "benchmarks": [
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 2048,
+          "samples": 108,
+          "hits": 30,
+          "peak_mib": 825,
+          "tokens_per_second": 15.49
+        },
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 4096,
+          "samples": 108,
+          "hits": 30,
+          "peak_mib": 837,
+          "tokens_per_second": 14.27
+        }
+      ]
+    },
+    {
+      "id": "qwen25-light",
+      "name": "Qwen2.5 0.5B Instruct",
+      "publisher": "Qwen",
+      "repository": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "size": 491400032,
+      "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "license": "Apache-2.0",
+      "architecture": "qwen2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.2",
+      "ram_mib": 2560,
+      "released": "2024-09-19",
+      "validated": "2026-12-26",
+      "benchmarks": [
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 2048,
+          "samples": 108,
+          "hits": 27,
+          "peak_mib": 488,
+          "tokens_per_second": 22.44
+        },
+        {
+          "suite": "c2a3eb42b4cc72eb733ded9dcd9df72e17a248f722dce04824c5434a2a123f6b",
+          "hardware": "i5-7200U CPU 2 threads, RAM 8 GB",
+          "context": 4096,
+          "samples": 108,
+          "hits": 27,
+          "peak_mib": 501,
+          "tokens_per_second": 23.63
+        }
+      ]
+    },
+    {
+      "id": "qwen3-06",
+      "name": "Qwen3 0.6B",
+      "publisher": "Qwen",
+      "repository": "Qwen/Qwen3-0.6B-GGUF",
+      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+      "filename": "Qwen3-0.6B-Q8_0.gguf",
+      "size": 639446688,
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "license": "Apache-2.0",
+      "architecture": "qwen3",
+      "quantization": "Q8_0",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3042,
+      "released": "2025-05-05",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "lfm25-12",
+      "name": "LFM2.5 1.2B Instruct",
+      "publisher": "Liquid AI",
+      "repository": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+      "revision": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
+      "filename": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "size": 730895168,
+      "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+      "license": "LFM Open License v1.0 (restrições comerciais)",
+      "architecture": "lfm2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3130,
+      "released": "2026-01-04",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "qwen3-17",
+      "name": "Qwen3 1.7B",
+      "publisher": "Qwen",
+      "repository": "unsloth/Qwen3-1.7B-GGUF",
+      "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+      "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+      "size": 1107409472,
+      "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+      "license": "Apache-2.0",
+      "architecture": "qwen3",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3489,
+      "released": "2025-04-28",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "qwen25-coder-15",
+      "name": "Qwen2.5 Coder 1.5B Instruct",
+      "publisher": "Qwen",
+      "repository": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+      "revision": "f86cb2c1fa58255f8052cc32aeede1b7482d4361",
+      "filename": "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+      "size": 1117320768,
+      "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "license": "Apache-2.0",
+      "architecture": "qwen2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat",
+        "code"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3498,
+      "released": "2024-09-18",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "qwen35-2",
+      "name": "Qwen3.5 2B",
+      "publisher": "Qwen",
+      "repository": "bartowski/Qwen_Qwen3.5-2B-GGUF",
+      "revision": "7d26695454df6de5fbcce2e58681e62dae06ce43",
+      "filename": "Qwen_Qwen3.5-2B-Q4_K_M.gguf",
+      "size": 1396198496,
+      "sha256": "57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8",
+      "license": "Apache-2.0",
+      "architecture": "qwen35",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3764,
+      "released": "2026-03-01",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "minicpm5-2",
+      "name": "MiniCPM5 2B",
+      "publisher": "OpenBMB",
+      "repository": "openbmb/MiniCPM5-2B-GGUF",
+      "revision": "8ad02b786ab81e33d465e1c80562640c55ab2877",
+      "filename": "MiniCPM5-2B-Q4_K_M.gguf",
+      "size": 1561318368,
+      "sha256": "ec2d5801640099e97d8d7e8003ad4d81f336e757811f03a26173dddf386602fd",
+      "license": "Apache-2.0",
+      "architecture": "llama",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3921,
+      "released": "2026-09-05",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "granite42-3",
+      "name": "Granite 4.2 3B",
+      "publisher": "IBM",
+      "repository": "ibm-granite/granite-4.2-3b-GGUF",
+      "revision": "c40945d71cd90f249a56985e8155551a9188dc30",
+      "filename": "granite-4.2-3b-Q4_K_M.gguf",
+      "size": 2244011552,
+      "sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+      "license": "Apache-2.0",
+      "architecture": "granite",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 4573,
+      "released": "2026-08-12",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "qwen35-4",
+      "name": "Qwen3.5 4B",
+      "publisher": "Qwen",
+      "repository": "unsloth/Qwen3.5-4B-GGUF",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "filename": "Qwen3.5-4B-Q4_K_M.gguf",
+      "size": 2740937888,
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "license": "Apache-2.0",
+      "architecture": "qwen35",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 5046,
+      "released": "2026-03-02",
+      "validated": "2026-12-30",
+      "benchmarks": []
+    },
+    {
+      "id": "smollm2-17",
+      "name": "SmolLM2 1.7B Instruct",
+      "publisher": "HuggingFaceTB",
+      "repository": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+      "revision": "2d4a76a30b4af41ecd395c35725ac11688d4cfe4",
+      "filename": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "size": 1055609536,
+      "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+      "license": "Apache-2.0",
+      "architecture": "llama",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3439,
+      "released": "2024-10-31",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "internlm25-18",
+      "name": "InternLM2.5 1.8B Chat",
+      "publisher": "InternLM",
+      "repository": "internlm/internlm2_5-1_8b-chat-gguf",
+      "revision": "916410ad25d03d5dee11b451fe2b6e0353913b64",
+      "filename": "internlm2_5-1_8b-chat-q4_k_m.gguf",
+      "size": 1172364032,
+      "sha256": "ceb5ea45cddf01b024f6d5d082bcac2d3fffbc62e72fcfa543cfc6f84b805873",
+      "license": "Apache-2.0",
+      "architecture": "internlm2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3551,
+      "released": "2024-07-29",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "phi35-mini",
+      "name": "Phi-3.5 Mini 3.8B Instruct",
+      "publisher": "Microsoft",
+      "repository": "bartowski/Phi-3.5-mini-instruct-GGUF",
+      "revision": "6d70da17e749a471ccb62ade694486011a75cda3",
+      "filename": "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+      "size": 2393232672,
+      "sha256": "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5",
+      "license": "MIT",
+      "architecture": "phi3",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 4715,
+      "released": "2024-08-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "mistral-7",
+      "name": "Mistral 7B Instruct v0.3",
+      "publisher": "Mistral AI",
+      "repository": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
+      "revision": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+      "filename": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+      "size": 4372812000,
+      "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6",
+      "license": "Apache-2.0",
+      "architecture": "llama",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 6603,
+      "released": "2024-05-22",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "ministral3-3",
+      "name": "Ministral 3 3B Instruct 2512",
+      "publisher": "Mistral AI",
+      "repository": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+      "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+      "filename": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+      "size": 2146497824,
+      "sha256": "fd46fc371ff0509bfa8657ac956b7de8534d7d9baaa4947975c0648c3aa397f4",
+      "license": "Apache-2.0",
+      "architecture": "mistral3",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 4480,
+      "released": "2025-12-02",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "deepseek-r1-15",
+      "name": "DeepSeek R1 Distill Qwen 1.5B",
+      "publisher": "DeepSeek",
+      "repository": "unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF",
+      "revision": "3cb4d15544a2a5e07439592b9a0965b6445fbd34",
+      "filename": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+      "size": 1117321312,
+      "sha256": "f3bdf9cf31dee4b57ae4e455a1cb0d01b5c2c1b50d72d3112141c195506c2840",
+      "license": "Apache-2.0",
+      "architecture": "qwen2",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat",
+        "reasoning"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 3498,
+      "released": "2025-01-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    },
+    {
+      "id": "glm47-flash",
+      "name": "GLM-4.7 Flash 30B",
+      "publisher": "Z.ai",
+      "repository": "unsloth/GLM-4.7-Flash-GGUF",
+      "revision": "0d32489ecb9db6d2a4fc93bd27ef01519f95474d",
+      "filename": "GLM-4.7-Flash-Q4_K_M.gguf",
+      "size": 18312339808,
+      "sha256": "29837ed2c0fc5f51981adf8ac8083fcf80743c598381f13e9f06cbad0498b174",
+      "license": "MIT",
+      "architecture": "glm4moe",
+      "quantization": "Q4_K_M",
+      "capabilities": [
+        "chat"
+      ],
+      "min_engine": "0.9.4",
+      "ram_mib": 19897,
+      "released": "2026-01-20",
+      "validated": "2026-12-31",
+      "benchmarks": []
+    }
+  ]
+}

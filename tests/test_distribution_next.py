@@ -47,6 +47,11 @@ def test_consent_and_csrf(tmp_path):
     with TestClient(create_app(tmp_path)) as client:
         token=client.get('/api/bootstrap').json()['token']
         assert client.get('/api/chat-model/status').json()['size']==1117320768
+        assert client.post('/api/chat-model/balanced?confirmed=true').status_code==403
+        headers={'X-Central-Token':token}
+        assert client.post('/api/chat-model/balanced',headers=headers).status_code==400
+        response=client.post('/api/chat-model/balanced?confirmed=true&verify_only=true',headers=headers)
+        assert response.status_code==400 and 'SHA-256' in response.text
         assert client.post('/api/chat-model/install?confirmed=true').status_code==403
         assert client.post('/api/chat-model/install',headers={'X-Central-Token':token}).status_code==400
 
