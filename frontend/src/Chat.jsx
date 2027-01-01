@@ -74,7 +74,15 @@ export default function Chat({remote,setRemote,onVaultChange,engine,profile,noti
    return()=>{current=false;if(timer)clearInterval(timer);};
  },[cid,busy,active]);
  const clearMemory=async()=>{try{await api('/conversations/'+cid+'/context',{},'DELETE');setMemory(null);setLimits(v=>v?{...v,compaction:{active:false}}:null);notify('Memória descartada. O próximo envio reconsidera o histórico completo e suas opções de compactação.');}catch(e){notify(e.message,true);}};
- const selectConversation=id=>{if(itemsRef.current.some(i=>i.uploading))return;drafts.current[cid||'new']={text,items};const draft=drafts.current[id]||{text:'',items:[]};setText(draft.text);setItems(draft.items);setCid(id);setHistoryVersion(n=>n+1);onNavigate?.();};
+ const selectConversation=id=>{
+   if(itemsRef.current.some(i=>i.uploading))return;
+   drafts.current[cid||'new']={text,items};
+   const draft=drafts.current[id]||{text:'',items:[]};
+   // Lock the composer in the same render that selects the conversation.
+   setHistoryLoading(true);
+   setText(draft.text);setItems(draft.items);setCid(id);
+   setHistoryVersion(n=>n+1);onNavigate?.();
+ };
  const newConversation=()=>{if(sending.current||itemsRef.current.some(i=>i.uploading))return;drafts.current[cid||'new']={text,items};setCid('');setMessages([]);setText('');setItems([]);setAccess('ask');setInternet(false);setSkills([]);setAutoSkills(true);setSystem(defaultSystemPrompt);setLimits(null);follow.current=true;onNavigate?.();composer.current?.focus();};
  useEffect(()=>{const shortcut=e=>{if(!historyHost||document.querySelector('dialog[open]'))return;if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='o'){e.preventDefault();newConversation();}};window.addEventListener('keydown',shortcut);return()=>window.removeEventListener('keydown',shortcut);},[historyHost,busy,text,items,defaultSystemPrompt]);
  const addFiles=async files=>{

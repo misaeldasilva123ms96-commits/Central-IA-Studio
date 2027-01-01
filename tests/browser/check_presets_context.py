@@ -46,8 +46,29 @@ with tempfile.TemporaryDirectory() as directory:
             expect(page.get_by_role('combobox',name='Modo',exact=True)).to_have_value('equilibrado')
             page.get_by_role('combobox',name='Modo',exact=True).select_option('codigo');expect(page.get_by_label('Temperatura',exact=True)).to_have_value('0.25')
             page.get_by_role('combobox',name='Modo',exact=True).select_option('equilibrado')
-            page.get_by_role('button',name='Conversas',exact=True).click();page.locator('.history-title').filter(has_text='Conversa com histórico').click()
-            page.get_by_role('textbox',name='Mensagem',exact=True).fill('Continue o projeto');page.get_by_role('button',name='Enviar',exact=True).click()
+            page.get_by_role('button',name='Conversas',exact=True).click()
+            message=page.get_by_role('textbox',name='Mensagem',exact=True)
+            expect(message).to_be_enabled()
+            # Capture the first render after selection, before any history response.
+            message.evaluate("""input => {
+                window.historyGuard = null;
+                const observer = new MutationObserver(() => {
+                    if (!document.querySelector('.history-row.selected')) return;
+                    window.historyGuard = input.disabled;
+                    observer.disconnect();
+                });
+                observer.observe(document.body, {subtree:true, attributes:true, attributeFilter:['class']});
+            }""")
+            page.locator('.history-title').filter(has_text='Conversa com histórico').click()
+            expect(page.locator('.history-row.selected')).to_have_count(1)
+            assert page.evaluate('window.historyGuard') is True, 'Editor ativo antes da leitura do histórico'
+            expect(page.locator('.message.assistant:not(.live)')).to_have_count(4)
+            expect(message).to_be_editable()
+            message.fill('Continue o projeto')
+            expect(message).to_have_value('Continue o projeto')
+            send=page.get_by_role('button',name='Enviar',exact=True)
+            expect(send).to_be_enabled()
+            send.click()
             expect(page.locator('.message.assistant:not(.live)').last).to_contain_text('Resposta final com memória.',timeout=30000)
             expect(page.locator('.limits>summary')).to_contain_text('Histórico compactado')
             page.locator('.limits>summary').click();expect(page.locator('.limits')).to_contain_text('Compactadas 6 mensagens')
