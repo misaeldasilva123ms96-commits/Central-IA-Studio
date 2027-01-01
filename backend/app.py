@@ -15,6 +15,7 @@ from typing import Literal
 from urllib.parse import quote
 import httpx
 import psutil
+from . import adaptive
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -100,6 +101,9 @@ class MCPToolsInput(BaseModel):
     names: list[str] = Field(default_factory=list,max_length=8)
 
 class StartInput(BaseModel):
+    performance: Literal['custom','eco','fast','balanced','quality','max'] = 'custom'
+    idle_minutes: Literal[0,5,15,30,60] = 0
+    accept_risk: bool = False
     path: str
     profile: Profile
 
@@ -149,8 +153,12 @@ def create_app(data_dir=None):
                                              else 'Falha ao iniciar o chat local. Repare a instalação do Studio.')
         await media.start()
         logger.info('Gerenciador iniciado')
+        finished = asyncio.Event()
+        watcher = asyncio.create_task(adaptive.monitor(engine, finished))
         try:yield
         finally:
+            finished.set()
+            await watcher
             approvals.search_grants.clear()
             library_manager.cancel.set()
             await media.close()
@@ -334,8 +342,7 @@ def create_app(data_dir=None):
     async def status():
         return await provider.status()
 
-    @app.post('/api/engine/start')
-    async def start(value: StartInput):
+    def assess(value, mode):
         if engine.generation_lock.locked():
             raise ValueError('Interrompa a geração antes de iniciar o motor')
         if str(Path(value.path).resolve()) in media.excluded_paths():raise ValueError('Este arquivo pertence a um pacote multimídia; utilize Studio Multimídia.')
@@ -344,10 +351,34 @@ def create_app(data_dir=None):
         if matching and matching.get('projector'):raise ValueError('Este GGUF é um projetor. Selecione o modelo principal e configure o projetor no perfil.')
         if not matching or not matching.get('metadata'):
             raise ValueError('Escolha um GGUF válido em uma pasta cadastrada')
-        async with engine.lifecycle_lock:
+        projector = next((m['size'] for m in library if m['path'] == value.profile.projector), 0)
+        estimate = adaptive.plan(value.profile, mode, psutil.cpu_count(logical=False),
+                                 adaptive.free_bytes(), matching['size'], projector)
+        if value.profile.projector and not projector:
+            estimate.update(risk=True, unknown_projector=True)
+        return estimate
+
+    @app.post('/api/engine/preview')
+    async def preview(value: StartInput):
+        return await asyncio.to_thread(assess, value, value.performance)
+
+    @app.post('/api/engine/start')
+    async def start(value: StartInput):
+        if engine.generation_lock.locked() or engine.lifecycle_lock.locked():
+            raise HTTPException(409, 'Aguarde o término da tarefa antes de carregar um modelo.')
+        # Launch exactly the profile reviewed by the user, even if free RAM changed.
+        estimate = await asyncio.to_thread(assess, value, 'custom')
+        if engine.generation_lock.locked() or engine.lifecycle_lock.locked():
+            raise HTTPException(409, 'Aguarde o término da tarefa antes de carregar um modelo.')
+        async with engine.generation_lock, engine.lifecycle_lock:
             if getattr(app.state, 'desktop_session', None) and Path(value.path).resolve() == starter_path():
                 await asyncio.to_thread(verify_starter)
+            if not value.accept_risk and (estimate.get('unknown_projector') or
+                    adaptive.free_bytes() < estimate['required_mib'] * adaptive.MIB):
+                raise HTTPException(409, 'A margem de memória mudou. Confira a estimativa antes de iniciar.')
             result = engine.start(value.path,value.profile)
+            engine.idle_minutes = value.idle_minutes
+            engine.economy = value.performance == 'eco'
         logger.info('Motor iniciado pid=%s',result['pid'])
         return result
 

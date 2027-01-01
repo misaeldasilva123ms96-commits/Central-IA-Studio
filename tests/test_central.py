@@ -461,3 +461,25 @@ def test_engine_lifecycle_reports_start_error_and_requested_stop(tmp_path):
     engine.process.wait(timeout=10)
     status=asyncio.run(engine.status())
     assert status['state']=='error' and status['exit_code']==2
+
+def test_adaptive_preview_and_launch(client,tmp_path,monkeypatch):
+    model=gguf(tmp_path/'demo.gguf')
+    settings=client.get('/api/bootstrap').json()['settings']
+    settings['folders']=[str(tmp_path)]
+    assert client.put('/api/settings',json=settings).status_code==200
+    body=dict(path=str(model),profile=Profile().model_dump(),performance='eco',idle_minutes=5)
+    engine=client.app.state.engine
+    runs=[]
+    def launch(path, profile):
+        runs.append(profile)
+        return {'pid':123}
+    monkeypatch.setattr(engine,'start',launch)
+    preview=client.post('/api/engine/preview',json=body)
+    assert preview.status_code==200 and not runs
+    body['profile']=preview.json()['profile']
+    assert body['profile']['batch_size']==32
+    monkeypatch.setattr('backend.adaptive.free_bytes',lambda: 512*1024**2)
+    assert client.post('/api/engine/start',json=body).status_code==409 and not runs
+    assert client.post('/api/engine/start',json=dict(body,accept_risk=True)).status_code==200
+    assert engine.idle_minutes==5 and runs[0].model_dump()==body['profile']
+    assert client.post('/api/engine/start',json=dict(body,idle_minutes=1)).status_code==422

@@ -37,9 +37,16 @@ function App(){
  },[]);
  const contentArea=useRef();
  const notify=useCallback((text,error=false)=>setNotice({text,error}),[]);
+ useEffect(()=>{
+   if(!engine.economy)return;
+   const style=document.createElement('style');
+   style.textContent='*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}';
+   document.head.appendChild(style);
+   return ()=>style.remove();
+ },[engine.economy]);
  const refreshEngine=()=>api('/engine').then(setEngine).catch(e=>notify(e.message,true));
  useEffect(()=>{bootstrap().then(async b=>{setBuildRuntime({version:b.version,commit:b.commit,distribution:b.distribution,...b.runtime});setSettings(b.settings);setModePresets(b.mode_presets||{});setExtensions(b.extensions||[]);setAutomation(b.skill_automation?.enabled!==false);setProfile(await api('/profiles'));setRestart(b.restart_fields);setDefaultSystemPrompt(b.default_system_prompt);setReady(true);setWelcome(Boolean(b.show_welcome));if(b.warning)notify(b.warning,true);}).catch(e=>notify(e.message,true));},[]);
- useEffect(()=>{if(!ready||closed)return;let alive=true;const poll=async()=>{try{const m=await api('/metrics');if(alive){setMetrics(m);setEngine(m.engine);}}catch(e){if(alive)notify(e.message,true);}};poll();const id=setInterval(poll,4000);return()=>{alive=false;clearInterval(id);};},[ready,closed]);
+ useEffect(()=>{if(!ready||closed)return;let alive=true;const poll=async()=>{try{const m=await api('/metrics');if(alive){setMetrics(m);setEngine(m.engine);}}catch(e){if(alive)notify(e.message,true);}};poll();const id=setInterval(poll,engine.economy?12000:4000);return()=>{alive=false;clearInterval(id);};},[ready,closed,engine.economy]);
  useEffect(()=>{document.documentElement.dataset.theme=light?'light':'dark';localStorage.setItem('central-theme',light?'light':'dark');},[light]);
  useEffect(()=>{if(contentArea.current)contentArea.current.scrollTop=0;},[tab]);
  useEffect(()=>{const mq=window.matchMedia('(min-width:800px)');const resize=e=>setMenu(e.matches);mq.addEventListener('change',resize);return()=>mq.removeEventListener('change',resize);},[]);

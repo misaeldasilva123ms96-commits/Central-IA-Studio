@@ -325,6 +325,8 @@ class MediaService:
             while not self.closing.is_set():
                 job=self.db.next_waiting()
                 if not job:break
+                # Give interactive requests a turn between queued background jobs.
+                await asyncio.sleep(.1)
                 event=self.cancellations.setdefault(job['id'],threading.Event())
                 while self.text_engine.generation_lock.locked() and not self.closing.is_set() and not event.is_set():
                     await asyncio.sleep(.15)
@@ -342,7 +344,9 @@ class MediaService:
                                     automatic=job['runtime'].get('auto_memory') and (
                                         job['parameters']['task']=='text-to-video' or ram.available < 6*1024*MIB or ram.total < 14*1024*MIB)
                                     if automatic and status.get('active_path') and status.get('launch_profile'):
-                                        self.resume_chat=(status['active_path'],status['launch_profile'])
+                                        self.resume_chat=(status['active_path'],status['launch_profile'],
+                                                          getattr(self.text_engine,'idle_minutes',0),
+                                                          getattr(self.text_engine,'economy',False))
                                     if not automatic and not job['runtime'].get('unload_text'):
                                         raise ValueError('Há um modelo textual gerenciado carregado. Autorize descarregá-lo antes da geração multimídia.')
                                     self.db.log(job['id'],'Descarregando o modelo textual gerenciado com autorização; histórico e perfil preservados.')
@@ -369,7 +373,7 @@ class MediaService:
         async with self.text_engine.lifecycle_lock:
             if self.closing.is_set() or not self.resume_chat:
                 return
-            path,profile=self.resume_chat
+            path,profile,idle,economy=self.resume_chat
             self.resume_chat=None
             try:
                 size=Path(path).stat().st_size
@@ -378,6 +382,8 @@ class MediaService:
                     return
                 if not (await self.text_engine.status())['connected']:
                     await asyncio.to_thread(self.text_engine.start,path,Profile(**profile))
+                    self.text_engine.idle_minutes=idle
+                    self.text_engine.economy=economy
                     self.db.log(jid,'Reiniciando o modelo de conversa com o perfil anterior.')
             except Exception:
                 self.db.log(jid,'A sessão foi mantida. Retome o modelo na biblioteca.')
