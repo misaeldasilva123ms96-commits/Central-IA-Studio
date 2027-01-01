@@ -22,7 +22,8 @@ function App(){
  const [providers,setProviders]=useState({});
  const currentKind=tab==='Conversas'?'chat':tab==='Agente'?'agent':null;
  const remote=currentKind && providers[currentKind];
- const modeLabel=!remote?'Local':remote.blocked?'API indisponível':'API · '+new URL(remote.base_url).hostname;
+ const serviceName={ollama:'Ollama',lmstudio:'LM Studio',central:'Central Engine',koboldcpp:'KoboldCpp'}[engine.kind];
+ const modeLabel=!remote?(serviceName?'Local · '+serviceName:'Local'):remote.blocked?'API indisponível':'API · '+new URL(remote.base_url).hostname;
  const onVaultChange=useCallback(config=>{
    setProviders(previous=>{
      const next={...previous};

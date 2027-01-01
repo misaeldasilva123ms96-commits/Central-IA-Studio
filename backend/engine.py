@@ -238,8 +238,11 @@ class Engine:
                 if data and '\n'.join(data) != '[DONE]':
                     yield json.loads('\n'.join(data))
 
-    async def stream(self, payload):
-        iterator = self._read_stream(payload).__aiter__()
+    def stream(self, payload):
+        return self.cancellable(self._read_stream(payload))
+
+    async def cancellable(self, source):
+        iterator = source.__aiter__()
         cancelled = asyncio.create_task(self.abort_event.wait())
         pending = None
         try:

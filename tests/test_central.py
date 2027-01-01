@@ -483,3 +483,18 @@ def test_adaptive_preview_and_launch(client,tmp_path,monkeypatch):
     assert client.post('/api/engine/start',json=dict(body,accept_risk=True)).status_code==200
     assert engine.idle_minutes==5 and runs[0].model_dump()==body['profile']
     assert client.post('/api/engine/start',json=dict(body,idle_minutes=1)).status_code==422
+
+def test_hub_integration(client,monkeypatch):
+    import httpx
+    from test_engine_hub import reply
+    hub=client.app.state.hub
+    hub.transport=httpx.MockTransport(reply)
+    target=dict(kind="lmstudio",port=1234,model="demo")
+    assert client.post('/api/local-services/test',json=target).json()['models'][0]['vision']
+    assert hub.active=="central"
+    assert client.post('/api/local-services/select',json=target).status_code==200
+    assert client.get('/api/engine').json()['kind']=="lmstudio"
+    cid=client.post('/api/conversations',json={}).json()['id']
+    r=client.post('/api/generate',json=dict(conversation=cid,content="Oi",auto_skills=False))
+    assert r.status_code==200 and '"oi"' in r.text and 'event: error' not in r.text
+    assert client.post('/api/local-services/select',json=dict(kind="central")).is_success

@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from .domain import Profile, Settings, RESTART_FIELDS, bundled_engine, MODE_PRESETS
 from .engine import Engine
-from .providers import InferenceProvider, LocalProvider
+from .engine_hub import Hub, Target
 from .desktop_starter import start_default, starter_path, verify_starter, chat_profile
 from .context_memory import prepare_context,valid_checkpoint
 from .gguf import discover
@@ -128,7 +128,7 @@ def create_app(data_dir=None):
     store = Store(directory)
     build=build_info()
     engine = Engine(store)
-    provider: InferenceProvider = LocalProvider(engine)
+    provider = Hub(engine)
     media = MediaService(store,engine)
     library_manager = chat_library.ChatLibrary(store.directory, store)
     mcp = MCPBridge(store)
@@ -144,7 +144,7 @@ def create_app(data_dir=None):
     @asynccontextmanager
     async def lifespan(app):
         await engine.open_http_pool()
-        if getattr(app.state, 'desktop_session', None):
+        if provider.active == 'central' and getattr(app.state, 'desktop_session', None):
             try:
                 await asyncio.to_thread(start_default, engine, fresh_profile)
             except (ValueError, OSError) as error:
@@ -338,11 +338,33 @@ def create_app(data_dir=None):
         store.save_profile(model,value.model_dump())
         return value.model_dump()
 
+    app.state.hub = provider
+
+    @app.get('/api/local-services')
+    def service_settings():
+        return provider.settings()
+
+    @app.post('/api/local-services/test')
+    async def service_test(target: Target):
+        return dict(models=await provider.probe(target))
+
+    @app.post('/api/local-services/select')
+    async def service_select(target: Target):
+        if media.resume_chat:
+            raise ValueError('Aguarde a retomada do chat local.')
+        return await provider.select(target)
+
+    @app.get('/api/engine/managed-status')
+    async def managed_status():
+        return await engine.status()
+
     @app.get('/api/engine')
     async def status():
         return await provider.status()
 
     def assess(value, mode):
+        if provider.active != 'central':
+            raise ValueError('Selecione Central Engine ou KoboldCpp antes de iniciar um GGUF.')
         if engine.generation_lock.locked():
             raise ValueError('Interrompa a geração antes de iniciar o motor')
         if str(Path(value.path).resolve()) in media.excluded_paths():raise ValueError('Este arquivo pertence a um pacote multimídia; utilize Studio Multimídia.')
@@ -371,6 +393,8 @@ def create_app(data_dir=None):
         if engine.generation_lock.locked() or engine.lifecycle_lock.locked():
             raise HTTPException(409, 'Aguarde o término da tarefa antes de carregar um modelo.')
         async with engine.generation_lock, engine.lifecycle_lock:
+            if provider.active != 'central':
+                raise ValueError('Motor alterado. Confira a seleção.')
             if getattr(app.state, 'desktop_session', None) and Path(value.path).resolve() == starter_path():
                 await asyncio.to_thread(verify_starter)
             if not value.accept_risk and (estimate.get('unknown_projector') or
@@ -666,7 +690,7 @@ def create_app(data_dir=None):
             with store.db() as db:
                 prior = db.execute("SELECT stats FROM messages WHERE role='assistant' ORDER BY id DESC LIMIT 200").fetchall()
             limits['estimated_seconds'],limits['estimate_samples'] = estimate_seconds(
-                [json.loads(row['stats']) for row in prior],limits['model'],engine.kind,
+                [json.loads(row['stats']) for row in prior],limits['model'],engine.kind if provider.active=='central' else provider.active,
                 value.profile.model_dump(),limits['effective_output'])
             payload['genkey'] = provider.request_key
             if value.action == 'send':
@@ -752,7 +776,7 @@ def create_app(data_dir=None):
                     'elapsed':elapsed,'preparation_elapsed':preparation_elapsed,'total_elapsed':preparation_elapsed+elapsed,'ttft':first-start_time if first else None,
                     'tokens_per_second':count/elapsed if count is not None and elapsed else None,
                     'truncated':finish=='length','error':error,'backend_timings':timings,
-                    'engine_kind':engine.kind,'profile':value.profile.model_dump(),'activities':list(activities.values()),'timeline':timeline,'session':options}
+                    'engine_kind':engine.kind if provider.active=='central' else provider.active,'profile':value.profile.model_dump(),'activities':list(activities.values()),'timeline':timeline,'session':options}
                 try:
                     store.add_message(value.conversation,'assistant',content,reasoning,stats,created=created)
                     if value.benchmark:
