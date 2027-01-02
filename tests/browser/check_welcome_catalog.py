@@ -206,6 +206,18 @@ def run(directory):
                 page.reload()
                 expect(page.locator(".chat-host:visible")).to_have_count(1)
                 expect(welcome).to_have_count(0)
+                page.get_by_role("button",name="Conhecimento",exact=True).click()
+                page.get_by_label("Novo projeto").fill("Estudos")
+                page.get_by_role("button",name="Criar projeto").click()
+                page.get_by_label("Importar documento").set_input_files(
+                    {"name":"nota.md","mimeType":"text/plain","buffer":"Café mineiro".encode()})
+                expect(page.locator(".knowledge article")).to_contain_text("nota.md",timeout=30000)
+                page.get_by_label("Pesquisar neste projeto").fill("cafe")
+                page.get_by_role("button",name="Pesquisar",exact=True).click()
+                expect(page.locator(".knowledge blockquote")).to_have_text("Café mineiro")
+                page.get_by_role("button",name="Excluir índice").click()
+                expect(page.get_by_role("button",name="Recriar índice")).to_be_visible()
+                expect(page.locator(".knowledge blockquote")).to_have_count(0)
                 assert not errors, errors
                 browser.close()
         finally:

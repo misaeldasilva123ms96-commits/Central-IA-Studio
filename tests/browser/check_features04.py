@@ -96,7 +96,7 @@ async def check(port,project):
         assert await page.locator('.sidebar nav').evaluate('el=>el.getBoundingClientRect().bottom<el.parentElement.getBoundingClientRect().top')
         await sidebar.evaluate('el=>el.scrollTop=0')
         await expect(page.locator('.sidebar nav button')).to_have_text([
-            'Conversas', 'Agente', 'Studio Multimídia', 'Plugins e Habilidades',
+            'Conversas', 'Agente', 'Conhecimento', 'Studio Multimídia', 'Plugins e Habilidades',
         ])
         assert await page.locator('.header-actions button[title*=tema]').count()==0
         await page.get_by_role('button',name='Abrir ajustes do Central IA',exact=True).click()
